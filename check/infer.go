@@ -416,6 +416,8 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 		return ast.I32Type, true
 	case "read_f64", "parse_float":
 		return ast.F64Type, true
+	case "exit":
+		return ast.VoidType, true
 	}
 	if _, ok := builtins[name]; ok {
 		return ast.InvalidType, false

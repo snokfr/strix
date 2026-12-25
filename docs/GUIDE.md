@@ -1,4 +1,4 @@
-# The Strix Guide (v3.0)
+# The Strix Guide (v7.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,17 +11,21 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v3.0, and the
+Every example in this guide was compiled and run with `strixc` v7.0, and the
 output shown is the real output.
 
-**New in v3.0:** libraries. Write `use math` at the top of a file, then call
-`math.gcd(48, 18)`. `strixc` comes with 160 libraries: 100 inspired by Python,
-30 by the C++ standard library, and 30 by C# / .NET. Use `strixc libs` to list
-them and see [LIBRARIES.md](LIBRARIES.md) for the full catalog. You can also
-load your own library file with `use "helpers.st"`. Section 21 explains
-libraries, modules, and the new library error codes E0500 to E0509. v3.0 also
-adds text tools (`char_at`, `substr`, `ord`, `chr`, `parse_int`,
-`parse_float`) in section 13.
+**New in v7.0:** 100 more Python-inspired libraries (260 bundled libraries in
+total: 200 inspired by Python, 30 by the C++ standard library, and 30 by
+C# / .NET), the `exit(code)` built-in, `strixc check file.st`, and build flags
+`--opt <0-3>`, `--native`, and `--debug`. Programs build with gcc `-O3` by
+default. Benchmarks against C and Python are in [BENCHMARKS.md](BENCHMARKS.md).
+Use `strixc libs` and see [LIBRARIES.md](LIBRARIES.md) for the full catalog.
+
+**Libraries since v3.0:** write `use math` at the top of a file, then call
+`math.gcd(48, 18)`. You can also load your own library file with
+`use "helpers.st"`. Section 21 explains libraries, modules, and the library
+error codes E0500 to E0509. Text tools (`char_at`, `substr`, `ord`, `chr`,
+`parse_int`, `parse_float`) are in section 13.
 
 **New in v1.1:** functions and blocks in Python style. Write `fn fib(n):`
 with an indented body and no type notes; Strix works out the types. `fn` is
@@ -1530,6 +1534,7 @@ Good to know:
   gives `""`, and `substr` stops at the end of the text. A negative `start`
   counts as 0; a negative `count` gives `""`.
 - `ord` and `chr` work with character codes 0 to 255 (one byte each).
+  `chr` gives `""` for 0 and for numbers outside 0 to 255; `ord("")` is 0.
 - `parse_int` reads the whole number at the start of the text. Spaces and a
   `+` or `-` sign are fine. If the number is too big for `i32`, you get the
   biggest `i32`: `2147483647` or `-2147483648`. `parse_int("nope")` is `0`.
@@ -1538,6 +1543,30 @@ Good to know:
   `parse_int("-17abc")` is `-17`.
 - `!contains(s, part)` and `contains(s, part) == false` work too: the
   comparison is one value, so `!` flips the whole answer.
+
+### Stopping early: `exit(code)`
+
+| Call | What it does |
+|------|--------------|
+| `exit(code)` | stop the program at once. `code` must be a whole number (`i32`). `0` means success; other numbers report a failure code |
+
+`exit` is a statement, not a value: write `exit(1)` on its own line. With
+`strixc run`, the program's exit code becomes the exit code of `strixc run`.
+
+```strix
+print("before")
+exit(3)
+print("after")
+```
+
+Output (and the program exits with code 3):
+
+```text
+before
+```
+
+`exit` is a built-in name, so a library cannot export a function named
+`exit` (see section 21).
 
 ### Input from the keyboard: `read_line`, `read_int`
 
@@ -2059,7 +2088,7 @@ big order
 
 ---
 
-## 20. Things Strix v3.0 does not do yet
+## 20. Things Strix v7.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2085,13 +2114,14 @@ big order
 | Renaming an import (`use math as m`) | Use the library name as written: the name comes from `use` or from the file name |
 | Top-level code in a library file | Move the code into a `fn`. A library holds only `fn` declarations, `use` lines, and structs (E0505) |
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
-| Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 160 libraries come with the compiler |
+| Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 260 libraries come with the compiler |
+| Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
 | Network, file, or folder access in a program | The bundled libraries are pure computation and text helpers. `read_line` and `read_int` read the keyboard |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results |
 
 ---
 
-## 21. Libraries and modules (v3.0)
+## 21. Libraries and modules (since v3.0, catalog v7.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2126,11 +2156,11 @@ c3RyaXg=
   like `gcd(12, 8)` does not find library functions; it only finds built-ins
   and functions in your own file.
 
-`strixc` comes with **160 bundled libraries**:
+`strixc` comes with **260 bundled libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
-| Python-inspired | 100 | `lib/python/` | plain names such as `math`, `json`, `base64` |
+| Python-inspired | 200 | `lib/python/` | plain names such as `math`, `json`, `base64` |
 | C++-inspired | 30 | `lib/cpp/` | names that start with `cpp_`, such as `cpp_algorithm` |
 | C#-inspired | 30 | `lib/cs/` | names that start with `cs_`, such as `cs_linq` |
 
@@ -2139,7 +2169,13 @@ port of and the functions it gives you. The bundled libraries are **compact
 ports**: each gives a small, useful subset of the original library, in pure
 Strix. The hashing and cipher modules (for example `hashlib`, `hmac`,
 `secrets`, `cs_crypto`) are teaching subsets and are **not** safe for real
-security work.
+security work. `zxcvbn` is a simple strength heuristic. The v7.0 additions
+have their own limits: `zlib` gives checksums only (no compression), `h3` uses
+a simplified grid index, `convertdate` covers Gregorian dates and Julian day
+numbers only, `jinja2`/`chevron` only substitute simple variables, and
+`geopy`/`geographiclib` use a spherical Earth model. [LIBRARIES.md](LIBRARIES.md)
+lists the limits in one place, and [FIDELITY.md](FIDELITY.md) records the
+35-round fidelity pass that checks every library.
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
@@ -2233,15 +2269,15 @@ In Git Bash or PowerShell the spelling is `STRIX_STD=/c/my-strix-libs` or
 strixc libs
 ```
 
-Shortened output (the real list has all 160 names):
+Shortened output (the real list has all 260 names):
 
 ```text
-Strix libraries (v3.0.0)
+Strix libraries (v7.0.0)
 
-Python-inspired (100):
-argparse  array  arrow  base64  beautifulsoup
-binascii  bisect  bitarray  calendar  chardet
-... (all 100 names) ...
+Python-inspired (200):
+aniso8601  anytree  argparse  array  arrow
+attrs  base64  beautifulsoup  binascii  bisect
+... (all 200 names) ...
 
 C++-inspired (30):
 cpp_algorithm  cpp_bitset  cpp_charconv  cpp_chrono  cpp_cmath
@@ -2251,7 +2287,7 @@ C#-inspired (30):
 cs_array  cs_bitconverter  cs_buffer  cs_char  cs_collections
 ... (all 30 names) ...
 
-total: 160 libraries in lib/
+total: 260 libraries in lib/
 ```
 
 `strixc libs python`, `strixc libs cpp`, and `strixc libs cs` show one group.
@@ -2322,7 +2358,7 @@ LAYER 2: Compile a Strix program (do this for each program)
   hello.st   --->   strixc.exe   --->   C code in a temp folder
                                          (generated, then deleted)
                                            |
-                                           |  gcc -Wall -Wextra -O2 out.c -o hello -lm
+                                           |  gcc -Wall -Wextra -O3 out.c -o hello -lm
                                            v
                                         hello.exe   (your program)
 ```
@@ -2473,11 +2509,12 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v3.0)
+strixc - the Strix compiler (v7.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
   strixc run <file.st>           compile and run it at once
+  strixc check <file.st>         check a file without building
   strixc libs [group]            list the bundled libraries (python, cpp, cs)
 
 options:
@@ -2485,6 +2522,9 @@ options:
   --keep-c      keep the generated C code next to the output (as <name>.c)
   --emit-c      print the generated C code and exit
   --tokens      print the token list and exit
+  --opt <0-3>   gcc optimization level (default: 3)
+  --native      tune the build for this CPU (-march=native; not portable)
+  --debug       debug build: -O0 and -g (or use --opt to pick a level)
   --version     print the version and exit
   -h, --help    show this help
 
@@ -2495,12 +2535,16 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 |------|--------------|
 | `<file.st>` | the program to compile. The name must end with `.st` |
 | `strixc run <file.st>` | compile in a temp folder and run the program at once. Input comes from the keyboard (stdin), output goes to the screen, and the exit code is the program's |
-| `strixc libs [group]` | list the bundled libraries: all 160, or one group (`python`, `cpp`, `cs`). Needs no `.st` file |
+| `strixc check <file.st>` | check the file (lexer, parser, libraries, types) without calling gcc. Prints `ok <file>` and exits 0 when clean; shows the normal errors and exits 1 when not |
+| `strixc libs [group]` | list the bundled libraries: all 260, or one group (`python`, `cpp`, `cs`). Needs no `.st` file |
 | `-o <name>` | name of the output program (also accepted as `--output`) |
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 3.0.0` |
+| `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
+| `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
+| `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
+| `--version` | print `strixc 7.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2513,7 +2557,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v3.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v7.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -2534,7 +2578,7 @@ it yourself:
 
 ```bash
 ./strixc.exe examples/hello.st --emit-c > hello.c
-gcc -Wall -Wextra -O2 hello.c -o hello -lm
+gcc -Wall -Wextra -O3 hello.c -o hello -lm
 ```
 
 Do you want `strixc` to keep the C file for you while it builds the `.exe`?
@@ -2559,13 +2603,13 @@ code it makes, the error messages, and compiled programs that must print
 exactly the right output.
 
 ```bash
-"/c/Program Files/Go/bin/go.exe" test ./... -timeout 180s
+"/c/Program Files/Go/bin/go.exe" test ./... -timeout 300s
 ```
 
 or, when `go` is on PATH:
 
 ```text
-go test ./... -timeout 180s
+go test ./... -timeout 300s
 ```
 
 There are 38 golden cases: 29 clean programs and 9 error files. The clean cases
@@ -2574,7 +2618,7 @@ include `py_fn` (Python-style `fn` functions), `infer` (type inference),
 libraries), and `text_tools` (the new text built-ins); the error files include
 `errors_py`, `errors_tab`, and `errors_def` (the hint that `def` is not Strix).
 `tests/infer_test.go` also checks a long chain of 320 `fn` functions.
-`tests/modules_test.go` checks the library catalog (at least 100 Python-inspired,
+`tests/modules_test.go` checks the library catalog (200 Python-inspired,
 30 C++-inspired, and 30 C#-inspired libraries), loads and compiles every
 library, and checks local libraries and the library error messages.
 
@@ -2585,7 +2629,9 @@ What is where:
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
 | `tests/infer_test.go` | generates a 320-deep chain of `fn` functions and checks that type inference reaches the top |
-| `tests/modules_test.go` | checks the library catalog, loads and compiles all 160 libraries, checks local library files and library errors |
+| `tests/modules_test.go` | checks the library catalog, loads and compiles all 260 libraries, checks local library files and library errors |
+| `tools/fidelity/` | 35-round library fidelity pass (`go run ./tools/fidelity -rounds 35`); report in [FIDELITY.md](FIDELITY.md) |
+| `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
 | `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, and `strixc libs` |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
@@ -2650,7 +2696,7 @@ has no color codes at all.
 | `diag/` | the error list and the nice printer with lines and `^` marks |
 | `codegen/` | turns the tree into readable C |
 | `driver/` | runs the whole pipeline in order, keeps all errors |
-| `lib/` | the 160 bundled libraries: `lib/python/`, `lib/cpp/`, `lib/cs/` |
+| `lib/` | the 260 bundled libraries: `lib/python/` (200), `lib/cpp/` (30), `lib/cs/` (30) |
 | `examples/` | ready-to-run Strix programs to try |
 | `tests/` | the test cases and golden files |
 | `docs/` | this guide, the compile guide (`COMPILING.md`), the library catalog (`LIBRARIES.md`), and the old v0.1 plan |

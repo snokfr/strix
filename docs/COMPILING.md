@@ -1,4 +1,4 @@
-# Compiling Strix Programs (v3.0)
+# Compiling Strix Programs (v7.0)
 
 This guide shows how to compile a Strix program with `strixc`.
 
@@ -24,11 +24,16 @@ That command:
 `gcc` runs with these flags:
 
 ```text
-gcc -Wall -Wextra -O2 <temp>\out.c -o hello -lm
+gcc -Wall -Wextra -O3 <temp>\out.c -o hello -lm
 ```
 
 - `-Wall -Wextra` tells gcc to show warnings. Strix C code should have none.
-- `-O2` makes the program fast.
+- `-O3` makes the program fast. Change it with `--opt <0-3>`, add
+  `-march=native` with `--native` (this CPU only), or make a debug build with
+  `--debug` (`-O0 -g`).
+- Benchmarks against equivalent C and Python programs are in
+  [BENCHMARKS.md](BENCHMARKS.md). Strix runs at C speed on the scalar tests;
+  the array benchmark is about 1.2x faster (17% less time) than the old `-O2` default.
 - `-lm` links the math library (for `sqrt`, `pow`, `sin`, and other math).
 - `-o hello` is the name of the output program.
 
@@ -47,7 +52,7 @@ Do you want to see or keep the C file? Use `--emit-c` to print it, or
   C code  (in a temp folder: <temp>\out.c)
      |
      |  2. strixc calls gcc right away:
-     |     gcc -Wall -Wextra -O2 out.c -o hello -lm
+     |     gcc -Wall -Wextra -O3 out.c -o hello -lm
      v
   hello.exe   (in your current folder)
      |
@@ -236,11 +241,12 @@ printf '5\n7\n' | ./strixc.exe run examples/guess.st
 The real help text (`strixc --help`):
 
 ```text
-strixc - the Strix compiler (v3.0)
+strixc - the Strix compiler (v7.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
   strixc run <file.st>           compile and run it at once
+  strixc check <file.st>         check a file without building
   strixc libs [group]            list the bundled libraries (python, cpp, cs)
 
 options:
@@ -248,6 +254,9 @@ options:
   --keep-c      keep the generated C code next to the output (as <name>.c)
   --emit-c      print the generated C code and exit
   --tokens      print the token list and exit
+  --opt <0-3>   gcc optimization level (default: 3)
+  --native      tune the build for this CPU (-march=native; not portable)
+  --debug       debug build: -O0 and -g (or use --opt to pick a level)
   --version     print the version and exit
   -h, --help    show this help
 
@@ -259,12 +268,16 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `strixc <file.st>` | compile to `<name>.exe` in the current folder |
 | `strixc <file.st> -o <name>` | compile to `<name>.exe` (also `--output`) |
 | `strixc run <file.st>` | compile in a temp folder and run at once |
-| `strixc libs` | list all bundled libraries, grouped (`python`, `cpp`, `cs`) |
+| `strixc check <file.st>` | check the file without calling gcc. Prints `ok <file>` on success; shows the normal errors and exits 1 when the file has errors |
+| `strixc libs` | list all 260 bundled libraries, grouped (`python`, `cpp`, `cs`) |
 | `strixc libs python` | list only one group: `python`, `cpp`, or `cs`. No `.st` file is needed |
 | `--keep-c` | also save the C as `<output>.c` (for example `hello.c`) |
 | `--emit-c` | print the C on the screen and stop. gcc is not called |
 | `--tokens` | print the tokens (words and symbols) and stop. For compiler work |
-| `--version` | print `strixc 3.0.0` |
+| `--opt <0-3>` | gcc optimization level (default `3`). A missing or invalid level exits 2 |
+| `--native` | add `-march=native` so gcc uses this CPU's instructions. The program may not run on another CPU |
+| `--debug` | build with `-g` and `-O0` (unless `--opt` is also given). Allowed with normal compile and with `run` |
+| `--version` | print `strixc 7.0.0` |
 | `-h`, `--help` | print the help text |
 
 Rules:
@@ -272,6 +285,9 @@ Rules:
 - The input file name must end with `.st`.
 - Only one input file is allowed.
 - `-o` needs a file name after it: `-o myapp`.
+- `--opt` needs a level from 0 to 3: `--opt 2`.
+- `--opt`, `--native`, and `--debug` work with normal compile and with `strixc run`. `-o`, `--keep-c`, `--emit-c`, and `--tokens` do not work with `run`.
+- `strixc check file.st` needs one `.st` file and no other flags. It does not call gcc.
 
 ### Libraries and modules
 
@@ -323,9 +339,10 @@ strixc app.st
 In Git Bash: `STRIX_STD=/c/my-strix-libs ./strixc.exe app.st`. In PowerShell:
 `$env:STRIX_STD = "C:\my-strix-libs"; .\strixc.exe app.st`.
 
-The bundled libraries live in `lib/python/` (100 Python-inspired), `lib/cpp/`
+The bundled libraries live in `lib/python/` (200 Python-inspired), `lib/cpp/`
 (30 C++-inspired, names start with `cpp_`), and `lib/cs/` (30 C#-inspired, names
-start with `cs_`). Python's `struct` port is named `pystruct` because `struct`
+start with `cs_`). The libraries are compact ports, not full copies; see
+[LIBRARIES.md](LIBRARIES.md) for limits. Python's `struct` port is named `pystruct` because `struct`
 is a keyword: `use pystruct`, then `pystruct.calcsize("3i")`. The full list
 and every function are in [LIBRARIES.md](LIBRARIES.md).
 
@@ -339,7 +356,7 @@ strixc libs cs
 ```
 
 `strixc libs` prints the three groups with their counts and ends with
-`total: 160 libraries in lib/`. An unknown group name prints
+`total: 260 libraries in lib/`. An unknown group name prints
 `error: unknown library group ...` and exits with code 2.
 
 Rules for library files: a library holds only top-level `fn`, `use`, and
@@ -372,7 +389,7 @@ the folder. Your folder only gets `hello.exe`.
 ```
 
 ```c
-// Generated by Strix v3.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v7.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -405,7 +422,7 @@ file follows the output name: `-o myapp --keep-c` saves `myapp.c`.
 You can compile the saved C file yourself:
 
 ```bash
-gcc -Wall -Wextra -O2 hello.c -o hello -lm
+gcc -Wall -Wextra -O3 hello.c -o hello -lm
 ```
 
 Why keep the C file?
@@ -581,6 +598,25 @@ every bundled library.
 strixc run hello.st
 ```
 
+### Check a file without building
+
+```bat
+strixc check hello.st
+```
+
+```text
+ok hello.st
+```
+
+### Pick an optimization level, tune for this CPU, or make a debug build
+
+```bat
+strixc hello.st --opt 2
+strixc hello.st --native
+strixc hello.st --debug
+strixc run hello.st --opt 3 --native
+```
+
 ### Compile and run an interactive program
 
 ```bat
@@ -637,7 +673,7 @@ strixc --version
 ```
 
 ```text
-strixc 3.0.0
+strixc 7.0.0
 ```
 
 ---
@@ -654,6 +690,9 @@ strixc 3.0.0
 | `error: only one input file is allowed (got ...)` | you gave two files | Compile one file at a time |
 | `error: unknown option '--foo'` | wrong flag | Run `strixc --help` |
 | `error: '-o' needs a file name` | `-o` has no name after it | Write `-o myapp` after the file |
+| `error: '--opt' needs a level from 0 to 3` | `--opt` is missing its level or has a bad one | Write `--opt 0`, `--opt 1`, `--opt 2`, or `--opt 3` |
+| `error: 'strixc check' needs one .st file` | no file or too many files after `check` | Write `strixc check hello.st` |
+| Program built with `--native` crashes on another computer | `-march=native` uses this CPU's instructions and is not portable | Rebuild without `--native` for other computers |
 | `error: '-o' cannot be used with 'run': 'run' makes no output file` | you used `-o` with `run` | Remove `-o` and its name. `strixc run` makes no output file |
 | `error: '--emit-c' cannot be used with 'run'` (also `--keep-c`, `--tokens`) | a flag that `run` does not take | Use the flag with `strixc hello.st` instead |
 | `error: C compilation failed` | gcc could not compile the C that Strix made | Read the gcc lines above the error. Keep the C with `--keep-c` and report the problem with both files |
@@ -691,13 +730,14 @@ LOOK INSIDE
   strixc hello.st --keep-c          keep hello.c next to hello.exe
   strixc hello.st --emit-c          print the C on screen, no build
   strixc hello.st --tokens          print the tokens, no build
-  strixc libs                       list all 160 bundled libraries
+  strixc libs                       list all 260 bundled libraries
   strixc libs python                list one group (python, cpp, or cs)
-  strixc --version                  strixc 3.0.0
+  strixc check hello.st             check only; print ok <file>, no build
+  strixc --version                  strixc 7.0.0
   strixc --help                     show all flags
 
 WHAT STRIXC DOES
-  hello.st -> check -> C code (temp) -> gcc -Wall -Wextra -O2 out.c -o hello -lm -> hello.exe
+  hello.st -> check -> C code (temp) -> gcc -Wall -Wextra -O3 out.c -o hello -lm -> hello.exe
   The temp C file is deleted after gcc, unless you use --keep-c.
 
 POWERSHELL
@@ -708,7 +748,7 @@ LIBRARIES
   use math           load a bundled library (lib/python/math.st)
   use "helpers.st"   load a library file; call helpers.fn(...)
   math.gcd(48, 18)   call a library function with the module name
-  docs/LIBRARIES.md  all 160 libraries and their functions
+  docs/LIBRARIES.md  all 260 libraries and their functions
 
 LEARN MORE
   docs/GUIDE.md      the language and examples

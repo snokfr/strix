@@ -87,6 +87,9 @@ var builtins = map[string]builtin{
 	"read_line": {name: "read_line", minArgs: 0, maxArgs: 0},
 	"read_int":  {name: "read_int", minArgs: 0, maxArgs: 0},
 	"read_f64":  {name: "read_f64", minArgs: 0, maxArgs: 0},
+
+	// Stop the program with an exit code (v7.0).
+	"exit": {name: "exit", minArgs: 1, maxArgs: 1},
 }
 
 // IsBuiltin reports whether name is a built-in function. Library modules may
@@ -1374,6 +1377,14 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.I32Type, true
 		}
 		return ast.BoolType, true
+	case "exit":
+		if argTypes[0].Kind != ast.TypeI32 {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`exit` needs a whole number, found `%s`", argTypes[0]),
+				"write `exit(0)`; 0 means success, other numbers report an error")
+			return ast.InvalidType, false
+		}
+		return ast.VoidType, true
 	case "read_line":
 		return ast.StrType, true
 	case "read_int":

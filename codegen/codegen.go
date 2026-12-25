@@ -68,7 +68,7 @@ var reservedNames = map[string]bool{
 }
 
 // Version is written into the generated C header comment.
-const Version = "3.0"
+const Version = "7.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -533,12 +533,12 @@ func (g *Generator) signature(fn *ast.FnDecl) string {
 	if len(params) == 0 {
 		params = []string{"void"}
 	}
-	// Library functions have a display name (like `math.gcd`). They are not
-	// static: a program often uses only some functions of a library, and
-	// non-static C functions never trigger unused-function warnings.
+	// Library functions are static so gcc can inline used ones and drop the
+	// rest. The unused attribute keeps -Wunused-function quiet for a library
+	// that exports more functions than the program calls.
 	linkage := "static "
 	if fn.Display != "" {
-		linkage = ""
+		linkage = "static __attribute__((unused)) "
 	}
 	return fmt.Sprintf("%s%s %s(%s)", linkage, cType(fn.RetType), cName(fn.Name), strings.Join(params, ", "))
 }
@@ -997,6 +997,8 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.I32Type
 		case "read_f64", "parse_float":
 			return ast.F64Type
+		case "exit":
+			return ast.VoidType
 		}
 	}
 	return ast.InvalidType
@@ -1358,6 +1360,10 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		if len(x.Args) == 0 {
 			g.need(x.Name)
 			return "strix_" + x.Name + "()"
+		}
+	case "exit":
+		if len(x.Args) == 1 {
+			return "exit((int)(" + g.expr(x.Args[0], 0) + "))"
 		}
 	}
 	var args []string

@@ -1,6 +1,6 @@
 // Package tests holds end-to-end tests for the Strix compiler.
 //
-// modules_test.go covers the v3.0 library system: the bundled library folders,
+// modules_test.go covers the v7.0 library system: the bundled library folders,
 // loading every library, local library files, and library errors.
 package tests
 
@@ -68,7 +68,7 @@ func compileAndRun(t *testing.T, res *driver.Result) string {
 // TestLibraryCatalog checks that the three library groups are present with the
 // promised counts, valid names, and description headers.
 func TestLibraryCatalog(t *testing.T) {
-	want := map[string]int{"python": 100, "cpp": 30, "cs": 30}
+	want := map[string]int{"python": 200, "cpp": 30, "cs": 30}
 	seen := map[string]string{}
 	for _, group := range []string{"python", "cpp", "cs"} {
 		files := libFiles(t, group)
@@ -172,7 +172,7 @@ func oneError(t *testing.T, res *driver.Result, code string) string {
 	return text
 }
 
-// TestLibraryErrors checks the v3.0 library error messages: missing library,
+// TestLibraryErrors checks the v7.0 library error messages: missing library,
 // missing function, not imported, cycle, top-level statements, built-in name,
 // path rules, and errors inside a library file.
 func TestLibraryErrors(t *testing.T) {

@@ -4,6 +4,96 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v7.0.0 (2026-12-25)
+
+v7.0 is a feature and performance release. Existing Strix programs keep
+working. `exit` is a new built-in name.
+
+**Performance: benchmarks and optimization**
+
+- New `benchmarks/` folder with equivalent Strix, C, and Python programs
+  (`fib`, `collatz`, `loop`, `primes`, `dot`) and
+  `benchmarks/run_benchmarks.py`. Results: `benchmarks/results_before.json`
+  (v3.0.0, gcc `-O2`) and `benchmarks/results_after.json` (v7.0.0, gcc `-O3`).
+- Strix runs at C speed on the scalar benchmarks (fib, collatz, loop, primes):
+  best times are within measurement noise of gcc `-O2` and `-O3`. For example,
+  `loop` is about 34 ms for Strix and C, and about 2.57 s for CPython. In the
+  after run the scalar benchmarks are about 14x to 61x faster than CPython
+  (12x to 76x in the before run).
+- Default gcc optimization changed from `-O2` to `-O3`. In a controlled run
+  (same benchmark built at each level, 15 rounds each), on the array `dot`
+  benchmark (`i64(a[i] * b[i])` in a loop), Strix best time went from
+  19.59 ms with `--opt 2` to 16.13 ms with the new default `-O3` (1.21x by
+  best time, 17% less time). With `--native` (`-march=native`) it was
+  15.23 ms (1.29x by best time). On `loop`, `--native` went from 32.57 ms to
+  19.36 ms (1.68x). Scalar benchmarks did not change (1.00x-1.01x). See
+  [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- New `--opt <0-3>`, `--native`, and `--debug` build flags. `--opt` and
+  `--debug` work with `strixc run` too.
+- Library functions are now emitted as `static __attribute__((unused))` in C,
+  so gcc can inline the ones a program calls and drop the rest without
+  warnings.
+- Known limit: `s += ...` in a long loop is still slow because Strix strings
+  are immutable and never freed. 50,000 appends took about 1.48 s in Strix and
+  about 0.08 s in Python. This is documented, not hidden.
+
+**100 more libraries (260 total)**
+
+- 100 new Python-inspired libraries in `lib/python/`, for 200 Python-inspired,
+  30 C++-inspired, and 30 C#-inspired libraries: **260 bundled libraries**.
+- New Python-inspired modules include `stringcase`, `inflection`, `isodate`,
+  `dateparser`, `semver`, `sqlparse`, `jinja2`, `chevron`, `markupsafe`, `xml`,
+  `xmltodict`, `webcolors`, `uritools`, `yarl`, `user_agents`, `mimetypes`,
+  `imghdr`, `quopri`, `uu`, `filetype`, `pathvalidate`, `configparser`,
+  `optparse`, `docopt`, `tomlkit`, `textdistance`, `rapidfuzz`, `fuzzywuzzy`,
+  `soundex`, `radon`, `mistune`, `docutils`, `prettyprinter`, `tablib`,
+  `terminaltables`, `colorhash`, `termcolor`, `progressbar`, `loguru`,
+  `structlog`, `schema`, `cerberus`, `voluptuous`, `jsonschema`, `traitlets`,
+  `attrs`, `pydash`, `boltons`, `deepdiff`, `box`, `anytree`, `pytrie`,
+  `networkx`, `bidict`, `multidict`, `heapdict`, `frozendict`, `ordered_set`,
+  `pyrsistent`, `bitstruct`, `construct`, `hashids`, `base58`, `base62`,
+  `shortuuid`, `ulid`, `zlib`, `holidays`, `business_calendar`, `geopy`,
+  `geographiclib`, `utm`, `h3`, `bitmath`, `quantities`, `statsmodels`,
+  `pyfinance`, `empyrical`, `ta`, `finta`, `mibian`, `periodictable`, `chempy`,
+  `mimesis`, `loremipsum`, `textblob`, `textstat`, `metaphone`, `jellyfish`,
+  `pycountry`, `iso4217`, `babel`, `convertdate`, `croniter`, `parsedatetime`,
+  `aniso8601`, `pytimeparse`, `humanfriendly`, `zxcvbn`, and `locale`.
+- `docs/LIBRARIES.md` lists all 260 modules with origin, description, and
+  functions, plus their limits. These are compact ports, not full copies.
+  `zlib` gives checksums only (no deflate); `h3` uses a simplified grid index;
+  `convertdate` does Gregorian dates and Julian day numbers only; `jinja2` and
+  `chevron` substitute simple variables only; `geopy` and `geographiclib` use a
+  spherical Earth model; `zxcvbn` is a strength heuristic, not security.
+
+**Language and tools**
+
+- New `exit(code)` built-in: stops the program at once with a whole-number
+  exit code (`i32`). `exit(0)` means success. With `strixc run`, the program's
+  code becomes the `strixc run` exit code. `exit` is reserved like every
+  built-in name.
+- New `strixc check <file.st>` command: runs the checks without calling gcc.
+  Prints `ok <file>` and exits 0 on success; shows the normal errors and exits
+  1 when the file has errors.
+- New `tools/fidelity/` fidelity pass: `go run ./tools/fidelity -rounds 35`
+  checks the catalog (200/30/30), every file's header and rules, imports every
+  library alone through the real compiler in a new shuffled order each round,
+  checks `docs/LIBRARIES.md` entries, checks generated symbols, and runs a
+  runtime fixture with real expected results. The 35-round report is in
+  [docs/FIDELITY.md](docs/FIDELITY.md).
+- Tests: `TestLibraryCatalog` now expects 200 Python-inspired libraries;
+  `strixc libs` CLI tests expect 260 total; new CLI tests cover `strixc check`,
+  `--opt`, `--native`, and `--debug`. Golden C files now say `Strix v7.0`.
+- Bug fixes and tests: `mimetypes.extension_of` failed for bare file names
+  (`photo.JPG`, `notes.txt`) because a missing `/` was treated as a folder dot;
+  fixed. The fidelity fixture grew from 46 to 106 runtime assertions (covering
+  41 of the 100 new libraries), and new tests cover `exit(code)` (exit code 7,
+  early stop, E0353/E0341) and `gccArgs` (`-O3`, `-O0 -g`, `-march=native`,
+  flag order).
+- Docs: README, GUIDE, COMPILING, and LIBRARIES updated to v7.0.0; new
+  [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/FIDELITY.md](docs/FIDELITY.md).
+- `strixc --version` prints `strixc 7.0.0`; help says v7.0; generated C header
+  says `// Generated by Strix v7.0`.
+
 ## v3.0.0 (2026-12-25)
 
 v3.0 is a feature release. It does not claim a measured speedup; nothing was

@@ -1,0 +1,90 @@
+{
+  "rounds": 15,
+  "benchmarks": {
+    "fib": {
+      "O2": {
+        "best_ms": 18.649,
+        "median_ms": 19.674
+      },
+      "O3": {
+        "best_ms": 18.717,
+        "median_ms": 26.689
+      },
+      "O3_native": {
+        "best_ms": 18.314,
+        "median_ms": 18.631
+      },
+      "output": "2178309",
+      "O3_vs_O2_best": 0.996,
+      "native_vs_O2_best": 1.018
+    },
+    "collatz": {
+      "O2": {
+        "best_ms": 33.44,
+        "median_ms": 34.196
+      },
+      "O3": {
+        "best_ms": 33.211,
+        "median_ms": 33.957
+      },
+      "O3_native": {
+        "best_ms": 31.331,
+        "median_ms": 31.882
+      },
+      "output": "77031 350",
+      "O3_vs_O2_best": 1.007,
+      "native_vs_O2_best": 1.067
+    },
+    "loop": {
+      "O2": {
+        "best_ms": 32.574,
+        "median_ms": 34.71
+      },
+      "O3": {
+        "best_ms": 32.362,
+        "median_ms": 32.666
+      },
+      "O3_native": {
+        "best_ms": 19.355,
+        "median_ms": 20.241
+      },
+      "output": "9990000000",
+      "O3_vs_O2_best": 1.007,
+      "native_vs_O2_best": 1.683
+    },
+    "primes": {
+      "O2": {
+        "best_ms": 21.234,
+        "median_ms": 21.82
+      },
+      "O3": {
+        "best_ms": 21.105,
+        "median_ms": 21.43
+      },
+      "O3_native": {
+        "best_ms": 21.236,
+        "median_ms": 22.015
+      },
+      "output": "17984",
+      "O3_vs_O2_best": 1.006,
+      "native_vs_O2_best": 1.0
+    },
+    "dot": {
+      "O2": {
+        "best_ms": 19.586,
+        "median_ms": 21.053
+      },
+      "O3": {
+        "best_ms": 16.128,
+        "median_ms": 16.55
+      },
+      "O3_native": {
+        "best_ms": 15.231,
+        "median_ms": 16.177
+      },
+      "output": "44639760000",
+      "O3_vs_O2_best": 1.214,
+      "native_vs_O2_best": 1.286
+    }
+  }
+}

@@ -4,23 +4,30 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v3.0.0** (`strixc --version` prints `strixc 3.0.0`).
+Current version: **v7.0.0** (`strixc --version` prints `strixc 7.0.0`).
 
-v3.0 is a feature release: it adds libraries, tools, and tests. It does not
-claim a measured speedup (nothing was benchmarked). Keep the `lib/` folder next
-to `strixc.exe` (or in the folder you run from, its parent, or under
-`STRIX_STD`) so the bundled libraries are found.
+v7.0 is a feature and performance release. It adds 100 more Python-inspired
+libraries (260 bundled libraries in total), the `exit(code)` built-in, the
+`strixc check` command, and build flags (`--opt`, `--native`, `--debug`).
+Programs build with gcc `-O3` by default. Benchmarks against C and Python are
+in [docs/BENCHMARKS.md](docs/BENCHMARKS.md): Strix runs at C speed on scalar
+loops and about 14x to 61x faster than CPython on them in the v7 run (12x to 76x in the older run); the array benchmark is
+about 1.2x faster (17% less time) than the old `-O2` build. Keep the `lib/` folder next to
+`strixc.exe` (or in the folder you run from, its parent, or under `STRIX_STD`)
+so the bundled libraries are found.
 
 ## Features
 
 - **Libraries since v3.0:** write `use math` at the top of a file and call
-  `math.gcd(48, 18)`. `strixc` comes with **160 ready-made libraries**: 100
-  inspired by Python, 30 by the C++ standard library, and 30 by C# / .NET.
-  Use `strixc libs` to list them. See
+  `math.gcd(48, 18)`. `strixc` comes with **260 ready-made libraries**: 200
+  inspired by Python (100 new in v7.0), 30 by the C++ standard library, and
+  30 by C# / .NET. Use `strixc libs` to list them. See
   [docs/LIBRARIES.md](docs/LIBRARIES.md). You can also load your own library
   file with `use "helpers.st"` and call `helpers.my_fn(...)`. Library code is
   checked with the same friendly errors; an error in a library points at the
-  library file and line.
+  library file and line. The libraries are compact ports, not full copies;
+  `zxcvbn` and the hashing/cipher modules are teaching subsets, not security
+  tools.
 - **Python-style functions since v1.1:** `fn fib(n):` with an indented body
   and no type notes. Strix works out the parameter types from the calls and the
   return type from the `return` values. You can still write the types when you
@@ -56,14 +63,21 @@ to `strixc.exe` (or in the folder you run from, its parent, or under
 - **Built-in math:** `abs`, `min`, `max`, `sqrt`, `pow`, `floor`, `ceil`,
   `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`.
 - **Keyboard input:** `read_line()`, `read_int()`.
+- **Early exit:** `exit(code)` stops the program at once with a whole-number
+  exit code (`exit(0)` means success). `strixc run` returns that code.
 - **`print`:** `print("x = {x}")`, `print(value)`, and `print(a, b, ...)` with
   one space between values.
 - **All errors at once,** with the source line, `^` marks, and a `help:` note.
   Colors show in a real terminal (cmd, PowerShell, Windows Terminal). When
   only the types are wrong, `strixc` asks `Errors were found. Build anyway?
   [y/N]`; Enter means no.
-- **Command line:** `strixc file.st`, `strixc run file.st`, `strixc libs`,
-  `-o`, `--keep-c`, `--emit-c`, `--tokens`, `--version`, `--help`.
+- **Command line:** `strixc file.st`, `strixc run file.st`, `strixc check file.st`,
+  `strixc libs`, `-o`, `--keep-c`, `--emit-c`, `--tokens`, `--opt <0-3>`,
+  `--native`, `--debug`, `--version`, `--help`.
+- **Performance:** generated C builds with gcc `-O3` by default (old v3.0
+  used `-O2`), `--native` adds `-march=native`, and `--debug` makes a debug
+  build. `strixc check` checks a file without running gcc. Benchmarks and
+  before/after numbers are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Quick start (Windows)
 
@@ -122,7 +136,8 @@ to `strixc.exe` (or in the folder you run from, its parent, or under
    MCMXCIV
    ```
 
-   Run `strixc libs` to see all 160 libraries.
+   Run `strixc libs` to see all 260 libraries. To check a file without
+   building it, run `strixc check hello.st`.
 
 5. Run the tests:
 
@@ -132,8 +147,13 @@ to `strixc.exe` (or in the folder you run from, its parent, or under
 
 ## Learn more
 
-- **[docs/LIBRARIES.md](docs/LIBRARIES.md)** - all 160 libraries: how to use
+- **[docs/LIBRARIES.md](docs/LIBRARIES.md)** - all 260 libraries: how to use
   them, what each one is a port of, and the functions each one gives you.
+- **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** - Strix against equivalent C
+  and Python programs, measured before/after numbers, and the string-building
+  limitation.
+- **[docs/FIDELITY.md](docs/FIDELITY.md)** - the 35-round library fidelity
+  report (`go run ./tools/fidelity -rounds 35`).
 - **[docs/GUIDE.md](docs/GUIDE.md)** - the full guide: every part of the syntax
   with small examples. It starts with "Reading `fn fib(n: i32) -> i32 {`",
   which explains the function line and the letters and numbers in type names,
@@ -141,13 +161,13 @@ to `strixc.exe` (or in the folder you run from, its parent, or under
   explains libraries and modules.
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
-  `strixc libs`, where libraries are found, `--keep-c`, `--emit-c`, errors,
-  colors and the build-anyway prompt, recipes, troubleshooting, and a cheat
-  sheet.
+  `strixc check`, `strixc libs`, where libraries are found, `--keep-c`,
+  `--emit-c`, `--opt`, `--native`, `--debug`, errors, colors and the
+  build-anyway prompt, recipes, troubleshooting, and a cheat sheet.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (16 in v3.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (16 in v7.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), and a number guessing game (`guess.st`).

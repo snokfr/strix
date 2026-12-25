@@ -1,0 +1,65 @@
+// base58 - Bitcoin-style base58 encoding for whole numbers
+// Ported subset of Python's base58 library.
+
+fn alphabet() -> str:
+    return "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+fn encode_with(n: i64, alphabet: str) -> str:
+    base = len(alphabet)
+    if base < 2 || n < 0:
+        return ""
+    if n == 0:
+        return char_at(alphabet, 0)
+    out = ""
+    b = i64(base)
+    v = n
+    while v > 0:
+        r = i32(v % b)
+        out = char_at(alphabet, r) + out
+        v = v / b
+    return out
+
+fn decode_with(s: str, alphabet: str) -> i64:
+    base = len(alphabet)
+    if base < 2 || s == "":
+        return -1
+    value = i64(0)
+    b = i64(base)
+    for i in 0..len(s):
+        pos = index_of(alphabet, char_at(s, i))
+        if pos < 0:
+            return -1
+        value = value * b + i64(pos)
+    return value
+
+fn encode(n: i64) -> str:
+    return encode_with(n, alphabet())
+
+fn decode(s: str) -> i64:
+    return decode_with(s, alphabet())
+
+fn is_valid(s: str) -> bool:
+    if s == "":
+        return false
+    alpha = alphabet()
+    for i in 0..len(s):
+        if index_of(alpha, char_at(s, i)) < 0:
+            return false
+    return true
+
+fn char_value(c: str) -> i32:
+    if len(c) != 1:
+        return -1
+    return index_of(alphabet(), c)
+
+fn digit_count(n: i64) -> i32:
+    if n < 0:
+        return 0
+    if n == 0:
+        return 1
+    count = 0
+    v = n
+    while v > 0:
+        count += 1
+        v = v / i64(58)
+    return count
