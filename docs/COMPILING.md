@@ -1,0 +1,553 @@
+# Compiling Strix Programs (v1.0)
+
+This guide shows how to compile a Strix program with `strixc`.
+
+## The short answer
+
+**Yes.** `strixc` gives the C file to `gcc` right away, by itself. You do not
+call `gcc` yourself.
+
+One command does all the work:
+
+```bat
+strixc hello.st
+```
+
+That command:
+
+1. Reads `hello.st` and checks it.
+2. Makes C code and writes it to a file in a temp folder.
+3. Calls `gcc` on that C file at once.
+4. Gives you `hello.exe` in your current folder.
+5. Deletes the temp folder, so the temp C file is gone.
+
+`gcc` runs with these flags:
+
+```text
+gcc -Wall -Wextra -O2 <temp>\out.c -o hello -lm
+```
+
+- `-Wall -Wextra` tells gcc to show warnings. Strix C code should have none.
+- `-O2` makes the program fast.
+- `-lm` links the math library (for `sqrt`, `pow`, `sin`, and other math).
+- `-o hello` is the name of the output program.
+
+Do you want to see or keep the C file? Use `--emit-c` to print it, or
+`--keep-c` to save it as `hello.c`. See section 6.
+
+---
+
+## 1. The compile flow
+
+```text
+  hello.st
+     |
+     |  1. strixc reads and checks the .st file
+     v
+  C code  (in a temp folder: <temp>\out.c)
+     |
+     |  2. strixc calls gcc right away:
+     |     gcc -Wall -Wextra -O2 out.c -o hello -lm
+     v
+  hello.exe   (in your current folder)
+     |
+     |  3. strixc deletes the temp folder (the C code is gone)
+     v
+  done: "compiled hello.st -> hello"
+```
+
+This is one step for you. Two tools work behind the scenes:
+
+| Tool | Job | Written in |
+|------|-----|------------|
+| `strixc.exe` | reads `.st`, checks it, makes C, calls gcc, deletes temp files | Go |
+| `gcc` | turns the C into a native `.exe` | C compiler (MinGW-w64) |
+
+### Two layers: do not mix them up
+
+```text
+LAYER 1: Build the compiler (do this once)
+
+  Go source files                    go build -o strixc.exe .
+  (main.go, lexer/, parser/, ...)  --------------------------->  strixc.exe
+
+
+LAYER 2: Compile your Strix program (do this for each program)
+
+  hello.st   --->   strixc.exe   --->   C code in a temp folder
+                                         (generated, then deleted)
+                                           |
+                                           |  gcc ... out.c -o hello -lm
+                                           v
+                                        hello.exe   (your program)
+```
+
+Layer 1 needs Go. You do it once. After that, you only use Layer 2, and it
+needs `strixc.exe` and `gcc`.
+
+---
+
+## 2. Before your first compile
+
+You need these two tools:
+
+| Tool | Why | Check it with |
+|------|-----|---------------|
+| Go 1.27 or newer | builds `strixc.exe` once (Layer 1) | `go version` |
+| gcc (MinGW-w64) | builds your `.exe` (Layer 2) | `gcc --version` |
+
+### Build the compiler once
+
+Open the project folder and run `build.cmd` (cmd or PowerShell):
+
+```bat
+build.cmd
+```
+
+Or double-click `build.cmd` in File Explorer.
+
+It prints:
+
+```text
+Built strixc.exe
+Try it: strixc examples\hello.st -o hello
+```
+
+`build.cmd` finds Go for you. It uses `go` from PATH, or
+`C:\Program Files\Go\bin\go.exe` if Go is not on PATH.
+
+If you want to build by hand, see Part B of [GUIDE.md](GUIDE.md).
+
+> **PowerShell note.** PowerShell does not look in the current folder for
+> programs. In PowerShell, type `.\strixc.exe hello.st` and `.\hello.exe`.
+> In cmd you can type `strixc hello.st` and `hello`.
+
+---
+
+## 3. Compile your first program
+
+Make a file named `hello.st`:
+
+```strix
+print("hello, world")
+```
+
+Open a terminal in the folder that holds `hello.st`.
+
+**cmd or PowerShell:**
+
+```bat
+strixc hello.st
+```
+
+**Git Bash (from the project folder, or with the full path to strixc.exe):**
+
+```bash
+./strixc.exe hello.st
+```
+
+What you see:
+
+```text
+compiled hello.st -> hello
+```
+
+Now run the program:
+
+```bat
+hello
+```
+
+```text
+hello, world
+```
+
+The new file `hello.exe` is in the same folder where you ran the command
+(your current folder). The name comes from the `.st` file: `hello.st` makes
+`hello.exe`, `my_game.st` makes `my_game.exe`, and so on.
+
+### Pick your own output name
+
+```bat
+strixc hello.st -o myapp
+```
+
+```text
+compiled hello.st -> myapp
+```
+
+This makes `myapp.exe`.
+
+---
+
+## 4. Compile and run in one step: `strixc run`
+
+Do you want to compile and start the program at once? Use `run`:
+
+```bat
+strixc run hello.st
+```
+
+```text
+hello, world
+```
+
+`strixc run` makes the program in a temp folder and runs it right away. You
+get:
+
+- Only the program's own output on the screen. No `compiled ...` line.
+- The program's input from your keyboard (stdin). For interactive programs,
+  just type and press Enter.
+- The program's exit code as the exit code of `strixc run`.
+
+Use it while you learn and test. Use `strixc hello.st` when you want to keep
+the `.exe` and give it to someone.
+
+### An interactive example
+
+The project has a number guessing game in `examples/guess.st`. From the
+project folder:
+
+```bat
+strixc run examples\guess.st
+```
+
+```text
+Guess a number from 1 to 10 (0 to stop):
+5
+Too low. Try again.
+Guess a number from 1 to 10 (0 to stop):
+7
+Correct! You needed 2 tries.
+```
+
+Input can also come from a pipe. This is useful for testing:
+
+```bash
+printf '5\n7\n' | ./strixc.exe run examples/guess.st
+```
+
+`--keep-c`, `--emit-c`, `--tokens`, and `-o` cannot be used with `run`.
+
+---
+
+## 5. All flags
+
+The real help text (`strixc --help`):
+
+```text
+strixc - the Strix compiler (v1.0)
+
+usage:
+  strixc <file.st> [options]     compile a Strix file to an .exe
+  strixc run <file.st>           compile and run it at once
+
+options:
+  -o <name>     name of the output binary (default: the file name without .st)
+  --keep-c      keep the generated C code next to the output (as <name>.c)
+  --emit-c      print the generated C code and exit
+  --tokens      print the token list and exit
+  --version     print the version and exit
+  -h, --help    show this help
+
+strixc turns the .st file into C, then calls gcc to make the .exe for you.
+```
+
+| Command or flag | What it does |
+|-----------------|--------------|
+| `strixc <file.st>` | compile to `<name>.exe` in the current folder |
+| `strixc <file.st> -o <name>` | compile to `<name>.exe` (also `--output`) |
+| `strixc run <file.st>` | compile in a temp folder and run at once |
+| `--keep-c` | also save the C as `<output>.c` (for example `hello.c`) |
+| `--emit-c` | print the C on the screen and stop. gcc is not called |
+| `--tokens` | print the tokens (words and symbols) and stop. For compiler work |
+| `--version` | print `strixc 1.0.0` |
+| `-h`, `--help` | print the help text |
+
+Rules:
+
+- The input file name must end with `.st`.
+- Only one input file is allowed.
+- `-o` needs a file name after it: `-o myapp`.
+
+---
+
+## 6. Where is the C code?
+
+| You want | Use | Result |
+|----------|-----|--------|
+| A normal `.exe` (most of the time) | `strixc hello.st` | C is made in a temp folder, gcc uses it, the temp folder is deleted |
+| To read the C on screen | `strixc hello.st --emit-c` | C is printed. No gcc, no `.exe` |
+| To keep the C file | `strixc hello.st --keep-c` | C is saved as `hello.c`, gcc builds `hello.exe`, and `hello.c` stays |
+
+### Default: no C file left behind
+
+`strixc hello.st` writes the C to a temp folder (for example
+`C:\Users\you\AppData\Local\Temp\strix-1234\out.c`), calls gcc, and deletes
+the folder. Your folder only gets `hello.exe`.
+
+### `--emit-c`: look at the C
+
+```bash
+./strixc.exe examples/hello.st --emit-c
+```
+
+```c
+// Generated by Strix v1.0 from examples/hello.st. Do not edit by hand.
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
+#include <math.h>
+
+int main(void) {
+    printf("hello, world\n");
+    return 0;
+}
+```
+
+### `--keep-c`: keep `hello.c`
+
+```bat
+strixc hello.st --keep-c
+```
+
+```text
+kept C in hello.c
+compiled hello.st -> hello
+```
+
+Now your folder has `hello.st`, `hello.c`, and `hello.exe`. The name of the C
+file follows the output name: `-o myapp --keep-c` saves `myapp.c`.
+
+You can compile the saved C file yourself:
+
+```bash
+gcc -Wall -Wextra -O2 hello.c -o hello -lm
+```
+
+Why keep the C file?
+
+- To learn how Strix code turns into C.
+- To see the C helper functions (for example `strix_str_concat`).
+- To report a compiler problem. Keep the C file and the `.st` file together.
+
+---
+
+## 7. Errors and messages
+
+### Compile errors
+
+Strix finds **all** errors in the file and shows them at once. Each error has
+a code, the file name, line, and column, the source line, `^` marks, and a
+`help:` note.
+
+File `bad.st`:
+
+```strix
+x = 5
+print(x + 1.0)
+total = 0
+total = true
+print("value: {y}")
+```
+
+`strixc bad.st` prints:
+
+```text
+error[E0314]: cannot use `+` between `i32` and `f64`
+ --> bad.st:2:9
+  |
+2 | print(x + 1.0)
+  |         ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
+  |
+error[E0303]: cannot store a value of type `bool` in `total`, which has type `i32`
+ --> bad.st:4:9
+  |
+4 | total = true
+  |         ^ help: the value must have type `i32`
+  |
+error[E0300]: undefined name `y`
+ --> bad.st:5:16
+  |
+5 | print("value: {y}")
+  |                ^ help: create it first with `y = ...`
+  |
+error: found 3 errors in bad.st
+```
+
+Nothing is built. The exit code is `1`. Fix the errors and compile again.
+
+### Colors
+
+Error messages have colors in a real terminal: cmd, PowerShell, or Windows
+Terminal. In Git Bash or a pipe you get plain text and no colors. The message
+text is the same. Set `NO_COLOR=1` to turn colors off.
+
+### The "build anyway" question
+
+Some errors are about types or names only. The C code can still be made. In a
+real terminal, `strixc` then asks:
+
+```text
+Errors were found. Build anyway? [y/N]
+```
+
+- Press Enter or type `n` to stop. Nothing is built. **This is the default.**
+- Type `y` or `yes` to build a debug version from the code as written.
+- From a script, a pipe, or Git Bash, the question does not appear and the
+  build stops.
+- Syntax errors (like a missing `)`) do not get the question at all. The C
+  code cannot be made.
+
+### `compiled hello.st -> hello`
+
+This is the success message. Your `.exe` is ready.
+
+---
+
+## 8. Recipes
+
+### Compile one file
+
+```bat
+strixc hello.st
+hello
+```
+
+### Compile with your own name
+
+```bat
+strixc hello.st -o hello_v2
+hello_v2
+```
+
+### Compile and run at once (best for testing)
+
+```bat
+strixc run hello.st
+```
+
+### Compile and run an interactive program
+
+```bat
+strixc run examples\guess.st
+```
+
+### Compile, run, and send input from a file
+
+```bash
+./strixc.exe run examples/guess.st < answers.txt
+```
+
+Make `answers.txt` with one answer per line (for `guess.st`: `5`, then `7`).
+
+### Show the C on screen
+
+```bat
+strixc hello.st --emit-c
+```
+
+### Save the C file
+
+```bat
+strixc hello.st --keep-c
+```
+
+### Save the C file with another output name
+
+```bat
+strixc hello.st -o myapp --keep-c
+```
+
+This makes `myapp.c` and `myapp.exe`.
+
+### See the tokens (for compiler work)
+
+```bat
+strixc hello.st --tokens
+```
+
+```text
+1:1     15    print
+1:6     29    (
+1:7     5     hello, world
+1:21    30    )
+1:22    1     \n
+2:1     0     EOF
+```
+
+### Check the version
+
+```bat
+strixc --version
+```
+
+```text
+strixc 1.0.0
+```
+
+---
+
+## 9. Troubleshooting
+
+| What you see or ask | Cause | Fix |
+|---------------------|-------|-----|
+| `'strixc' is not recognized as an internal or external command` (cmd) | `strixc.exe` is not in this folder and not on PATH | Go to the folder that has `strixc.exe`, or use its full path: `C:\path\to\strixc.exe hello.st` |
+| `strixc : The term 'strixc' is not recognized` (PowerShell) | PowerShell does not look in the current folder | Type `.\strixc.exe hello.st` |
+| `error: cannot find 'gcc'` | gcc is not installed, or not on PATH | Install MinGW-w64 gcc and add its `bin` folder to PATH. Check with `gcc --version`. To see the C without gcc, use `--emit-c` |
+| `error: 'notes.txt' is not a Strix file; the file name must end with '.st'` | wrong file ending | Rename the file so it ends with `.st` |
+| `error: cannot read 'hello.st': ...` | file is missing, or wrong folder | Check the name and the folder you are in (`dir` in cmd, `ls` in Git Bash) |
+| `error: only one input file is allowed (got ...)` | you gave two files | Compile one file at a time |
+| `error: unknown option '--foo'` | wrong flag | Run `strixc --help` |
+| `error: '-o' needs a file name, and it cannot be used with 'run'` | `-o` has no name, or you used `-o` with `run` | Write `-o myapp` after the file. Do not use `-o` with `run` |
+| `error: '--emit-c' cannot be used with 'run'` (also `--keep-c`, `--tokens`) | a flag that `run` does not take | Use the flag with `strixc hello.st` instead |
+| `error: C compilation failed` | gcc could not compile the C that Strix made | Read the gcc lines above the error. Keep the C with `--keep-c` and report the problem with both files |
+| No colors, and no "Build anyway?" question | Git Bash uses pipes, not a real Windows terminal | Run `strixc` in cmd, PowerShell, or Windows Terminal |
+| The input program loops forever on `read_line` / `read_int` | no input is left (end of input) | `read_line` gives `""`, `read_int` gives `0` at end of input. Add a stop check, as in `examples/guess.st` |
+
+---
+
+## 10. Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | success. For `strixc run`, the program finished with code 0 |
+| `1` | compile errors, file read error, gcc missing, or C compilation failed. For `strixc run`, the program's own non-zero exit code |
+| `2` | wrong command line (no file, unknown flag, file does not end with `.st`, two files) |
+
+---
+
+## 11. One-page cheat sheet
+
+```text
+FIRST TIME (once)
+  build.cmd                         builds strixc.exe
+
+EVERY PROGRAM
+  strixc hello.st                   hello.st  ->  hello.exe   (current folder)
+  strixc hello.st -o myapp          hello.st  ->  myapp.exe
+  strixc run hello.st               compile and run at once (no .exe kept)
+
+LOOK INSIDE
+  strixc hello.st --keep-c          keep hello.c next to hello.exe
+  strixc hello.st --emit-c          print the C on screen, no build
+  strixc hello.st --tokens          print the tokens, no build
+  strixc --version                  strixc 1.0.0
+  strixc --help                     show all flags
+
+WHAT STRIXC DOES
+  hello.st -> check -> C code (temp) -> gcc -Wall -Wextra -O2 out.c -o hello -lm -> hello.exe
+  The temp C file is deleted after gcc, unless you use --keep-c.
+
+POWERSHELL
+  .\strixc.exe hello.st
+  .\hello.exe
+
+LEARN MORE
+  docs/GUIDE.md      the language and examples
+  examples/          ready-to-run programs
+```

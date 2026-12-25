@@ -21,10 +21,15 @@ type BoolLitExpr struct {
 	Value bool
 }
 
-// StringLitExpr is a string value. Value is the decoded text.
+// StringLitExpr is a string value. For a plain string, Value is the decoded
+// text and HasInterp is false. For a string with `{expr}` parts, Parts holds
+// the decoded text pieces and the expressions, and the value is built at run
+// time.
 type StringLitExpr struct {
-	Pos   Pos
-	Value string
+	Pos       Pos
+	Value     string
+	Parts     []PrintPart
+	HasInterp bool
 }
 
 // IdentExpr is a variable name.

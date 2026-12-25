@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"strix/diag"
@@ -18,40 +19,54 @@ import (
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "0.9.0"
+const version = "1.0.0"
 
-const usage = `strixc - the Strix compiler (v0.9)
+const usage = `strixc - the Strix compiler (v1.0)
 
 usage:
-  strixc <file.st> [options]
+  strixc <file.st> [options]     compile a Strix file to an .exe
+  strixc run <file.st>           compile and run it at once
 
 options:
   -o <name>     name of the output binary (default: the file name without .st)
+  --keep-c      keep the generated C code next to the output (as <name>.c)
   --emit-c      print the generated C code and exit
   --tokens      print the token list and exit
   --version     print the version and exit
   -h, --help    show this help
+
+strixc turns the .st file into C, then calls gcc to make the .exe for you.
 `
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, isTerminal(os.Stdin), os.Stdout, os.Stderr))
 }
 
-// run does the work and returns the exit code: 0 ok, 1 compile errors, 2 bad usage.
+// run does the work and returns the exit code: 0 ok, 1 compile errors, 2 bad
+// usage. For `strixc run`, the exit code of the program is returned.
 // stdinTTY says whether stdin is a real terminal; the build-anyway prompt is
 // shown only when it is.
 func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer) int {
 	var input, out string
-	emitC, tokens, wantHelp, wantVersion := false, false, false, false
+	runMode, emitC, tokens, keepC, wantHelp, wantVersion := false, false, false, false, false, false
 
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if i == 0 && a == "run" {
+			runMode = true
+			continue
+		}
 		switch {
 		case a == "-h" || a == "--help":
 			wantHelp = true
 		case a == "--version":
 			wantVersion = true
 		case a == "-o" || a == "--output":
+			if runMode {
+				fmt.Fprintln(stderr, "error: `-o` cannot be used with `run`: `run` makes no output file")
+				fmt.Fprint(stderr, usage)
+				return 2
+			}
 			if i+1 >= len(args) {
 				fmt.Fprintln(stderr, "error: `-o` needs a file name")
 				fmt.Fprint(stderr, usage)
@@ -60,9 +75,26 @@ func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer
 			i++
 			out = args[i]
 		case a == "--emit-c":
+			if runMode {
+				fmt.Fprintln(stderr, "error: `--emit-c` cannot be used with `run`")
+				fmt.Fprint(stderr, usage)
+				return 2
+			}
 			emitC = true
 		case a == "--tokens":
+			if runMode {
+				fmt.Fprintln(stderr, "error: `--tokens` cannot be used with `run`")
+				fmt.Fprint(stderr, usage)
+				return 2
+			}
 			tokens = true
+		case a == "--keep-c":
+			if runMode {
+				fmt.Fprintln(stderr, "error: `--keep-c` cannot be used with `run`")
+				fmt.Fprint(stderr, usage)
+				return 2
+			}
+			keepC = true
 		case strings.HasPrefix(a, "-"):
 			fmt.Fprintf(stderr, "error: unknown option `%s`\n\n", a)
 			fmt.Fprint(stderr, usage)
@@ -146,11 +178,15 @@ func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "note: building with errors (debug build)")
 	}
 
+	if runMode {
+		return runBuilt(res.C, input, stdin, stdout, stderr)
+	}
+
 	if out == "" {
 		base := filepath.Base(input)
 		out = strings.TrimSuffix(base, filepath.Ext(base))
 	}
-	return buildC(res.C, input, out, stdout, stderr)
+	return buildC(res.C, input, out, keepC, stdout, stderr)
 }
 
 // printErrors shows every error with its source line, then the summary.
@@ -164,8 +200,20 @@ func printErrors(stderr io.Writer, res *driver.Result, input string) {
 	fmt.Fprintln(stderr, diag.Summary(res.Errors.Count(), input, color))
 }
 
-// buildC writes the C to a temp folder, runs gcc, and reports the result.
-func buildC(cCode, input, out string, stdout, stderr io.Writer) int {
+// gccPath finds gcc, or reports a helpful error.
+func gccPath(stderr io.Writer) (string, bool) {
+	gcc, err := exec.LookPath("gcc")
+	if err != nil {
+		fmt.Fprintln(stderr, "error: cannot find `gcc`. Install gcc, or use `--emit-c` to see the C code.")
+		return "", false
+	}
+	return gcc, true
+}
+
+// buildC writes the C to a temp folder, runs gcc to make the .exe, and
+// reports the result. With keepC, a copy of the C is also saved next to the
+// output as <out>.c.
+func buildC(cCode, input, out string, keepC bool, stdout, stderr io.Writer) int {
 	tmpDir, err := os.MkdirTemp("", "strix-*")
 	if err != nil {
 		fmt.Fprintf(stderr, "error: cannot make a temp folder: %v\n", err)
@@ -178,10 +226,17 @@ func buildC(cCode, input, out string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "error: cannot write the generated C: %v\n", err)
 		return 1
 	}
+	if keepC {
+		cOut := out + ".c"
+		if err := os.WriteFile(cOut, []byte(cCode), 0o644); err != nil {
+			fmt.Fprintf(stderr, "error: cannot write `%s`: %v\n", cOut, err)
+		} else {
+			fmt.Fprintf(stdout, "kept C in %s\n", cOut)
+		}
+	}
 
-	gcc, err := exec.LookPath("gcc")
-	if err != nil {
-		fmt.Fprintln(stderr, "error: cannot find `gcc`. Install gcc, or use `--emit-c` to see the C code.")
+	gcc, ok := gccPath(stderr)
+	if !ok {
 		return 1
 	}
 
@@ -206,5 +261,58 @@ func buildC(cCode, input, out string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, gccOut.String())
 	}
 	fmt.Fprintf(stdout, "compiled %s -> %s\n", input, out)
+	return 0
+}
+
+// runBuilt makes the program in a temp folder and runs it right away. The
+// program's own output goes straight to stdout, and its input comes from
+// stdin. The exit code of the program is returned.
+func runBuilt(cCode, input string, stdin io.Reader, stdout, stderr io.Writer) int {
+	tmpDir, err := os.MkdirTemp("", "strix-run-*")
+	if err != nil {
+		fmt.Fprintf(stderr, "error: cannot make a temp folder: %v\n", err)
+		return 1
+	}
+	defer os.RemoveAll(tmpDir)
+
+	cPath := filepath.Join(tmpDir, "out.c")
+	if err := os.WriteFile(cPath, []byte(cCode), 0o644); err != nil {
+		fmt.Fprintf(stderr, "error: cannot write the generated C: %v\n", err)
+		return 1
+	}
+	gcc, ok := gccPath(stderr)
+	if !ok {
+		return 1
+	}
+	exe := filepath.Join(tmpDir, "program")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	cmd := exec.Command(gcc, "-Wall", "-Wextra", "-O2", cPath, "-o", exe, "-lm")
+	var gccOut bytes.Buffer
+	cmd.Stdout = &gccOut
+	cmd.Stderr = &gccOut
+	if err := cmd.Run(); err != nil {
+		if gccOut.Len() > 0 {
+			fmt.Fprint(stderr, gccOut.String())
+		}
+		fmt.Fprintln(stderr, "error: C compilation failed")
+		return 1
+	}
+	if gccOut.Len() > 0 {
+		fmt.Fprint(stderr, gccOut.String())
+	}
+	prog := exec.Command(exe)
+	prog.Stdin = stdin
+	prog.Stdout = stdout
+	prog.Stderr = stderr
+	if err := prog.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return exitErr.ExitCode()
+		}
+		fmt.Fprintf(stderr, "error: cannot run the program: %v\n", err)
+		return 1
+	}
 	return 0
 }

@@ -30,6 +30,9 @@ const (
 	PRINT
 	CONST
 	STRUCT
+	SWITCH
+	CASE
+	STEP
 	TRUE
 	FALSE
 
@@ -63,6 +66,11 @@ const (
 	STAR_ASSIGN
 	SLASH_ASSIGN
 	PERCENT_ASSIGN
+	AMP_ASSIGN
+	PIPE_ASSIGN
+	CARET_ASSIGN
+	SHL_ASSIGN
+	SHR_ASSIGN
 	EQ
 	NE
 	LT
@@ -77,6 +85,12 @@ const (
 	BANG
 	AND
 	OR
+	AMP
+	PIPE
+	CARET
+	TILDE
+	SHL
+	SHR
 )
 
 // Token is one lexed item.
@@ -104,6 +118,9 @@ var keywords = map[string]Kind{
 	"print":    PRINT,
 	"const":    CONST,
 	"struct":   STRUCT,
+	"switch":   SWITCH,
+	"case":     CASE,
+	"step":     STEP,
 	"true":     TRUE,
 	"false":    FALSE,
 	"i32":      I32,
@@ -128,7 +145,7 @@ func (k Kind) String() string {
 		return "a string"
 	case BAD:
 		return "an invalid character"
-	case FN, RETURN, IF, ELSE, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, TRUE, FALSE:
+	case FN, RETURN, IF, ELSE, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, SWITCH, CASE, STEP, TRUE, FALSE:
 		return "keyword"
 	case I32, I64, F64, BOOL, STR:
 		return "type name"
@@ -168,6 +185,16 @@ func (k Kind) String() string {
 		return "`/=`"
 	case PERCENT_ASSIGN:
 		return "`%=`"
+	case AMP_ASSIGN:
+		return "`&=`"
+	case PIPE_ASSIGN:
+		return "`|=`"
+	case CARET_ASSIGN:
+		return "`^=`"
+	case SHL_ASSIGN:
+		return "`<<=`"
+	case SHR_ASSIGN:
+		return "`>>=`"
 	case EQ:
 		return "`==`"
 	case NE:
@@ -196,6 +223,18 @@ func (k Kind) String() string {
 		return "`&&`"
 	case OR:
 		return "`||`"
+	case AMP:
+		return "`&`"
+	case PIPE:
+		return "`|`"
+	case CARET:
+		return "`^`"
+	case TILDE:
+		return "`~`"
+	case SHL:
+		return "`<<`"
+	case SHR:
+		return "`>>`"
 	}
 	return fmt.Sprintf("token %d", int(k))
 }

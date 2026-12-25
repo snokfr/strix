@@ -1,4 +1,4 @@
-# The Strix Guide (v0.9)
+# The Strix Guide (v1.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,12 +11,103 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v0.9, and the
+Every example in this guide was compiled and run with `strixc` v1.0, and the
 output shown is the real output.
+
+Do you only want to compile a program? Read [COMPILING.md](COMPILING.md). It
+is a short guide about `strixc` and gcc.
 
 ---
 
 # Part A: The Language
+
+## Reading `fn fib(n: i32) -> i32 {`
+
+This line starts the function `fib`. It is the line in the picture with the
+red line under it. Here is what each part means:
+
+```text
+fn fib(n: i32) -> i32 {
+```
+
+| Part          | Say it as            | What it means |
+|---------------|----------------------|---------------|
+| `fn`          | "function"           | This line starts a function. A function is a named piece of code. |
+| `fib`         | the name             | You call the function with this name: `fib(5)`. |
+| `( ... )`     | the inputs           | The values that go into the function. Here there is one input. |
+| `n`           | the input's name     | The name of that input inside the function. |
+| `:`           | "has type"           | The type of the input comes next. |
+| `i32`         | "32-bit whole number" | The input `n` must be an `i32` value. |
+| `->`          | "returns"            | The function gives a value back. |
+| `i32`         | "32-bit whole number" | The value that comes back is an `i32` value too. |
+| `{`           | "start of the body"  | Everything inside `{ }` is the code of the function. |
+
+Say the whole line as: "Make a function named `fib`. It takes `n`, a whole
+number. It gives back a whole number."
+
+The last line of the function is `}`. It ends the function body.
+
+### The letters and numbers in type names
+
+A type tells the compiler what kind of value a name holds. The letters and
+the numbers have a meaning:
+
+| Type   | Letters | Number | Holds | Example values |
+|--------|---------|--------|-------|----------------|
+| `i32`  | `i` = integer (a whole number) | 32 bits of space | whole numbers from -2147483648 to 2147483647 | `0`, `5`, `-20` |
+| `i64`  | `i` = integer (a whole number) | 64 bits of space | much bigger whole numbers, up to 9223372036854775807 | `5000000000` |
+| `f64`  | `f` = floating point (a number with a decimal part) | 64 bits of space | decimal numbers, like C `double` | `3.14`, `-0.5` |
+| `bool` | "boolean" | no number | `true` or `false` | `true`, `false` |
+| `str`  | "string" | no number | text in quotes | `"hello"` |
+
+- **The number is the space.** 32 bits is 4 bytes. 64 bits is 8 bytes. More
+  bits hold bigger numbers.
+- `i32` is the normal whole number type. Most counts and indexes are `i32`.
+- `i64` is for very big whole numbers. A number that is too big for `i32`
+  becomes `i64` by itself.
+- `f64` holds decimal numbers. `print` shows an `f64` with up to about 6
+  digits by default (for example `3.14159`).
+- `bool` and `str` have no numbers in their names.
+
+### The whole function
+
+Here is `fib` as a full function. It gives the Nth Fibonacci number:
+0, 1, 1, 2, 3, 5, 8, ... Each number is the sum of the two before it.
+
+```strix
+fn fib(n: i32) -> i32 {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+for i in 0..=8 {
+    print(i, "->", fib(i))
+}
+```
+
+Output:
+
+```text
+0 -> 0
+1 -> 1
+2 -> 1
+3 -> 2
+4 -> 3
+5 -> 5
+6 -> 8
+7 -> 13
+8 -> 21
+```
+
+- `if n < 2 { return n }` stops at 0 and 1.
+- `return fib(n - 1) + fib(n - 2)` calls the same function with smaller
+  numbers, then adds the two answers.
+- `fib(5)` is said "fib of five": call `fib` with the value `5`.
+- Section 10 (Functions) explains the rules for functions.
+
+---
 
 ## 1. Hello, world
 
@@ -142,8 +233,8 @@ Output:
 30
 ```
 
-**There is no `let` and no `mut` anymore.** Strix v0.9 removed them. If you
-write them, the compiler reminds you what to write instead:
+**There is no `let` and no `mut`.** If you write them, the compiler reminds
+you what to write instead:
 
 ```strix
 let x = 1
@@ -284,13 +375,17 @@ From low precedence to high precedence (higher groups are done first):
 |-------|------------------|----------------------------------------------------|
 | 1     | `\|\|`           | `or`: true if the left or the right side is true   |
 | 2     | `&&`             | `and`: true if both sides are true                 |
-| 3     | `== !=`          | equal / not equal                                  |
-| 4     | `< <= > >=`      | less, less or equal, greater, greater or equal     |
-| 5     | `+ -`            | add, subtract                                      |
-| 6     | `* / %`          | multiply, divide, remainder                        |
-| 7     | `- !`            | unary minus, `not`                                 |
+| 3     | `\|`             | bitwise OR (on `i32` and `i64` only)               |
+| 4     | `^`              | bitwise XOR (on `i32` and `i64` only)              |
+| 5     | `&`              | bitwise AND (on `i32` and `i64` only)              |
+| 6     | `== !=`          | equal / not equal                                  |
+| 7     | `< <= > >=`, `in`| less, less or equal, greater, greater or equal; `in` (section 15) |
+| 8     | `<< >>`          | shift bits left / right (on `i32` and `i64` only)  |
+| 9     | `+ -`            | add, subtract                                      |
+| 10    | `* / %`          | multiply, divide, remainder                        |
+| 11    | `- ! ~`          | unary minus, `not`, bitwise NOT                    |
 
-Use `( )` to change the order.
+The order is the same as in C. Use `( )` to change the order.
 
 ```strix
 print("{2 + 3 * 4} {(2 + 3) * 4} {17 / 5} {17 % 5} {2.0 / 4.0}")
@@ -316,17 +411,22 @@ Good to know:
 - `+` on numbers adds. `+` on two `str` values joins the text.
 - `/` on whole numbers cuts off the decimal part: `17 / 5` is `3`.
 - `%` (remainder) works only on `i32` and `i64`. `17 % 5` is `2`.
-- `==` and `!=` compare text for `str`. `<` and `>` do not work on `str`.
+- `==` and `!=` compare text for `str`. `<`, `<=`, `>`, and `>=` also work
+  on two `str` values and compare their text order.
 - `&&`, `||`, and `!` work on `bool` only.
+- `&`, `|`, `^`, `~`, `<<`, and `>>` work on `i32` and `i64` only. They are
+  explained in section 16.
 - `==` and `!=` work on numbers, `bool`, and `str`. They do not work on
   arrays or structs.
+- `!=` and `==` bind tighter than `&`, `^`, and `|`. So `flags & 1 != 0`
+  means `flags & (1 != 0)`, which is an error. Write `(flags & 1) != 0`.
 
 ---
 
 ## 5. Compound assignment
 
-`+=`, `-=`, `*=`, `/=` and `%=` change a value using the old value.
-They work on variables, fields, and array items.
+`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, and `>>=` change a
+value using the old value. They work on variables, fields, and array items.
 
 ```strix
 x = 10
@@ -375,6 +475,27 @@ Output:
 hello there
 ```
 
+The bitwise operators have compound forms too:
+
+```strix
+flags = 0
+flags |= 1
+flags |= 4
+flags &= 5
+flags ^= 1
+print("flags =", flags)
+y: i64 = 1
+y <<= 40
+print(y, y >> 38)
+```
+
+Output:
+
+```text
+flags = 4
+1099511627776 4
+```
+
 ---
 
 ## 6. Strings and print
@@ -419,15 +540,43 @@ quote:" braces:{ } backslash:\
 ```
 
 - `+` joins two strings into a new string.
-- `==` and `!=` compare the text of two strings.
-- `.len` gives the number of characters, as an `i32`.
+- `==` and `!=` compare the text of two strings. `<`, `<=`, `>`, and `>=`
+  compare their text order too, like in a dictionary.
+- `.len` (or `len(s)`) gives the number of characters, as an `i32`.
 - `\{` and `\}` print real braces without interpolation.
 
-**Two forms of `print`:**
+### `{expr}` inside any string
 
-1. `print("text {expr} ...")` prints a string. Inside a string, `{expr}` is
-   replaced by the value of the expression.
-2. `print(value)` prints one value, for example a variable or a number.
+Inside a string, `{expr}` is replaced by the value of the expression. This
+works in **any** string, not only in `print`. The value is built when the
+program runs.
+
+```strix
+name = "Ada"
+age = 36
+msg = "Hello, {name}! Next year you are {age + 1}."
+print(msg)
+print(msg.len)
+```
+
+Output:
+
+```text
+Hello, Ada! Next year you are 37.
+33
+```
+
+Inside `{...}` you can put any expression that gives an `i32`, `i64`, `f64`,
+`bool`, or `str` value. `bool` values show as `true` and `false`.
+
+- `print("text {x}")` fills in the parts and prints the text.
+- `msg = "hello {name}"` builds a real `str` value that you can keep and use.
+- Arrays and structs cannot go inside `{...}`. Put in one field or one item.
+
+### `print` with one or many values
+
+`print(a, b, ...)` prints each value and puts **one space** between them.
+`print(value)` prints one value. Every `print` ends with a new line.
 
 ```strix
 print("a string")
@@ -438,6 +587,8 @@ total = 7
 print(total)
 ```
 
+Output:
+
 ```text
 a string
 42
@@ -446,7 +597,7 @@ true
 7
 ```
 
-`bool` values print as `true` and `false`. Each `print` adds a new line.
+`bool` values print as `true` and `false`. `str` values print their text.
 
 ```strix
 x = 3.5
@@ -455,20 +606,50 @@ name = "sam"
 print("hi {name}")
 ```
 
+Output:
+
 ```text
 x = 3.5
 hi sam
 ```
 
+Several values in one call:
+
+```strix
+print("x =", 5, "and y =", 2.5)
+print("a", "b")
+print()
+print("")
+print("done")
+```
+
+Output:
+
+```text
+x = 5 and y = 2.5
+a b
+
+
+done
+```
+
+- Each value can be any expression: a number, a variable, a `str`, or a call.
+- A plain string argument is printed as text, and its `{...}` parts are filled
+  in. `print("a", "b")` prints `a b`.
+- `print()` with nothing prints one empty line.
+- `print("")` also prints one empty line. Both together print two empty lines.
+
+Text functions (`upper`, `lower`, `trim`, and more) are in section 13.
+
 **Limits to know:**
 
-- `print("text" + more)` does not work. `print("...")` needs a plain string in
-  quotes. Use `{...}` inside the string (`print("I like {fruit}")`), or join
-  the strings in a variable first (`msg = "I like " + fruit` then `print(msg)`).
+- `print("text " + x)` does not work when `x` is a number. Use a string with
+  `{x}` (`print("n = {n}")`), or `str(x)` (`print("n = " + str(n))`).
+  `"text " + fruit` works when `fruit` is a `str`.
 - A string inside `{...}` cannot contain quote marks yet. Put the text in a
   variable first.
-- Strings made with `+` are not freed from memory. For small programs this is
-  fine.
+- Strings made with `+`, `+=`, or `{...}` are not freed from memory. For small
+  programs this is fine.
 
 ---
 
@@ -605,6 +786,69 @@ round 3
 round 4
 ```
 
+### Choosing the step: `step`
+
+Add `step n` after the range to jump by `n` instead of 1:
+
+```strix
+for i in 0..10 step 2 {
+    print(i)
+}
+```
+
+Output:
+
+```text
+0
+2
+4
+6
+8
+```
+
+A negative step counts down:
+
+```strix
+for i in 10..=0 step -5 {
+    print(i)
+}
+```
+
+Output:
+
+```text
+10
+5
+0
+```
+
+The step can be a variable or any `i32` value. The sign is checked when the
+program runs: a positive value counts up, and a negative value counts down.
+
+```strix
+step_size = 3
+for i in 1..=10 step step_size {
+    print(i)
+}
+```
+
+Output:
+
+```text
+1
+4
+7
+10
+```
+
+Good to know:
+
+- `0..10 step 2` stops **before** 10. `1..=10 step 3` **includes** 10.
+- `continue` still moves the counter by one step.
+- `step` must be an `i32`. `step 2.0` is an error.
+- A written `step 0` is a compile error (the loop would never end). A step
+  that becomes 0 at run time (for example from a variable) loops forever.
+
 Also, the counter `i` cannot be changed inside the loop. The loop counts for
 you. If you need another value, make a new variable:
 
@@ -680,7 +924,9 @@ error[E0335]: `break` can only be used inside a `while` or `for` loop
 
 ## 10. Functions
 
-A function is a named piece of code. Make one with `fn`:
+A function is a named piece of code. Make one with `fn`.
+The section "Reading `fn fib(n: i32) -> i32 {`" at the top of Part A explains
+the function line piece by piece.
 
 ```strix
 print(double_it(21))
@@ -781,9 +1027,10 @@ ann
 ```
 
 - `nums[0]` is the first item. Numbering starts at 0.
-- `nums.len` is the number of items (an `i32`).
+- `nums.len` is the number of items (an `i32`). `len(nums)` gives the same.
 - `nums[i] = value` and `nums[i] += value` change an item.
 - `for n in nums { ... }` visits each item. `n` is a copy.
+- `x in nums` is `true` when `x` is one of the items (see section 15).
 - Give the item type with `: [type]`: `names: [str] = ["ann", "bob"]`.
 - If a literal is too big for `i32`, the array items become `i64`:
   `bigs = [1, 5000000000]` works.
@@ -901,47 +1148,405 @@ if p.x == 1 {              // good
 
 ## 13. Built-in functions
 
-These come with Strix:
+Built-in functions come with Strix. You do not declare them.
+
+### Numbers: `abs`, `min`, `max`
 
 | Call          | Works on               | Gives back          | Example              |
 |---------------|------------------------|---------------------|----------------------|
 | `abs(x)`      | `i32`, `i64`, `f64`    | the value without a minus sign | `abs(-5)` is `5` |
 | `min(a, b)`   | `i32`, `i64`, `f64`    | the smaller value   | `min(3, 8)` is `3`   |
 | `max(a, b)`   | `i32`, `i64`, `f64`    | the bigger value    | `max(3, 8)` is `8`   |
-| `sqrt(x)`     | `f64`                  | square root (`f64`) | `sqrt(16.0)` is `4`  |
+
+Both values of `min` and `max` must have the same type. An integer literal
+next to an `i64` value becomes `i64` too.
+
+### Math with `f64`
+
+These take `f64` values and give back an `f64` value:
+
+| Call          | Gives back                        | Example                      |
+|---------------|-----------------------------------|------------------------------|
+| `sqrt(x)`     | square root                       | `sqrt(16.0)` is `4`          |
+| `pow(a, b)`   | `a` to the power `b`              | `pow(2.0, 10.0)` is `1024`   |
+| `floor(x)`    | round down to a whole number      | `floor(2.7)` is `2`          |
+| `ceil(x)`     | round up to a whole number        | `ceil(2.1)` is `3`           |
+| `round(x)`    | round to the nearest whole number | `round(2.5)` is `3`          |
+| `sin(x)`      | sine (radians)                    | `sin(0.0)` is `0`            |
+| `cos(x)`      | cosine (radians)                  | `cos(0.0)` is `1`            |
+| `tan(x)`      | tangent (radians)                 | `tan(0.0)` is `0`            |
+| `log(x)`      | natural log (base e)              | `log(1.0)` is `0`            |
+| `log2(x)`     | log base 2                        | `log2(8.0)` is `3`           |
+| `log10(x)`    | log base 10                       | `log10(1000.0)` is `3`       |
+| `exp(x)`      | e to the power `x`                | `exp(0.0)` is `1`            |
 
 ```strix
-print("{abs(-5)} {abs(-2.5)} {min(3, 8)} {max(3, 8)} {min(2.5, 1.5)}")
-print("{sqrt(16.0)} {sqrt(2.0) > 1.4}")
+print(pow(2.0, 10.0))
+print(sqrt(16.0), floor(2.7), ceil(2.1), round(2.5))
+print(sin(0.0), cos(0.0), tan(0.0))
+print(log(1.0), log2(8.0), log10(1000.0), exp(0.0))
+print(abs(-5), abs(-2.5), min(3, 8), max(3, 8))
 ```
 
 Output:
 
 ```text
-5 2.5 3 8 1.5
-4 true
+1024
+4 2 3 3
+0 1 0
+0 3 3 1
+5 2.5 3 8
 ```
 
-`sqrt` needs an `f64`. Write `sqrt(f64(x))` for an `i32` value.
-For `min` and `max`, both values must have the same type. All numbers in one
-call should be the same type.
+These functions need an `f64` value. Write `sqrt(f64(x))` to use an `i32`
+value. `abs`, `min`, and `max` also work on `i32` and `i64` (top of this
+section).
+
+### Text: `str`, `len`, and string functions
+
+| Call                   | Gives back | Example |
+|------------------------|------------|---------|
+| `str(x)`               | text for an `i32`, `i64`, `f64`, `bool`, or `str` value | `str(42)` is `"42"`, `str(true)` is `"true"` |
+| `len(x)`               | the length of a `str` or array (`i32`) | `len("hello")` is `5` |
+| `upper(s)`             | a new `str` in capitals            | `upper("abc")` is `"ABC"` |
+| `lower(s)`             | a new `str` in small letters       | `lower("ABC")` is `"abc"` |
+| `trim(s)`              | a new `str` without spaces, tabs, and new lines at both ends | `trim("  hi  ")` is `"hi"` |
+| `reverse(s)`           | a new `str` with the text backwards | `reverse("abc")` is `"cba"` |
+| `repeat(s, n)`         | `s` repeated `n` times (`n` is `i32`; `n <= 0` gives `""`) | `repeat("ab", 3)` is `"ababab"` |
+| `contains(s, part)`    | `bool`: does `s` hold `part`?      | `contains("hello", "ell")` is `true` |
+| `starts_with(s, part)` | `bool`: does `s` start with `part`? | `starts_with("hello", "he")` is `true` |
+| `ends_with(s, part)`   | `bool`: does `s` end with `part`?  | `ends_with("hello", "lo")` is `true` |
+| `index_of(s, part)`    | the position where `part` first starts in `s`, or `-1` | `index_of("hello", "l")` is `2` |
+
+```strix
+text = "  Hello World  "
+clean = trim(text)
+print("[{clean}]")
+print(upper(clean))
+print(lower(clean))
+print(reverse("strix"))
+print(repeat("ha", 3))
+print(contains(clean, "World"), contains(clean, "world"))
+print(starts_with(clean, "Hello"), ends_with(clean, "World"))
+print(index_of(clean, "World"), index_of(clean, "zzz"))
+print(len(clean), clean.len)
+print(str(42), str(3.5), str(true), "n = " + str(7))
+print("abc" < "abd", "b" > "a", "abc" == "abc", "abc" != "abc")
+```
+
+Output:
+
+```text
+[Hello World]
+HELLO WORLD
+hello world
+xirts
+hahaha
+true false
+true true
+6 -1
+11 11
+42 3.5 true n = 7
+true true true false
+```
+
+Good to know:
+
+- `str(x)` on an `f64` uses the same short form as `print` (for example
+  `str(3.5)` is `"3.5"`). `str(true)` is `"true"`.
+- The string functions make new strings. They do not change the old one, and
+  the memory is not freed.
+- For `index_of`, the first character is at position `0`. `-1` means "not
+  found".
+- `part in text` does the same as `contains(text, part)`. `x in words` checks
+  array items. See section 15.
+
+### Input from the keyboard: `read_line`, `read_int`, `read_f64`
+
+| Call          | Gives back |
+|---------------|------------|
+| `read_line()` | one line from the keyboard input, as `str`, without the new line |
+| `read_int()`  | one line, read as a whole number (`i32`) |
+| `read_f64()`  | one line, read as a decimal number (`f64`) |
+
+Each call reads one line. When the input is at the end (no more data),
+`read_line()` gives `""`, `read_int()` gives `0`, and `read_f64()` gives `0.0`.
+If the line has no number in it, `read_int()` gives `0` and `read_f64()` gives
+`0.0`.
+
+```strix
+print("What is your name?")
+name = read_line()
+print("Hi, {name}! How old are you?")
+age = read_int()
+print("Next year you are {age + 1}.")
+```
+
+Run it with `strixc run input.st`. Type `sam` and press Enter, then type `36`
+and press Enter. The output is:
+
+```text
+What is your name?
+sam
+Hi, sam! How old are you?
+36
+Next year you are 37.
+```
+
+(Your typed answers also show on the screen, because the terminal shows what
+you type.)
+
+To test with input from a pipe:
+
+```bash
+printf 'sam\n36\n' | ./strixc.exe run input.st
+```
+
+The project has a full interactive example, `examples/guess.st` (a number
+guessing game):
+
+```text
+strixc run examples/guess.st
+```
 
 ---
 
-## 14. Comments
+## 14. switch
+
+`switch` runs one block from a list, based on a value:
+
+```strix
+day = 3
+switch day {
+    case 1 { print("Monday") }
+    case 2 { print("Tuesday") }
+    case 6, 7 { print("Weekend") }
+    else { print("Another day") }
+}
+```
+
+Output:
+
+```text
+Another day
+```
+
+- `switch value { ... }` takes a value and a list of `case` arms.
+- `case v { ... }` runs its block when the value equals `v`.
+- `case 6, 7 { ... }` has more than one value. It runs when the value equals
+  one of them.
+- `else { ... }` runs when no case matches. `else` is optional.
+- Cases do **not** fall through. After a case block, the switch is done. You
+  do not need `break` to stop a case, and there is no `default` word: write
+  `else`.
+
+`switch` works on `i32`, `i64`, `f64`, `bool`, and `str` values:
+
+```strix
+name = "Ada"
+switch name {
+    case "Ada" { print("hello Ada") }
+    case "Bob" { print("hello Bob") }
+    else { print("hello stranger") }
+}
+```
+
+Output:
+
+```text
+hello Ada
+```
+
+The switch value is computed one time. A case value can be any expression of
+the same type (usually a number or text you write). For `f64` values, cases
+compare with `==` (exact value).
+
+**Inside a function:** a `switch` with `else` where every arm returns counts
+as always returning:
+
+```strix
+fn feel(temp: i32) -> str {
+    switch temp {
+        case 0 { return "freezing" }
+        case 1, 2 { return "cold" }
+        else { return "fine" }
+    }
+}
+print(feel(0), feel(2), feel(9))
+```
+
+Output:
+
+```text
+freezing cold fine
+```
+
+**`break` and `continue` inside a switch:** they belong to the loop around the
+switch, not to the switch. Cases do not fall through, so a `break` does not
+leave a case.
+
+```strix
+for i in 0..6 {
+    switch i {
+        case 1 { continue }
+        case 4 { break }
+        else { print("item", i) }
+    }
+}
+```
+
+Output:
+
+```text
+item 0
+item 2
+item 3
+```
+
+- At `i = 1`, `continue` starts the next round of the `for` loop.
+- At `i = 4`, `break` leaves the `for` loop.
+- No case matches `0`, `2`, `3`, and `5`, so `else` runs. For `5` this does
+  not matter, because the loop already stopped at 4.
+
+Limits: `switch` does not work on arrays or structs (use a field or an
+`if` chain). An empty `switch x { }` is allowed and does nothing. There is no
+range case like `case 1..5`. Errors: E0342 (switch value is not a simple
+value), E0343 (case value has the wrong type).
+
+---
+
+## 15. The `in` operator
+
+`in` asks two questions:
+
+- `x in array` is `true` when the array has an item equal to `x`.
+- `part in text` is `true` when the text holds `part`.
+
+```strix
+nums = [10, 20, 30]
+print(5 in nums)
+print(20 in nums)
+print(5 in [5, 6])
+print("ell" in "hello")
+print("xyz" in "hello")
+if !("cat" in "the dog") {
+    print("no cat")
+}
+words = ["red", "green", "blue"]
+if "green" in words {
+    print("green is in the list")
+}
+```
+
+Output:
+
+```text
+false
+true
+true
+true
+false
+no cat
+green is in the list
+```
+
+- `in` gives a `bool` value. Use it in `if`, in `print`, or in any expression.
+- It works on arrays of `i32`, `i64`, `f64`, `bool`, and `str`.
+- It works with an array literal: `5 in [5, 6]`.
+- `in` has the same precedence as `<`. To negate it, write `!("cat" in text)`.
+- Arrays of structs do not work with `in` yet (E0315). Check a field in a
+  loop instead.
+- The right side must be an array or a `str` (E0315), and the item type must
+  match the array item type (E0314).
+- There is no `not in`. Write `!(x in items)`.
+
+---
+
+## 16. Bitwise operators
+
+Bitwise operators work on the bits of `i32` and `i64` values. They are not for
+`f64` or `bool`.
+
+| Operator | Name        | Example    | Result | Why |
+|----------|-------------|------------|--------|-----|
+| `&`      | AND         | `12 & 10`  | `8`    | 1100 & 1010 = 1000 |
+| `\|`     | OR          | `12 \| 10` | `14`   | 1100 \| 1010 = 1110 |
+| `^`      | XOR         | `12 ^ 10`  | `6`    | 1100 ^ 1010 = 0110 |
+| `~`      | NOT (unary) | `~12`      | `-13`  | flips every bit |
+| `<<`     | shift left  | `12 << 2`  | `48`   | moves bits left (times 4) |
+| `>>`     | shift right | `12 >> 2`  | `3`    | moves bits right (divide by 4) |
+
+```strix
+a = 12
+b = 10
+print("a & b =", a & b)
+print("a | b =", a | b)
+print("a ^ b =", a ^ b)
+print("~a =", ~a)
+print("a << 2 =", a << 2)
+print("a >> 2 =", a >> 2)
+```
+
+Output:
+
+```text
+a & b = 8
+a | b = 14
+a ^ b = 6
+~a = -13
+a << 2 = 48
+a >> 2 = 3
+```
+
+A common use is a set of flags packed into one number:
+
+```strix
+flags = 0
+flags |= 1
+flags |= 4
+flags &= 5
+flags ^= 1
+print("flags =", flags)
+if (flags & 1) == 0 {
+    print("bit 0 is off")
+}
+```
+
+Output:
+
+```text
+flags = 4
+bit 0 is off
+```
+
+- Both sides must have the same type: both `i32`, or both `i64` (E0314 for
+  mixed types). `~` needs an `i32` or `i64` value (E0324).
+- The precedence is the same as in C. See the table in section 4. In short:
+  `+ -` are done before `<< >>`, which are done before `< <= > >=`. The
+  bitwise operators `&`, `^`, `|` are **lower** than `==` and `!=`. So write
+  `(flags & 1) != 0`, not `flags & 1 != 0`.
+- Shift with `<<=` or `>>=` to change a variable in place. For `i64` values
+  the shift can be larger than 31: `y: i64 = 1` then `y <<= 40`.
+- These operators are for low-level work: flags, bit masks, and packed data.
+  Most high-level programs do not need them.
+
+---
+
+## 17. Comments
 
 `//` starts a comment. The rest of the line is ignored by the compiler.
 
 ```strix
 // This is a comment.
 x = 5 // a comment can also come after code.
+print(x)
 ```
 
-There are no `/* ... */` block comments in v0.9.
+There are no `/* ... */` block comments in v1.0.
 
 ---
 
-## 15. Errors
+## 18. Errors
 
 Strix does not stop at the first mistake. It finds **all** errors in the file
 and shows them at once. Each error has a code, a clear message, the file name,
@@ -1007,11 +1612,12 @@ Errors were found. Build anyway? [y/N]
   shape, C cannot be made at all.
 
 Exit codes: `0` means success, `1` means compile errors or C compile failed,
-`2` means wrong command line usage.
+`2` means wrong command line usage. With `strixc run`, the exit code is the
+exit code of your program.
 
 ---
 
-## 16. A complete example program
+## 19. A complete example program
 
 This program uses structs, arrays, functions, a `for ... in` loop, string
 interpolation, `if`/`else`, and `f64` math.
@@ -1060,7 +1666,7 @@ big order
 
 ---
 
-## 17. Things Strix v0.9 does not do yet
+## 20. Things Strix v1.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -1069,11 +1675,17 @@ big order
 | Printing a struct | Print the fields: `print("{p.x} {p.y}")` |
 | Comparing structs with `==` | Compare the fields one by one |
 | Struct fields that are arrays | Use separate variables |
+| Nested arrays like `[[i32]]` | Use separate arrays |
+| Arrays of structs with `in` | Compare a field in a loop |
+| Dynamic lists and maps (grow and shrink at run time) | Use a fixed array with enough items |
 | Array bounds checks | Keep indexes between `0` and `len - 1` |
-| `print("text" + more)` | Use `print("text {more}")`, or join into a variable first |
-| Quote marks inside `{...}` in a print string | Store the text in a variable first |
+| `print("n = " + number)` | Use `print("n = {number}")` or `str(number)` |
+| Quote marks inside `{...}` in a string | Store the text in a variable first |
+| `not in`, `case 1..5`, `++`, `--` | Write `!(x in items)`, an `if` chain, and `x += 1` |
 | `/* block comments */` | Use `//` on each line |
-| Freeing memory from string `+` | Fine for small programs |
+| Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, ...) | Fine for small programs |
+| `u32`, `u64`, `f32` types | Use `i32`, `i64`, `f64` |
+| Several `.st` files in one program | Keep the program in one file |
 
 ---
 
@@ -1108,7 +1720,8 @@ LAYER 2: Compile a Strix program (do this for each program)
 
 `strixc.exe` writes the C code into a temporary folder, calls `gcc` on it, and
 deletes the folder. You never need to touch the C code, but you can look at it
-with `--emit-c` (see below).
+with `--emit-c`, or keep it with `--keep-c` (see below). For a short guide
+about compiling, read [COMPILING.md](COMPILING.md).
 
 ## 2. What you need
 
@@ -1225,29 +1838,53 @@ hello, world
 If you do not give `-o`, the program is named after the `.st` file:
 `strixc hello.st` makes `hello.exe`.
 
+### Compile and run at once: `strixc run`
+
+To compile and start the program right away, use `run`:
+
+```bat
+strixc run hello.st
+```
+
+```text
+hello, world
+```
+
+`run` builds the program in a temp folder and runs it. The program's input
+comes from your keyboard, and its output goes to the screen. You get no
+`compiled ...` line, and no `.exe` is kept. `run` is the fastest way to test a
+program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
+`run`.
+
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v0.9)
+strixc - the Strix compiler (v1.0)
 
 usage:
-  strixc <file.st> [options]
+  strixc <file.st> [options]     compile a Strix file to an .exe
+  strixc run <file.st>           compile and run it at once
 
 options:
   -o <name>     name of the output binary (default: the file name without .st)
+  --keep-c      keep the generated C code next to the output (as <name>.c)
   --emit-c      print the generated C code and exit
   --tokens      print the token list and exit
   --version     print the version and exit
   -h, --help    show this help
+
+strixc turns the .st file into C, then calls gcc to make the .exe for you.
 ```
 
 | Flag | What it does |
 |------|--------------|
 | `<file.st>` | the program to compile. The name must end with `.st` |
+| `strixc run <file.st>` | compile in a temp folder and run the program at once. Input comes from the keyboard (stdin), output goes to the screen, and the exit code is the program's |
 | `-o <name>` | name of the output program (also accepted as `--output`) |
+| `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 0.9.0` |
+| `--version` | print `strixc 1.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -1260,12 +1897,14 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v0.9 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v1.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include <math.h>
 
 int main(void) {
@@ -1281,6 +1920,21 @@ it yourself:
 ./strixc.exe examples/hello.st --emit-c > hello.c
 gcc -Wall -Wextra -O2 hello.c -o hello -lm
 ```
+
+Do you want `strixc` to keep the C file for you while it builds the `.exe`?
+Use `--keep-c`:
+
+```bash
+./strixc.exe hello.st --keep-c
+```
+
+```text
+kept C in hello.c
+compiled hello.st -> hello
+```
+
+Now `hello.c` is next to `hello.exe`. Without `--keep-c`, the C goes to a temp
+folder and is deleted after gcc finishes.
 
 ## 7. Run the tests
 
@@ -1324,7 +1978,9 @@ This rewrites `tests/cases/*.c` and `*.err`. Always look at the changes with
 | `error: cannot find 'gcc'` | gcc is not installed or not on PATH | Install MinGW-w64 gcc, put it on PATH, or use `--emit-c` to see the C code without gcc |
 | No colors and no `Build anyway?` question in Git Bash | Git Bash uses pipes, not a real Windows terminal | Run `strixc` in cmd, PowerShell, or Windows Terminal |
 | `error: 'notes.txt' is not a Strix file; the file name must end with '.st'` | wrong file extension | Rename the file to end with `.st` |
-| `error: C compilation failed` | gcc could not compile the generated C | Read the gcc lines above it. For a debug build with errors, fix the errors and build again |
+| `error: C compilation failed` | gcc could not compile the generated C | Read the gcc lines above it. For a debug build with errors, fix the errors and build again. To report a problem, build with `--keep-c` and keep both files |
+| `strixc : The term 'strixc' is not recognized` in PowerShell | PowerShell does not look in the current folder for programs | Type `.\strixc.exe hello.st`. In cmd, `strixc hello.st` works |
+| `error: '--emit-c' cannot be used with 'run'` | a flag that `run` does not take | Use the flag without `run`: `strixc hello.st --emit-c` |
 | `error: unknown option '--foo'` | wrong flag | Run `strixc --help` |
 | `errors were found` and nothing was built | errors stop a normal build | Fix the errors the compiler lists, then build again |
 | `error: cannot read ...` | the file is missing or the path is wrong | Check the file name and the folder you are in |
@@ -1343,7 +1999,7 @@ This rewrites `tests/cases/*.c` and `*.err`. Always look at the changes with
 | `driver/` | runs the whole pipeline in order, keeps all errors |
 | `examples/` | ready-to-run Strix programs to try |
 | `tests/` | the test cases and golden files |
-| `docs/` | this guide |
+| `docs/` | this guide, the compile guide (`COMPILING.md`), and the old v0.1 plan |
 | `AGENT.md` | the project memory: status, decisions, error log, roadmap |
 
 To learn more about how the compiler is built, read `AGENT.md`.

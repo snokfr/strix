@@ -43,14 +43,16 @@ type WhileStmt struct {
 	Body *BlockStmt
 }
 
-// ForRangeStmt is `for i in start..end { ... }` or `for i in start..=end { ... }`.
-// Inclusive is true for `..=`; the plain `..` stops before end.
+// ForRangeStmt is `for i in start..end { ... }`, `for i in start..=end { ... }`,
+// with an optional `step n`. Inclusive is true for `..=`; the plain `..` stops
+// before end. Step is nil when no `step` was written (then the step is 1).
 type ForRangeStmt struct {
 	Pos       Pos
 	Var       string
 	VarPos    Pos
 	Start     Expr
 	End       Expr
+	Step      Expr // nil when no `step` was written
 	Inclusive bool
 	Body      *BlockStmt
 }
@@ -62,6 +64,31 @@ type ForEachStmt struct {
 	VarPos Pos
 	Iter   Expr
 	Body   *BlockStmt
+}
+
+// SwitchCase is one `case v1, v2 { ... }` arm of a switch.
+type SwitchCase struct {
+	Pos    Pos
+	Values []Expr
+	Body   *BlockStmt
+}
+
+// SwitchStmt is:
+//
+//	switch value {
+//	    case 1, 2 { ... }
+//	    case 3 { ... }
+//	    else { ... }
+//	}
+//
+// Cases do not fall through. Else is nil when there is no `else` arm.
+type SwitchStmt struct {
+	Pos     Pos
+	Value   Expr
+	Cases   []SwitchCase
+	Else    *BlockStmt
+	ElsePos Pos
+	End     Pos // position of the closing brace
 }
 
 // BreakStmt is `break`.
@@ -115,6 +142,7 @@ func (s *ForEachStmt) StmtPos() Pos  { return s.Pos }
 func (s *BreakStmt) StmtPos() Pos    { return s.Pos }
 func (s *ContinueStmt) StmtPos() Pos { return s.Pos }
 func (s *ReturnStmt) StmtPos() Pos   { return s.Pos }
+func (s *SwitchStmt) StmtPos() Pos   { return s.Pos }
 func (s *PrintStmt) StmtPos() Pos    { return s.Pos }
 func (s *BlockStmt) StmtPos() Pos    { return s.Pos }
 func (s *ExprStmt) StmtPos() Pos     { return s.Pos }
@@ -128,6 +156,7 @@ func (*ForEachStmt) stmtNode()  {}
 func (*BreakStmt) stmtNode()    {}
 func (*ContinueStmt) stmtNode() {}
 func (*ReturnStmt) stmtNode()   {}
+func (*SwitchStmt) stmtNode()   {}
 func (*PrintStmt) stmtNode()    {}
 func (*BlockStmt) stmtNode()    {}
 func (*ExprStmt) stmtNode()     {}

@@ -119,7 +119,7 @@ func TestCases(t *testing.T) {
 			if runtime.GOOS == "windows" {
 				exe += ".exe"
 			}
-			build := exec.Command(gccPath, "-Wall", "-Wextra", "-O2", cFile, "-o", exe)
+			build := exec.Command(gccPath, "-Wall", "-Wextra", "-O2", cFile, "-o", exe, "-lm")
 			if out, err := build.CombinedOutput(); err != nil {
 				t.Fatalf("gcc failed: %v\n%s\n--- generated C ---\n%s", err, out, res.C)
 			} else if len(out) > 0 {

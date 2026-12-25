@@ -8,36 +8,42 @@ Update it after every feature, architecture change, bug fix, or decision.
 
 ## 1. Project Overview & Current Status
 
-**Strix** is a small, fast, low-level programming language with clean, Python-style syntax.
+**Strix** is a small, fast programming language with clean, Python-style syntax.
 Source files use the `.st` extension.
 
 - **Compiler host language:** Go 1.27.5 (`C:\Program Files\Go\bin\go.exe`)
 - **Backend:** Transpile `.st` to readable C, then compile with `gcc` 15.2.0 (MinGW-w64) and `-lm`.
-- **Current version:** `v0.9` (`strixc --version` prints `strixc 0.9.0`; C header says v0.9)
+- **Current version:** `v1.0` (`strixc --version` prints `strixc 1.0.0`; C header says v1.0)
 - **Repository:** `main` branch, public GitHub repo `https://github.com/snokfr/strix`
-- **User docs:** `README.md` (front page) and `docs/GUIDE.md` (full syntax guide + build system, simple English, every example tested).
-- **Easy build:** run `build.cmd` (finds Go, runs `go build -o strixc.exe .`).
-- **What works now (v0.9):**
-  - Python-style variables: `x = 1` (type inferred), `x: i32 = 1` (explicit type), `x = 2` / `x += 1` (change), `const PI = 3.14` (cannot change). No `let`, no `mut`.
+- **User docs:**
+  - `README.md` — short front page with quick start and links.
+  - `docs/GUIDE.md` — full language guide (v1.0, ~2000 lines). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names". Every example was compiled and run.
+  - `docs/COMPILING.md` — the compile guide: how `strixc` calls gcc, flow diagram, flags, `run`, `--keep-c`, `--emit-c`, errors, recipes, troubleshooting, cheat sheet.
+  - `build.cmd` — one-step Windows build of `strixc.exe`.
+- **What works now (v1.0):**
+  - Python-style variables: `x = 1` (type inferred), `x: i32 = 1` (explicit type), `x = 2` / `x += 1` (change), `const PI = 3.14`. No `let`, no `mut`.
   - Types: `i32`, `i64`, `f64`, `bool`, `str`, fixed-size arrays `[T]`, structs.
-  - Functions `fn name(a: i32, b: i32) -> i32 { ... }`, `return`; void when no `-> type`.
-  - `if` / `else if` / `else`, `while`, `for i in a..b`, `for i in a..=b`, `for item in array`.
-  - `break`, `continue` (only inside loops).
-  - Operators `+ - * / %`, unary `- !`, `== != < <= > >=`, `&& ||`; compound `+= -= *= /= %=`.
-  - Casts `i32(x)`, `i64(x)`, `f64(x)`. Integer literals adapt to `i64` where an `i64` is expected.
-  - Strings: `+` join, `== !=`, `.len`, `+=`, `print("text {expr}")` and `print(value)`.
-  - Arrays: literals `[1, 2, 3]`, `.len`, `a[i]`, `a[i] = v`, `a[i] += v`, `for x in a`.
-  - Structs: `struct Point { x: i32, y: i32 }`, `Point { x: 1, y: 2 }`, `p.x`, nested structs, copied on assign.
-  - Built-ins: `abs`, `min`, `max` (i32/i64/f64), `sqrt` (f64).
-  - `//` comments, hex literals (`0xFF`), float literals.
+  - Functions `fn name(a: i32, b: i32) -> i32 { ... }`, `return`, recursion; void when no `-> type`.
+  - `if` / `else if` / `else`, `while`, `for i in a..b`, `for i in a..=b`, `for ... step n` (positive or negative, sign checked at run time), `for item in array`.
+  - `switch value { case 1, 2 { ... } else { ... } }` on `i32`, `i64`, `f64`, `bool`, `str`. No fallthrough. Cases may list several values (any expressions).
+  - `break`, `continue` (only inside loops; a `break` in a switch case leaves the enclosing loop, since cases do not fall through).
+  - Operators: `+ - * / %`, unary `- ! ~`, comparisons on numbers and text, `in` (`x in array`, `part in text`), `&& ||`, bitwise `& | ^ << >>` (i32/i64 only), compound `+= -= *= /= %= &= |= ^= <<= >>=`.
+  - Casts `i32(x)`, `i64(x)`, `f64(x)`. Integer literals (also `-5`) adapt to `i64` where an `i64` is expected.
+  - Strings: `{expr}` interpolation in ANY string value, `+` join, `+=`, `== != < <= > >=`, `.len`, `len(s)`; built-ins `str(x)`, `upper`, `lower`, `trim`, `reverse`, `repeat`, `contains`, `starts_with`, `ends_with`, `index_of`; `print("a {x}", y)` and `print()`.
+  - Arrays: literals, `.len`/`len(a)`, indexing, item assign, `for x in a`, `x in a`.
+  - Structs: `struct Point { x: i32, y: i32 }`, `Point { x: 1, y: 2 }`, field read/write, nested, copied on assign.
+  - Math built-ins: `abs`, `min`, `max` (i32/i64/f64), `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`, `pow` (f64).
+  - Input built-ins: `read_line() -> str`, `read_int() -> i32`, `read_f64() -> f64`.
+  - `//` comments, hex literals, float literals.
   - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal. Build-anyway prompt `[y/N]` for checker-only errors.
-  - CLI: `-o`, `--emit-c`, `--tokens`, `--version`, `--help`.
-  - Tests: e2e golden tests (compiled and run with gcc, warning-free), CLI tests, prompt tests, lexer and diag tests.
+  - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `--version`, `--help`.
+  - `strixc` always writes the C to a temp folder, calls gcc (`-Wall -Wextra -O2 <temp>/out.c -o out -lm`), and deletes the temp folder. `--keep-c` saves a copy; `--emit-c` prints C only.
+  - Tests: 27 golden cases (22 clean compiled+run warning-free, 5 error files), CLI tests (incl. `run`, `--keep-c`), prompt tests, lexer and diag tests.
 - **Next step:** see Roadmap. Nothing is in progress.
 
 ### Confirmed decisions
 Original v0.1 decisions (1–17) still hold unless a later decision changes them:
-1. Type inference is on now (decision 18); explicit types are optional. 2. No `mut`; mutability is the default, `const` is immutable. 3. No semicolons; a newline ends a statement. 4. `print("text {x}")` adds a newline; also `print(value)`. 5. Never stop at the first error; show all; ask `Build anyway? [y/N]` when C can still be made. 6. gcc builds the generated C in tests; skip with a message if gcc is missing. 7. Functions with `fn`; top-level statements run in `main`. 8. `for i in a..b` is `i32`, end exclusive; `..=` inclusive added in v0.9. 9. `str` values now exist (changed in v0.9); literals inside `{...}` cannot contain quotes. 10. Structs exist since v0.9. 11. `i32`, `i64`, `f64`; decimal and hex. 12. Casts `i32(x)`, `i64(x)`, `f64(x)`; no implicit casts, except an integer literal adapting to `i64`. 13. `//` only. 14. `else if` chains. 15. Prompt default `N`, no `--yes`. 16. Colors only in a terminal. 17. Public repo.
+1. Type inference is on (decision 18); explicit types are optional. 2. No `mut`; mutability is the default, `const` is immutable. 3. No semicolons; a newline ends a statement. 4. `print` adds a newline; now also accepts many values separated by commas (decision 35). 5. Never stop at the first error; show all; ask `Build anyway? [y/N]` when C can still be made. 6. gcc builds the generated C in tests (with `-lm`); skip with a message if gcc is missing. 7. Functions with `fn`; top-level statements run in `main`. 8. `for i in a..b` is `i32`, end exclusive; `..=` inclusive; `step n` added in v1.0. 9. `str` values exist; literals inside `{...}` cannot contain quotes. 10. Structs exist. 11. `i32`, `i64`, `f64`; decimal and hex. 12. Casts `i32(x)`, `i64(x)`, `f64(x)`; no implicit casts, except an integer literal (also `-5`) adapting to `i64`. 13. `//` only. 14. `else if` chains. 15. Prompt default `N`, no `--yes`. 16. Colors only in a terminal. 17. Public repo.
 
 v0.9 decisions (user request, 2026-12-25):
 | # | Decision |
@@ -46,30 +52,50 @@ v0.9 decisions (user request, 2026-12-25):
 | 19 | `const NAME = value` (and `const NAME: type = value`) makes a constant. Assigning to a constant is E0301. |
 | 20 | Block scope: `x = ...` in an inner block reassigns an outer `x` if one exists. `x: type = ...` always makes a new variable in the current block (shadowing); same-block redeclaration is E0403. |
 | 21 | Function parameters are normal mutable variables. `for` loop variables are read-only. |
-| 22 | Integer literal rule: a plain integer literal becomes `i64` when it does not fit `i32`, and it adapts to an expected `i64` target (annotation, assignment, binary op with an i64 side, function arg, return, struct field, array item, min/max). Otherwise an integer literal is `i32`. |
+| 22 | Integer literal rule: a plain integer literal (also `-5`) becomes `i64` when it does not fit `i32`, and it adapts to an expected `i64` target (annotation, assignment, binary op with an i64 side, function arg, return, struct field, array item, min/max, `in` with an i64 array). |
 | 23 | `%` works only on `i32`/`i64` (error E0319 on `f64`). `/` on integers cuts off the decimal part. |
 | 24 | Str: `+` joins (allocates, never freed — documented), `== !=` by text, `.len`, `+=`. |
 | 25 | Arrays are fixed-size, one type per array, no array parameters/returns, no whole-array copy (`b = a` is E0306), no bounds check, index must be `i32`. |
 | 26 | Structs: top-level declarations, all fields required in a value, named fields, nested structs allowed, no cycles by value, no arrays as fields, no printing/`==` of structs. Struct literals are not allowed in `if`/`while`/`for` headers (parser `noStructLit` flag) because `{` starts the body. |
 | 27 | Built-ins: `abs(x)`, `min(a, b)`, `max(a, b)` on i32/i64/f64; `sqrt(x)` on f64. Built-in names cannot be used for functions or structs. |
 | 28 | Compiler version is `0.9.0`; `--version` flag added; gcc is called with `-lm`. |
-| 29 | Docs: `docs/GUIDE.md` (simple English syntax + build system), `README.md`, and `build.cmd` for one-step Windows builds. |
+| 29 | Docs: `docs/GUIDE.md`, `README.md`, and `build.cmd` for one-step Windows builds. |
+
+v1.0 decisions (user request, 2026-12-25):
+| # | Decision |
+|---|----------|
+| 30 | Version `1.0.0`; codegen header v1.0. C header includes `<stdarg.h>` and `<ctype.h>` for new helpers. |
+| 31 | `strixc run <file.st>` compiles in a temp folder and runs the program at once: program stdin/stdout/stderr are passed through, the program's exit code is returned. `run` rejects `-o`, `--keep-c`, `--emit-c`, `--tokens`. |
+| 32 | `--keep-c` saves the generated C next to the output as `<out>.c` and prints `kept C in <out>.c`. Default still uses a temp C file that is deleted. |
+| 33 | `switch` statement: `switch v { case a, b { ... } else { ... } }`. No fallthrough, optional `else`, several values per case (any expressions), empty switch allowed, value evaluated once (temp var in C), works on i32/i64/f64/bool/str (f64 compares with `==`). Emitted as an if/else-if chain. `break`/`continue` in a case belong to the enclosing loop. `switch` with `else` where all arms return counts as always returning. No `default` keyword (E0247). |
+| 34 | `for i in a..b step n` (and `..=`): optional i32 step expression; positive counts up, negative counts down, decided at run time with a temp step variable; default step 1. Literal `step 0` is E0345; non-i32 step E0344. Runtime step 0 would loop forever (documented). |
+| 35 | `print(a, b, ...)`: values separated by one space, newline at end. `print()` and `print("")` each print one empty line. In `print`, a plain string argument (a `StringLitExpr` that is the whole argument) is printed as text with `{expr}` parts filled in; other arguments are expressions. A string used inside a bigger expression (`"a" + b`, `"x" in s`) is a normal str value. |
+| 36 | `{expr}` interpolation works in ANY string value, not only print. Such a `StringLitExpr` has `HasInterp` and `Parts`; codegen builds it with `strix_str_format` / `strix_str_concat`. Plain strings keep `Value`. |
+| 37 | `in` operator at comparison precedence (same as `<`): `x in array` (items i32/i64/f64/bool/str; not arrays of structs), `part in text` (substring). Right side must be array or str. Integer literal (also `-1`) adapts to an i64 array item type. Codegen uses `strix_in_*` helpers or `strstr(...) != NULL`. |
+| 38 | Bitwise `& | ^ << >>` and unary `~` only on i32/i64, same type on both sides. Precedence matches C exactly (low to high): `||`, `&&`, `|`, `^`, `&`, `== !=`, `< <= > >=` and `in`, `<< >>`, `+ -`, `* / %`, unary `- ! ~`, postfix. Compound `&= |= ^= <<= >>=` supported. Codegen wraps mixed bitwise/shift children in parentheses to keep gcc `-Wparentheses` quiet. |
+| 39 | `str` comparisons: `== != < <= > >=` via `strcmp`. |
+| 40 | String built-ins: `upper(s)`, `lower(s)`, `trim(s)`, `reverse(s)` -> str; `repeat(s, count: i32)` -> str (count <= 0 gives ""); `contains`, `starts_with`, `ends_with` -> bool; `index_of(s, part)` -> i32 (-1 when missing). `str(x)` turns i32/i64/f64/bool/str into text (`%d`/`%lld`/`%g`/"true"/"false"). `len(x)` for arrays and str -> i32. Wrong argument types are E0353. |
+| 41 | Math built-ins on f64 only: `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`, `pow(a, b)`. They map straight to C `<math.h>` (or a helper for min/max). |
+| 42 | Input built-ins: `read_line()` reads one line with `fgets` into a 4096-byte buffer, removes `\n`/`\r`, returns a new string; at EOF or error returns `""`. `read_int()` / `read_f64()` read one line and parse with `strtol`/`strtod`; return 0 / 0.0 when there is no number or at EOF. All take 0 arguments. |
+| 43 | Codegen `reservedNames` now also lists all built-in names (`pow`, `log`, `min`, `len`, `str`, `read_line`, ...) and libc functions used by helpers (`fgets`, `strstr`, `strtol`, `exit`, ...), so a user variable named `pow` becomes `pow_st` in C and does not hide the C function. |
+| 44 | Docs: new `docs/COMPILING.md`; `docs/GUIDE.md` starts with a line-by-line reading of `fn fib(n: i32) -> i32 {` and a table of type-name letters and numbers; `README.md` updated. |
 
 ### Open questions (asked 2026-12-25, waiting for answers)
-- **Q1. Functions in v0.1?** Addressed: functions exist since v0.1 and v0.9. No open question left here.
-- **Q2. `for` loop?** Addressed: `..`, `..=`, and `for item in array` exist. No open question left here.
-- **Q3. String variables?** Addressed: `str` values exist since v0.9. Open: should strings are freed automatically in v1.0?
-- **Q4. Structs?** Addressed: exist since v0.9.
-- **Q5. Type size/literals:** `i32`, `i64`, `f64` now; open: `u32`/`u64`/`f32` in v1.0?
+- **Q1. Functions in v0.1?** Addressed: functions exist.
+- **Q2. `for` loop?** Addressed: `..`, `..=`, `step n`, `for item in array` exist.
+- **Q3. String variables?** Addressed: `str` values exist. Open: automatic string memory management in a later version?
+- **Q4. Structs?** Addressed: exist.
+- **Q5. Type size/literals:** `i32`, `i64`, `f64` now; open: `u32`/`u64`/`f32`?
 - **Q6. Casting:** `f64(x)`, `i32(x)`, `i64(x)` exist.
 - **Q7. Comments:** `//` only; open: add `/* ... */`?
 - **Q8. `else if`:** works.
-- **Q9. Constants:** `const` exists since v0.9.
+- **Q9. Constants:** `const` exists.
 - **Q10. Build-anyway prompt:** default `N`, no `--yes` flag; open: keep or add `--yes` for CI?
 - **Q11. Install Go now?** Addressed: Go 1.27.5 is installed.
 - **Q12. GitHub:** public.
 - **Q13. Terminal output:** ANSI colors in a real terminal only; open: add `--color=always|never|auto`?
-- **Q14 (new).** Should `break`/`continue` in v1.0 also work in `for` loops with `else`? (No such syntax yet.)
+- **Q14.** Should `break`/`continue` also work with labels for nested loops? (Not yet.)
+- **Q15 (new).** Dynamic lists/maps, string split/join, array params/returns, freeing strings, nested arrays (for example `[[i32]]`)? Wait for the user.
 
 ---
 
@@ -78,52 +104,55 @@ v0.9 decisions (user request, 2026-12-25):
 ```
 strix/
 ├── go.mod                 # module strix, go 1.27.5
-├── main.go                # CLI: strixc <file.st> [-o name] [--emit-c] [--tokens] [--version] [--help]
+├── main.go                # CLI: strixc <file.st> | strixc run <file.st> | -o | --keep-c | --emit-c | --tokens | --version | --help
 ├── tty_windows.go         # isTerminal for Windows (GetConsoleMode; NUL is not a tty)
 ├── tty_unix.go            # isTerminal for other systems
-├── main_test.go           # CLI tests: usage, --version, --emit-c, --tokens, compile+run, no-tty errors
+├── main_test.go           # CLI tests: usage, --version, --emit-c, --tokens, run, --keep-c, compile+error cases
 ├── main_prompt_test.go    # build-anyway prompt tests (n, Enter, no, empty, y)
 ├── build.cmd              # Windows one-step build: finds Go, runs go build -o strixc.exe .
 ├── README.md              # short front page (quick start + links)
 ├── AGENT.md               # Project memory (this file)
 ├── .gitignore             # Ignores strixc, *.exe, temp files
 ├── docs/
-│   ├── GUIDE.md           # full v0.9 user guide: syntax, examples, build system, troubleshooting
+│   ├── GUIDE.md           # full v1.0 user guide (~2000 lines): syntax, examples, build system
+│   ├── COMPILING.md       # compile guide: how strixc calls gcc, flags, recipes, troubleshooting
 │   └── plan-v0.1.md       # old v0.1 plan (historical)
 ├── lexer/
-│   ├── token.go           # Kind, Token, keyword table (let/mut are NOT keywords), Describe
-│   ├── lexer.go           # Lex / LexAt; raw STRING text; BAD tokens; never stops at an error
+│   ├── token.go           # Kind, Token, keyword table (switch/case/step added; let/mut are NOT keywords)
+│   ├── lexer.go           # Lex / LexAt; raw STRING text; operators & | ^ ~ << >> and compound forms
 │   └── lexer_test.go
 ├── ast/
-│   ├── ast.go             # Type (Kind/Elem/Len/Name), Program, FnDecl, StructDecl, PosOf
-│   ├── expr.go            # expression nodes incl. IndexExpr, FieldExpr, ArrayLitExpr, StructLitExpr
-│   └── stmt.go            # statement nodes incl. DeclStmt, ForRangeStmt, ForEachStmt, Break/Continue
+│   ├── ast.go             # Type, Program, FnDecl, StructDecl, PosOf
+│   ├── expr.go            # expression nodes; StringLitExpr{Value, Parts, HasInterp}
+│   └── stmt.go            # statement nodes incl. SwitchStmt/SwitchCase, ForRangeStmt.Step
 ├── parser/
-│   ├── parser.go          # statements, structs, functions, blocks, interpolation, error recovery
-│   └── expr.go            # Pratt expressions, postfix `.`/`[]`, array/struct literals, casts
+│   ├── parser.go          # statements, switch, print args, structs, functions, blocks, interpolation
+│   └── expr.go            # Pratt expressions (C precedence), postfix, array/struct literals, casts, `in`
 ├── check/
-│   └── check.go           # all semantic checks, collects every error
+│   └── check.go           # all semantic checks, collects every error; builtins table; isIntLitLike
 ├── diag/
 │   ├── diag.go            # Pos, Diag, List, Format, Summary
 │   └── diag_test.go
 ├── codegen/
-│   └── codegen.go         # AST -> readable C, helpers only when used, v0.9 header
+│   └── codegen.go         # AST -> readable C, helpers only when used, v1.0 header
 ├── driver/
 │   └── driver.go          # Run(): lex -> parse -> check -> codegen, CanBuild rule
-├── examples/              # hello, loop, fib, math, strings, arrays, structs, logic, break_continue
+├── examples/              # 14 programs: hello, loop, fib, math, strings, arrays, structs, logic,
+│                          # break_continue, switch, step, bitwise, word_tools, guess (interactive)
 └── tests/
-    ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run, or golden errors
-    └── cases/             # 19 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
-                           # arrays, structs, strings, builtins, numbers64, compound, constants, shadow,
-                           # errors_semantic, errors_parse, errors_break, errors_structs (+ .out/.c/.err)
+    ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run (-lm), or golden errors
+    └── cases/             # 27 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
+                           # arrays, structs, strings, strings2, builtins, math2, numbers64, compound,
+                           # constants, shadow, switch, step, bitwise, in_op, input + error files:
+                           # errors_semantic, errors_parse, errors_break, errors_structs, errors_more
 ```
 
 ---
 
-## 3. Language Specification (v0.9)
+## 3. Language Specification (v1.0)
 
-Keywords: `fn return if else while for in break continue print const struct true false i32 i64 f64 bool str`
-(`let` and `mut` are NOT keywords; using them gives hint E0250.)
+Keywords: `fn return if else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
+(`let` and `mut` are NOT keywords; using them gives hint E0250. `str(x)` is parsed specially because `str` is a keyword.)
 
 ### Variables
 ```strix
@@ -132,44 +161,62 @@ x = x + 1          // change it
 x += 1             // same thing
 price: f64 = 10.0  // explicit type
 const PI = 3.14    // constant: PI = 3 is error E0301
+big: i64 = 5       // literals adapt: big += 1000, big - -1, max(3, big) work
 ```
 - `name = value` with a new name creates the variable in the current block (type = type of value).
 - `name = value` with an existing name reassigns it; the type must stay the same.
-- `name: type = value` always declares a new variable in the current block. Same-block duplicate: E0403. Inner blocks may shadow an outer name.
+- `name: type = value` always declares a new variable in the current block. Same-block duplicate: E0403. Inner blocks may shadow.
 - `const NAME [ : type ] = value` declares a constant.
 - Types: `i32`, `i64`, `f64`, `bool`, `str`, `[T]` (array annotation; length from value), struct name.
-- Integer literal: `i32` if it fits (max 2147483647), else `i64`. A literal adapts to `i64` in i64 contexts. Casts: `i32(x)`, `i64(x)`, `f64(x)` (numbers only; any numeric direction).
-- No mixing i32/i64/f64 in one expression: convert with a cast.
+- Integer literal: `i32` if it fits (max 2147483647), else `i64`. A literal (also with unary minus, like `-5`) adapts to `i64` in i64 contexts (`isIntLitLike` / `checkValueExpect`). Casts: `i32(x)`, `i64(x)`, `f64(x)` (numbers only; any numeric direction).
+- No mixing i32/i64/f64 in one expression without a cast, except literal adaptation.
 
-### Precedence (low to high)
-`||` → `&&` → `== !=` → `< <= > >=` → `+ -` → `* / %` → unary `- !` → postfix `f(x)`, `x[i]`, `x.f`, `x.len` → literals.
+### Precedence (low to high, same as C)
+1. `||`
+2. `&&`
+3. `|`
+4. `^`
+5. `&`
+6. `== !=`
+7. `< <= > >=` and `in`
+8. `<< >>`
+9. `+ -`
+10. `* / %`
+11. unary `- ! ~`
+12. postfix `f(x)`, `x[i]`, `x.f`, `x.len`
+
 - `+` on numbers adds; on two `str` joins. `- * /` numbers of the same type. `%` only `i32`/`i64`.
-- `< <= > >=` numbers of the same type → `bool`. `== !=` need the same primitive type (`str` compares text); structs and arrays cannot be compared.
-- `&& || !` on `bool`.
+- `& | ^ << >>` only `i32`/`i64`, same type. `~` only `i32`/`i64`.
+- `< <= > >=` numbers of the same type, or two `str` (strcmp order) → `bool`. `== !=` need the same primitive type (`str` compares text); structs and arrays cannot be compared.
+- `in`: left item in right array (items i32/i64/f64/bool/str; not structs) or `part in text` → `bool`. Right must be array/str.
+- `&& || !` on `bool`. Note: `flags & 1 != 0` is `flags & (1 != 0)` (type error); write `(flags & 1) != 0`.
 
 ### Statements
-- `x = v`, `x += v` (and `-= *= /= %=`), `p.x = v`, `p.x += v`, `a[i] = v`, `a[i] += v`
+- `x = v`, `x += v` and also `-= *= /= %= &= |= ^= <<= >>=`; `p.x = v`, `p.x += v`, `a[i] = v`, `a[i] += v`
 - `name: type = value`, `const NAME = value`
 - `if c { } else if c { } else { }` — condition must be `bool`
 - `while c { }`
-- `for i in a..b { }` (`i` from `a`, stops before `b`), `for i in a..=b { }` (includes `b`), end/start must be `i32`
+- `for i in a..b { }`, `for i in a..=b { }`, `for i in a..b step n { }` (also `..=` with step). `i`, start, end, step are `i32`. Positive step counts up, negative counts down (runtime sign; literal `step 0` is E0345). `for i in 0..10 step 2` → 0,2,4,6,8. `for i in 5..0 step -1` → 5,4,3,2,1.
 - `for item in arr { }` — `item` is a read-only copy of each array item
-- `break`, `continue` — only inside `while`/`for` (E0335/E0336); `for` variables are read-only (E0301)
+- `switch value { case 1 { ... } case 2, 3 { ... } else { ... } }` — value: i32/i64/f64/bool/str; cases do not fall through; `case` values are expressions of the value's type; at most one `else`; empty switch allowed; value evaluated once.
+- `break`, `continue` — only inside `while`/`for` (E0335/E0336); `for` variables are read-only (E0301). In a switch case they belong to the enclosing loop.
 - `return expr` / `return`
-- `print("text {expr} ...")`, `print(value)`, expression statement, `{ ... }` block
+- `print("text {expr} ...")`, `print(value)`, `print(a, b, ...)`, `print()`, expression statement, `{ ... }` block
+- `""` keys do not exist; no semicolons; one statement per line (blocks `{ ... }` may be on one line).
 
 ### Functions
 ```strix
-fn add(a: i32, b: i32) -> i32 {
-    return a + b
-}
-fn greet(name: str) {
-    print("hi {name}")
+fn fib(n: i32) -> i32 {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
 }
 ```
+- Meaning of the line: `fn` = function; `fib` = name; `n` = parameter name; `: i32` = "has type i32" (`i` = integer, 32 = bits); `-> i32` = returns an i32; `{` starts the body.
 - Top-level only. Params need types; return type optional (none = void). Params are mutable variables.
-- Return type needs a return on every path (E0410): last statement is `return`, or `if/else` where both branches always return. Loops do not count as always returning.
-- Functions see only params and locals, not top-level variables. Prototypes are emitted, so call order does not matter.
+- Return type needs a return on every path (E0410): last statement is `return`, or `if/else` where both branches always return, or `switch` with `else` where every arm always returns. Loops do not count.
+- Functions see only params and locals, not top-level variables. Prototypes are emitted, so call order and recursion work.
 - No array params or returns yet (E0414). Struct params/returns work.
 
 ### Structs
@@ -182,10 +229,9 @@ p = Point { x: 1, y: 2 }
 p.x = 10
 ```
 - Top-level only; newline or comma between fields; at least one field (E0412); duplicate field E0407; duplicate struct E0404.
-- Fields: scalars or other structs; no arrays yet (E0413); no direct or indirect self-containment (E0405).
+- Fields: scalars or other structs; no arrays yet (E0413); no cycles (E0405).
 - Struct value needs every field exactly once (missing E0409, duplicate E0408, unknown field E0327). `q = p` copies.
-- No struct literals directly in `if`/`while`/`for` headers; assign to a variable first.
-- No printing/`==` on structs; print/compare fields.
+- No struct literals directly in `if`/`while`/`for` headers. No printing/`==` on structs. No `in` on arrays of structs.
 
 ### Arrays
 ```strix
@@ -193,6 +239,8 @@ nums = [10, 20, 30]
 nums[1] = 25
 nums[2] += 5
 print(nums.len)      // 3 (i32)
+print(len(nums))     // 3
+print(20 in nums)    // true
 for n in nums { print(n) }
 ```
 - All items must have the same type (E0330); `[]` is E0329. `nums: [i32] = [1, 2]` checks the item type.
@@ -200,35 +248,39 @@ for n in nums { print(n) }
 - `.len` on an array is a constant; on `str` it is `strlen` at run time. `.len` cannot be assigned (E0307).
 
 ### Strings
-- Raw token text keeps escapes; the parser decodes: `\n \t \r \" \' \\ \{ \}` (E0105 for unknown).
-- Interpolation `{expr}` only in `print("...")`; `\{` and `\}` are literal braces; `{}` is E0241; missing `}` is E0240; extra tokens inside `{...}` E0242.
+- Raw token text keeps escapes; the parser decodes: `\n \t \r \" \' \\ \{ \}` (E0105 unknown).
+- `{expr}` interpolation works in ANY string value and in `print` text. `\{` and `\}` are literal braces; `{}` is E0241; missing `}` is E0240; extra tokens inside `{...}` E0242. Only i32/i64/f64/bool/str values can go inside `{...}` (E0340).
 - A string inside `{...}` cannot contain quote marks (the outer string ends at the first quote).
-- `print("...")` needs a plain string literal. To print a message plus a str value, use `print("Hello, {name}")` or `print(name)`.
-- `str` values: `+` join (helper `strix_str_concat`, memory is not freed), `==`/`!=` via `strcmp`, `.len` via `strlen`, `+=`. Other `str` relations (`<`, `*` ...) are errors.
+- `print(a, b, ...)` adds one space between values and one newline at the end. A plain string argument in print is text (interpolation filled in); `print(x)` prints a str value; `print("x = " + s)` is not allowed (use `"x = {s}"` or `str(x)`).
+- `str` values: `+` join (helper `strix_str_concat`, memory not freed), `+=`, `== != < <= > >=` via `strcmp`, `.len`/`len(s)` via `strlen`. `+` with a number is E0314 (use interpolation or `str(x)`).
+- `str(x)`: i32 `%d`, i64 `%lld`, f64 `%g`, bool `"true"`/`"false"`, str unchanged.
+- String functions: `upper(s)`, `lower(s)`, `trim(s)`, `reverse(s)` -> str; `repeat(s, n)` -> str; `contains(s, part)`, `starts_with(s, prefix)`, `ends_with(s, suffix)` -> bool; `index_of(s, part)` -> i32 (-1 if not found).
 
 ### Built-ins
-`abs(x)` → same numeric type; `min(a, b)`, `max(a, b)` → same numeric type (both args same type; integer literal adapts to i64); `sqrt(x)` → `f64`, needs `f64`.
+- Numbers: `abs(x)` → same type; `min(a, b)`, `max(a, b)` → same numeric type (literal adapts to i64); `sqrt(x)`, `floor(x)`, `ceil(x)`, `round(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `log(x)`, `log2(x)`, `log10(x)`, `exp(x)` → f64 (need f64); `pow(a, b)` → f64 (needs two f64).
+- Text: `len(x)` → i32 (arrays and str); `str(x)` → str; `upper`, `lower`, `trim`, `reverse`, `repeat`, `contains`, `starts_with`, `ends_with`, `index_of` (above).
+- Input: `read_line()` → str ("" at end of input), `read_int()` → i32 (0 at end of input or bad text), `read_f64()` → f64 (0.0). Each call reads one line.
 
-### Example program
+### Example program (v1.0)
 ```strix
-fn fib(n: i32) -> i32 {
-    a = 0
-    b = 1
-    i = 0
-    while i < n {
-        t = a + b
-        a = b
-        b = t
-        i += 1
+fn label(n: i32) -> str {
+    switch n {
+        case 0 { return "zero" }
+        case 1, 2 { return "small" }
+        else { return "big" }
     }
-    return a
 }
 
-for i in 0..5 {
-    print("{i} -> {fib(i)}")
+name = "Ada"
+total = 0
+for i in 0..10 step 2 {
+    total += i
+    print("{name}: {i} is {label(i)}")
 }
+print("total =", total, "| name in greeting:", "Ada" in "Hello, Ada!")
+print("upper:", upper(trim("  hi  ")))
 ```
-Output: `0 -> 0`, `1 -> 1`, `2 -> 1`, `3 -> 2`, `4 -> 3`.
+Output lines: `Ada: 0 is zero`, `Ada: 2 is small`, `Ada: 4 is big`, ... `Ada: 8 is big`, `total = 20 | name in greeting: true`, `upper: HI`.
 
 ---
 
@@ -245,14 +297,20 @@ build.cmd
 "/c/Program Files/Go/bin/go.exe" build -o strixc.exe .
 
 # Version and help
-./strixc.exe --version          # strixc 0.9.0
+./strixc.exe --version          # strixc 1.0.0
 ./strixc.exe --help
 
-# Compile and run a .st file
+# Compile to hello.exe
+./strixc.exe examples/hello.st
 ./strixc.exe examples/fib.st -o fib_demo
 ./fib_demo.exe
 
-# Show generated C only
+# Compile and run at once (also passes stdin and the exit code)
+./strixc.exe run examples/guess.st
+printf '5\n7\n' | ./strixc.exe run examples/guess.st
+
+# Keep or print the generated C
+./strixc.exe examples/loop.st --keep-c -o loop_demo   # writes loop_demo.c
 ./strixc.exe examples/loop.st --emit-c
 
 # Dump tokens
@@ -289,29 +347,30 @@ Array `Len == 0` in an annotation means "take the length from the value". Method
 `IsInt()`, `IsFloat()`, `IsNumber()`, `IsPrimitive()`, `Equal()`. Never compare `Type` with `==`.
 
 ### Lexer
-- `STRING` tokens keep raw text between quotes (escapes decoded later by the parser). This is what separates `\{` from `{`.
+- `STRING` tokens keep raw text between quotes (escapes decoded later by the parser).
 - `BAD` tokens mark bad characters already reported; the parser skips them silently.
 - `Lex` always appends `EOF`. `LexAt` gives interpolation snippets their real columns.
-- Operators: `..`, `..=`, `+= -= *= /= %=`, `.`, `->`, `[ ]`, `&&`, `||`.
+- Operators: `..`, `..=`, `+= -= *= /= %= &= |= ^= <<= >>=`, `.`, `->`, `[ ]`, `&&`, `||`, `& | ^ ~ << >>`.
+- Keywords include `switch`, `case`, `step`.
 
 ### Parser
-- Statements: recursive descent. Expressions: Pratt. Postfix loop handles `.field`, `.len`, `[index]`.
-- `x = ...` / `x += ...` / `p.x = ...` / `a[i] = ...` all parse as `AssignStmt{Target, Op, Value}`.
+- Statements: recursive descent. Expressions: Pratt with precedence 1–10 (C order). Postfix loop handles `.field`, `.len`, `[index]`.
+- `x = ...` / `x += ...` / `p.x = ...` / `a[i] = ...` parse as `AssignStmt{Target, Op, Value}`.
   `x: type = ...` and `const NAME = ...` parse as `DeclStmt`.
-- `noStructLit` flag is true while parsing `if`/`while`/`for` header expressions, so `{` after a name starts the body.
-- Error recovery: `p.bad = true`, return `*ast.BadExpr`, `endStmt()` calls `recover()` (skips to newline; stops before `}`/`EOF`).
-- Top-level `}` (stray): reported E0222 and consumed; the parse loop also has a "must move forward" guard.
-- `else` may be on the next line after `}` (lookahead with restore).
-- Typed nil guard: check `!= nil` before returning a concrete pointer (`*ast.IfStmt`) as an interface.
-- `parsePrint` accepts `print("...")` (string with `{expr}` parts) or `print(expr)`.
-- `let`/`mut` hints: `let x ...` → E0250; `mut x ...` → E0250.
+- `noStructLit` flag is true while parsing `if`/`while`/`for`/`switch` header expressions and `case` values.
+- `parseSwitch`: `switch` value, `{`, arms: `case expr[, expr...] { block }` or `else { block }`; a bad arm reports E0247 and `skipSwitchArm()` skips a balanced `{...}` block or the rest of the line; missing `}` is E0248; second `else` is E0249.
+- `parseFor`: optional `step` expression after the range end.
+- `parsePrint`: no longer special-cases a leading string. It parses each comma-separated argument as an expression; a `StringLitExpr` that is the whole argument is expanded into print parts (`HasInterp` parts, or its text), and a `" "` text part is inserted between arguments. `print()` gives no parts (empty line). This is why `print("ell" in "hello")` works.
+- `parseStringParts` splits raw string text into text and `{expr}` parts (used by every string literal, via `parsePrimary` → `makeStringExpr`). `makeStringExpr`: no expr parts → plain `Value`; otherwise `HasInterp=true` and `Parts`.
+- `parsePrimary` handles `str`: `str(...)` parses as a call named `str` (since `str` is a keyword); a bare `str` is error E0231.
+- `x: T = v` etc. as before. `else` may be on the next line after `}`. Stray top-level `}` → E0222 and consume; progress guard.
+- `parseUnary` accepts `-`, `!`, `~`.
 
 ### Checker (`check/check.go`)
 Passes: collect structs → resolve struct fields → struct cycle check → collect functions →
 check each function → check top-level statements in `main` scope.
-`checkValue` rejects `void`. `checkValueExpect(e, want)` lets an integer literal become `i64`.
-`checkLValue` handles assignment targets (constants → E0301, loop vars → E0301, `.len` → E0307).
-`checkBinaryTypes(pos, op, lt, rt)` is shared by binary expressions and compound assignments.
+`checkValue` rejects `void`. `checkValueExpect(e, want)` lets an integer literal OR `-literal` (`isIntLitLike`) become `i64`. The same helper decides literal items in array literals, binary-op literal adaptation (including `in` with an i64 array), and min/max adaptation. `checkLValue` handles assignment targets. `checkBinaryTypes(pos, op, lt, rt)` is shared by binary expressions, `in`, bitwise ops, and compound assignments (op without `=`).
+`checkBuiltin` switches on the built-in name after the argument-count check; the `builtins` map holds `minArgs`/`maxArgs`.
 
 | Code | Meaning |
 |------|---------|
@@ -324,28 +383,31 @@ check each function → check top-level statements in `main` scope.
 | E0307 | `.len` cannot be assigned |
 | E0310 | number too big for i64 (parser) |
 | E0311 / E0312 | bad operand for unary `-` / `!` |
-| E0313 / E0314 | bad operand / mixed types in arithmetic (`+` also joins two str) |
-| E0315 / E0316 | bad comparison operand type / comparison type mismatch |
+| E0313 / E0314 | bad operand / mixed types in arithmetic, bitwise, `in`, or compound (`+` also joins two str) |
+| E0315 / E0316 | bad comparison operand / comparison type mismatch (also `in` errors) |
 | E0317 | `&&` or `||` with a non-bool |
 | E0318 | cast of a non-number |
 | E0319 | `%` with a non-integer (for example f64) |
 | E0320 | `if`/`while` condition is not bool |
 | E0321 / E0322 | `for` range start / end is not i32 |
 | E0323 | `for x in ...` over a non-array |
+| E0324 | bitwise op (`& | ^ << >> ~`) with something other than matching i32/i64 |
 | E0325 / E0326 | index a non-array / index is not i32 |
 | E0327 | unknown field (struct, array, str, scalar) |
 | E0329 / E0330 | empty array literal / array item type mismatch |
 | E0330–E0333 (return) | E0330 return outside fn, E0331 bare return in typed fn, E0332 value in void fn, E0333 wrong return type |
 | E0335 / E0336 | break / continue outside a loop |
-| E0340 | cannot print an array or struct |
+| E0340 | cannot print an array or struct; value inside `{...}` is not a primitive |
 | E0341 | expression has no value (void) |
+| E0342 / E0343 | `switch` value type not allowed / `case` value type mismatch |
+| E0344 / E0345 | `for` step is not i32 / literal step is 0 |
 | E0350–E0354 | unknown function, wrong arg count, wrong arg type, builtin type, builtin mix |
 | E0401–E0409 | duplicate function/builtin/struct clash, duplicate param, duplicate variable, duplicate struct, cycle, unknown struct, duplicate field, duplicate field in value, missing field |
-| E0410 | missing return on some path |
+| E0410 | missing return on some path (switch with else counts if all arms return) |
 | E0412–E0414 | struct needs a field, field cannot be an array, no array params/returns |
 
-Lexer: E0101–E0106 (bad char, `&`/`|` hint, empty hex, letter after number, unknown escape, unterminated string).
-Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation, struct syntax, `let`/`mut` hints).
+Lexer: E0101–E0106 (bad char, empty hex, letter after number, unknown escape, unterminated string).
+Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249).
 
 ### Diagnostics (`diag/`)
 Deterministic output: errors sorted by line/col, exact duplicates removed, caret spans clamped to the line,
@@ -354,51 +416,62 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 `NO_COLOR` is unset.
 
 ### Codegen (`codegen/codegen.go`)
-- Header comment `// Generated by Strix v0.9 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdio/string/stdlib/math.
-- Struct types are emitted as `typedef struct Name { ... } Name;` in dependency order (contained structs first).
-- Helpers are emitted only when used (no unused-function warnings): `strix_str_concat`, `strix_min_i32/i64/f64`, `strix_max_i32/i64/f64` (`static inline`).
+- Header comment `// Generated by Strix v1.0 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdarg/stdio/string/stdlib/ctype/math.
+- Struct types emitted `typedef struct Name { ... } Name;` in dependency order.
+- Helpers are emitted only when used (`g.need("name")`; `helperOrder` + `helperDefs` map, `static`/`static inline`): `concat`, `fmt` (`strix_str_format`, vsnprintf into a malloc'd copy), `upper`, `lower`, `trim`, `reverse`, `repeat`, `starts_with`, `ends_with`, `index_of`, `in_i32/i64/f64/bool/str`, `read_line`, `read_int`, `read_f64`, `min_i32/i64/f64`, `max_i32/i64/f64`. Helpers use `fputs`/`exit` on out-of-memory via the shared `oomCheck` text.
 - Function prototypes, then `int main(void)` with top-level statements and `return 0;`, then function bodies. 4-space indent.
-- C names that clash with C keywords/library names get `_st` (`reservedNames`; includes `abs`, `sqrt`, `printf`, `main`, ...).
-- Declarations: `int32_t x = ...;`, `int64_t`, `double`, `bool`, `const char *`, `Point`, arrays `int32_t a[3] = {...};`.
+- `cName` renames anything in `reservedNames` (C keywords, libc names used, and ALL Strix built-in names) with `_st`.
 - `x = v` with a new name in codegen's own scope stack emits a declaration (mirrors the checker).
-- Struct literals: `(Point){ .x = 1, .y = 2 }`. Array literals: `(int32_t[]){1, 2, 3}` in expressions, `{1, 2, 3}` in declarations.
-- `for i in a..b`: `for (int32_t i = a; i < b; i++)`; `..=` uses `<=`. `for x in arr`: `for (int32_t __iN = 0; __iN < len; __iN++) { T x = arr[__iN]; ... }`.
-- `break;` / `continue;`; compound assignment `x += 1;`; `str` `+=` uses `strix_str_concat`.
-- Expressions use C precedence with minimal parentheses. Unary operand gets `precUnary+1`. `&&` children of `||` are wrapped. Precedence-model caveat: calls/casts/index/field emit as text and are safe as atoms.
-- `str` `==`/`!=`: `strcmp(a, b) == 0` / `!= 0`. `str` `+`: `strix_str_concat(a, b)`.
-- `.len`: constant literal for arrays, `(int32_t)strlen(x)` for `str`.
-- Built-ins: `abs` → `abs`/`llabs`/`fabs`; `sqrt` → `sqrt`; `min`/`max` → helper with kind chosen from both argument types (i64 if either is i64, else f64 if either is f64, else i32).
-- `print`: one `printf`. Text escapes for C and doubles `%`. i32 `%d`, i64 `%lld` with `(long long)(x)`, f64 `%g`, bool `%s` with `(x ? "true" : "false")`, str `%s`. Always `\n`. `print(value)` uses the same rules.
-- `typeOf` mirrors the checker on well-typed programs (used for declarations, printing, helpers, `.len`). `IntLit` is i64 when > 2147483647; array literal element type = first non-literal item's type, or i64 if a literal is too big, else i32.
-- gcc is called with `-Wall -Wextra -O2 ... -lm`.
+- Struct literals `(Point){ .x = 1, .y = 2 }`; array literals `(int32_t[]){1, 2, 3}` (or `const char *[]` for str), `{...}` in declarations.
+- `for i in a..b`: simple loop `for (int32_t i = a; i < b; i++)`. With `step`: wrapped in `{ ... }`, temps `__startN`, `__endN`, `__stepN`, condition `(__stepN > 0 ? i < __endN : i > __endN)` (`<=`/`>=` for inclusive), update `i += __stepN`.
+- `for x in arr`: index loop with temp `__iN`.
+- `switch`: zero cases → `(void)(expr);` then else block if any. Otherwise `{ T __swN = expr; if (...) { } else if (...) { } else { } }`; conditions `__swN == v` or `strcmp(__swN, v) == 0` joined with `||` for multi-value cases; each case body in its own C block and scope.
+- `print`: one `printf`; text parts escaped (C escapes, `%` doubled); expr parts: i32 `%d` (default), i64 `%lld` with `(long long)(x)`, f64 `%g`, bool `%s` with `(x ? "true" : "false")`, str `%s`. Always `\n`.
+- Strings with interpolation (`toStrExpr`/`interpString`): text → `quoteCString`; expr → `strix_str_format("%d"/"%lld"/"%g", ...)`, bool → ternary, str → as is; pieces joined left-to-right with `strix_str_concat` (helper flags set as needed).
+- `in`: `part in text` → `strstr(text, part) != NULL`; array → `strix_in_<kind>(item, arr, len)` with kind from the array's item type; `len` from `typeOf(right).Len`.
+- str `== != < <= > >=` → `strcmp(a, b) OP 0`.
+- Precedence constants `precOr 4 … precMul 13, precUnary 14, precAtom 15` mirror C. Unary operand gets `precUnary+1`. `&&` inside `||` gets wrapped. Mixed bitwise/shift children (`& | ^ << >>`) of a different op get wrapped (`l.Op != x.Op` → precAtom) to avoid gcc `-Wparentheses`.
+- Built-ins: `abs` → `abs`/`llabs`/`fabs`; f64 math → C function directly; `min/max` → helper with kind i64 if either arg is i64, else f64 if either is f64, else i32; `len` → constant for arrays, `(int32_t)strlen(x)` for str; `str` → `toStrExpr`; string funcs → helper or `strstr(...) != NULL` for `contains`; `read_*` → helpers.
+- `typeOf` mirrors the checker on well-typed programs (declarations, printing, helpers, `.len`, built-ins): BinaryExpr boolean ops incl. `in`; StringLitExpr → str; unary `!` bool else operand type; new built-in return types.
+- gcc is called with `-Wall -Wextra -O2 <c> -o <out> -lm`.
 
-### Known limitations (v0.9)
-- Strings made with `+` are never freed (documented). No automatic memory management.
+### CLI (`main.go`)
+- `run(args, stdin, stdinTTY, stdout, stderr)` is testable in-process.
+- `strixc run` is only recognized as the first argument. In run mode: parse/check → prompt if checker errors and tty → `runBuilt` compiles in temp and runs with `exec.Command`, `Stdin = stdin`, returning `ExitError.ExitCode()`. On Windows the temp exe path gets `.exe`.
+- `buildC(..., keepC bool, ...)`: temp dir + gcc; if `keepC`, also writes `<out>.c` and prints `kept C in <out>.c`; success prints `compiled <in> -> <out>`.
+
+### Known limitations (v1.0)
+- Strings made with `+`, interpolation, `str(x)`, string functions, and `read_line` are never freed (documented). No automatic memory management.
 - A string inside `{...}` interpolation cannot contain quote marks.
-- `print("..." + x)` is not allowed: use `{x}` or join into a variable first.
+- `print("..." + x)` is not allowed: use `{x}` or `str(x)`.
+- `flags & 1 != 0` needs parentheses: `(flags & 1) != 0` (C precedence).
 - Struct literals are not allowed directly in `if`/`while`/`for` headers.
-- No array parameters/returns, no whole-array copies, no arrays as struct fields, no nested arrays, no bounds checks.
-- No `u32`/`u64`/`f32`; no `for ... step`; no `switch`/`match`; no maps, tuples, closures, generics, modules, or multiple files.
+- No array parameters/returns, no whole-array copies, no arrays as struct fields, no nested arrays, no bounds checks, no `in` on arrays of structs.
+- No `u32`/`u64`/`f32`; no `switch` with ranges (`case 1..5`); no `not in`; no `++`/`--`; no maps, tuples, closures, generics, modules, or multiple files.
 - Loop variables and constants cannot be assigned; everything else (including params) can.
-- `while true { return 1 }` still needs a `return` after the loop (the "always returns" check does not look at conditions).
+- `while true { return 1 }` still needs a `return` after the loop.
 - A variable with the same name as a function hides the function in the C output.
 - `-2147483648` becomes `i64` (the literal is checked before unary minus).
 - Top-level variables are not visible inside functions.
 - Colors and the build prompt need a real console on Windows: cmd, PowerShell, or Windows Terminal. Git Bash pipes count as non-terminals.
+- `switch` does not check for duplicate case values. `f64` cases compare with `==`.
+- Loop/internal temp names (`__i0`, `__sw0`, `__start0`) live in the same C namespace; a user variable with exactly such a name inside the loop may clash (not guarded).
+- In `switch`, `case` values can be any expression (not only constants); a matched arm is chosen by the first matching `case` in source order.
 
 ---
 
 ## 6. Helpful Tooling & Dev Reference
 
 - **Go:** 1.27.5 at `C:\Program Files\Go\bin\go.exe` (not on Git Bash PATH by default).
-- **gcc:** 15.2.0 MinGW-w64 UCRT on PATH; `clang` is not installed. `-lm` works for `sqrt`.
-- `gofmt -w .` (`/c/Program Files/Go/bin/gofmt.exe`), `go vet ./...`.
+- **gcc:** 15.2.0 MinGW-w64 UCRT on PATH; `-lm` works for math functions.
+- `gofmt -w .` (`/c/Program Files/Go/bin/gofmt.exe`), `go vet ./...` (watch for self-assignment warnings).
 - `build.cmd` = one-step compiler build on Windows (cmd/PowerShell). CRLF line endings.
-- Golden tests: `tests/cases/name.st` + `name.out` (compiled, run, output compared; gcc must print no warnings)
+- Golden tests: `tests/cases/name.st` + `name.out` (compiled with `-lm`, run, output compared; gcc must print no warnings)
   or `name.err` (exact error text, colors off), plus optional `name.c` (exact generated C).
   `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (and `.err` for error cases) — then read the diff!
 - `main_test.go` / `main_prompt_test.go` test the CLI in-process: `run(args, stdin, stdinTTY, stdout, stderr)`.
-- Docs: `docs/GUIDE.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language.
+- Docs: `docs/GUIDE.md` and `docs/COMPILING.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language.
+- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug) and DocsV1 (v1.0 docs, found the `-o` with `run` message bug).
 - git: commit and push every change. Remote `origin` = `https://github.com/snokfr/strix`.
 
 ---
@@ -421,37 +494,47 @@ Format: date | what broke | root cause | rule to prevent it.
 | 2026-12-25 | `big += 1000` and `i64(7) * 1000000000` failed with "cannot use `+` between `i64` and `i32`" | Integer literals were strictly `i32`, which makes `i64` painful | Integer literal adapts to expected `i64` (`checkValueExpect`); apply it in declarations, assignments, binary ops, args, returns, fields, array items, min/max |
 | 2026-12-25 | `print(max(3, big))` printed `705032704` with gcc warning `%d` vs `int64_t` | Checker adapted the literal to i64 and called `strix_max_i64`, but `codegen.typeOf` for min/max returned the first arg's type (`i32`), so print used `%d` | `codegen.typeOf` for min/max must look at both args (i64 if either is i64, then f64, else first); a golden test covers `max(3, big)` |
 | 2026-12-25 | `print(greeting)` was a parse error | `print` only accepted a string literal | `print` accepts a string with `{...}` parts or any value expression |
+| 2026-12-25 | `print("ell" in "hello")` failed with E0236 "expected `)`" | `parsePrint` treated any leading STRING token as a literal print argument, so `in "hello"` was left over | `parsePrint` parses each argument as an expression; a `StringLitExpr` that is the whole argument is expanded into print parts. Never branch on a token when an expression can start with it |
+| 2026-12-25 | gcc warned `suggest parentheses around '+' inside '<<'` and `around arithmetic in operand of '|'` on `1 + 2 << 1` and `1 | 2 & 0` | Codegen relied on C precedence matching Strix; gcc `-Wparentheses` still warns about mixed bitwise/shift operators | Wrap a binary child of `& | ^ << >>` in parentheses when its operator differs from the parent's |
+| 2026-12-25 | A bad `switch` arm (`default { ... }`) gave E0247 plus a false E0222 on the real closing `}` of the switch | `recover()` stopped at the arm's inner `}`, the switch consumed it as its own end, and the real `}` became stray at top level | `skipSwitchArm()` skips a balanced `{...}` block or the rest of the line; error recovery must consume whole nested blocks |
+| 2026-12-25 | `[big, -1]`, `big += -1`, `-1 in bigs` failed with i32/i64 mismatch | Literal adaptation only checked plain `IntLitExpr`, not `-literal` (`UnaryExpr` with `-`) | `isIntLitLike`/`intLitValue` cover `-literal`; use them for `checkValueExpect`, array literals, binary/`in` adaptation, min/max |
+| 2026-12-25 | `strixc run file.st -o myapp` said "`-o` needs a file name, and it cannot be used with `run`" | One message covered two different mistakes | Report each mistake with its own message (separate `runMode` check from the missing-name check) |
+| 2026-12-25 | `go vet` failed: "self-assignment of v" in `switchStmt` | Leftover `v = v; _ = v` lines to silence an unused variable that was never unused | Remove dead workaround code; run `go vet ./...` after codegen edits |
+| 2026-12-25 | `examples/bitwise.st` compiled with `unused variable 'write'` | Example declared a variable it did not use (golden tests force warning-free C, examples were only checked by hand) | Run every example with gcc and check stderr for warnings after changing codegen or examples |
 
 ---
 
 ## 8. Roadmap / Next Steps
 
-v0.9 (done):
-- [x] Python-style variables: `x = v`, `x: T = v`, `const`, block shadowing, no `let`/`mut` (friendly hints)
-- [x] `i64`, integer literal adaptation, casts `i32`/`i64`/`f64`
-- [x] `break`, `continue`, `for ..=`, `for item in array`
-- [x] Compound assignment `+= -= *= /= %=` for vars, fields, items; `+=` for str
-- [x] `str` values: `+`, `==`, `!=`, `.len`, `+=`, `print(value)`
-- [x] Arrays: literals, `.len`, index read/write, typed annotation `[T]`
-- [x] Structs: declarations, values, field read/write, nested, copy, struct arrays
-- [x] Built-ins: `abs`, `min`, `max`, `sqrt`
-- [x] `--version`, `-lm`, version `0.9.0`
-- [x] `docs/GUIDE.md`, `README.md`, `build.cmd`
-- [x] Tests: 19 golden cases (15 clean + 4 error cases), CLI tests, prompt tests, lexer/diag tests
+v1.0 (done):
+- [x] `strixc run` (compile + run in one step, stdin/stdout and exit code), `--keep-c`
+- [x] `switch` / `case` / `else` (multi-value cases, strings, no fallthrough)
+- [x] `for ... step n` (positive and negative, runtime sign)
+- [x] `in` operator for arrays and text
+- [x] Bitwise `& | ^ ~ << >>`, compound `&= |= ^= <<= >>=`, C-matching precedence
+- [x] `{expr}` interpolation in any string value; `print(a, b, ...)`, `print()`
+- [x] `str(x)`, `len(x)`, string functions (`upper`, `lower`, `trim`, `reverse`, `repeat`, `contains`, `starts_with`, `ends_with`, `index_of`), string comparisons `< <= > >=`
+- [x] Math built-ins (`pow`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`)
+- [x] Input built-ins (`read_line`, `read_int`, `read_f64`)
+- [x] Negative integer literal adaptation (`-5` as i64)
+- [x] `docs/COMPILING.md`, GUIDE v1.0 with `fn fib(n: i32) -> i32 {` explanation, README update
+- [x] 5 new examples (switch, step, bitwise, word_tools, guess); tests: 27 golden cases (22 clean + 5 error), CLI tests for `run` and `--keep-c`
 
-Next (v1.0 ideas, ask the user first):
-- [ ] `switch` / `match` statement
-- [ ] `for i in a..b step n` (step, including negative)
-- [ ] Array parameters, array returns, `push`/`pop` (needs dynamic arrays)
-- [ ] String memory management (arena or free at end) and `str` comparison `<`
-- [ ] `u32`, `u64`, `f32`
+Next (v1.1/v2 ideas, ask the user first):
+- [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays
+- [ ] Array parameters and returns; array copies; arrays as struct fields; nested arrays `[[i32]]`
+- [ ] String memory management (arena or free at end) and `split(s, sep)` / `join(items, sep)`
+- [ ] Maps / dictionaries
+- [ ] `not in`, `++`/`--`, `**` power operator
+- [ ] `switch` ranges (`case 1..5`) and duplicate-case check
+- [ ] `for ... step` guard for runtime zero step (error or warning)
+- [ ] `u32`, `u64`, `f32`, `char`
 - [ ] `/* ... */` block comments
-- [ ] Built-ins: `pow`, `floor`, `ceil`, `len`, `str(x)`, `read_line()`/`read_int()`
-- [ ] Nested arrays `[[i32]]`
+- [ ] More built-ins: `sort`, `random`, `exit(code)`, `parse_int(s)`, `format` options
 - [ ] `--color=always|never|auto` flag; `--yes` flag for scripts
-- [ ] Multiple files and `.h` output (split functions into headers)
-- [ ] Better error recovery for struct literals inside `if` headers
+- [ ] Multiple files and `.h` output
 - [ ] `break`/`continue` labels for nested loops
+- [ ] Command-line arguments (`args` list) for programs
 
 ---
 
@@ -470,3 +553,10 @@ Next (v1.0 ideas, ask the user first):
   `str` values, `break`/`continue`, `for ..=` and `for item in array`, compound assignment,
   built-ins, `print(value)`, version `0.9.0`, `--version`, `-lm`. Added `docs/GUIDE.md`,
   `README.md`, `build.cmd`. Fixed 5 more bugs (see Error Log). 19 golden cases pass.
+  Pushed as commit `f68694d`.
+- 2026-12-25 — v1.0: `strixc run`, `--keep-c`, `switch`, `for step`, `in`, bitwise ops,
+  `{expr}` in any string, `print(a, b, ...)`, `str(x)`, `len(x)`, string/math/input built-ins,
+  negative literal adaptation, version `1.0.0`. New `docs/COMPILING.md`; GUIDE v1.0 with the
+  `fn fib(n: i32) -> i32 {` explanation and type-name letters/numbers section; README v1.0.
+  5 new examples, 8 new test cases (27 total), CLI tests for `run` and `--keep-c`.
+  Fixed 7 more bugs (see Error Log). All tests, vet, and all 14 examples clean.

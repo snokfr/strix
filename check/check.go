@@ -46,10 +46,38 @@ type builtin struct {
 }
 
 var builtins = map[string]builtin{
-	"abs":  {name: "abs", minArgs: 1, maxArgs: 1},
-	"min":  {name: "min", minArgs: 2, maxArgs: 2},
-	"max":  {name: "max", minArgs: 2, maxArgs: 2},
-	"sqrt": {name: "sqrt", minArgs: 1, maxArgs: 1},
+	"abs": {name: "abs", minArgs: 1, maxArgs: 1},
+	"min": {name: "min", minArgs: 2, maxArgs: 2},
+	"max": {name: "max", minArgs: 2, maxArgs: 2},
+
+	"sqrt":  {name: "sqrt", minArgs: 1, maxArgs: 1},
+	"floor": {name: "floor", minArgs: 1, maxArgs: 1},
+	"ceil":  {name: "ceil", minArgs: 1, maxArgs: 1},
+	"round": {name: "round", minArgs: 1, maxArgs: 1},
+	"sin":   {name: "sin", minArgs: 1, maxArgs: 1},
+	"cos":   {name: "cos", minArgs: 1, maxArgs: 1},
+	"tan":   {name: "tan", minArgs: 1, maxArgs: 1},
+	"log":   {name: "log", minArgs: 1, maxArgs: 1},
+	"log2":  {name: "log2", minArgs: 1, maxArgs: 1},
+	"log10": {name: "log10", minArgs: 1, maxArgs: 1},
+	"exp":   {name: "exp", minArgs: 1, maxArgs: 1},
+	"pow":   {name: "pow", minArgs: 2, maxArgs: 2},
+
+	"upper":       {name: "upper", minArgs: 1, maxArgs: 1},
+	"lower":       {name: "lower", minArgs: 1, maxArgs: 1},
+	"trim":        {name: "trim", minArgs: 1, maxArgs: 1},
+	"reverse":     {name: "reverse", minArgs: 1, maxArgs: 1},
+	"repeat":      {name: "repeat", minArgs: 2, maxArgs: 2},
+	"contains":    {name: "contains", minArgs: 2, maxArgs: 2},
+	"starts_with": {name: "starts_with", minArgs: 2, maxArgs: 2},
+	"ends_with":   {name: "ends_with", minArgs: 2, maxArgs: 2},
+	"index_of":    {name: "index_of", minArgs: 2, maxArgs: 2},
+	"len":         {name: "len", minArgs: 1, maxArgs: 1},
+	"str":         {name: "str", minArgs: 1, maxArgs: 1},
+
+	"read_line": {name: "read_line", minArgs: 0, maxArgs: 0},
+	"read_int":  {name: "read_int", minArgs: 0, maxArgs: 0},
+	"read_f64":  {name: "read_f64", minArgs: 0, maxArgs: 0},
 }
 
 // Checker walks a Program and records errors in errs.
@@ -340,6 +368,8 @@ func (c *Checker) checkStmt(st ast.Stmt) {
 		c.checkForRange(s)
 	case *ast.ForEachStmt:
 		c.checkForEach(s)
+	case *ast.SwitchStmt:
+		c.checkSwitch(s)
 	case *ast.BreakStmt:
 		if c.loopDepth == 0 {
 			c.errAt(s.Pos, len("break"), "E0335",
@@ -381,11 +411,37 @@ func (c *Checker) checkValue(e ast.Expr) (ast.Type, bool) {
 	return t, true
 }
 
-// checkValueExpect is checkValue with one extra rule: a plain integer literal
-// adapts to an expected `i64` type. So `big: i64 = 5` and `big += 1000` work
-// without a cast when `big` is an `i64`.
+// isIntLitLike reports an integer literal, also with a unary minus in front
+// (`-5`). These literals adapt to `i64` like plain literals.
+func isIntLitLike(e ast.Expr) bool {
+	if _, ok := e.(*ast.IntLitExpr); ok {
+		return true
+	}
+	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == "-" {
+		_, ok = u.X.(*ast.IntLitExpr)
+		return ok
+	}
+	return false
+}
+
+// intLitValue gives the number of an integer literal, also with a unary minus.
+func intLitValue(e ast.Expr) int64 {
+	if lit, ok := e.(*ast.IntLitExpr); ok {
+		return lit.Value
+	}
+	if u, ok := e.(*ast.UnaryExpr); ok {
+		if lit, ok := u.X.(*ast.IntLitExpr); ok {
+			return lit.Value
+		}
+	}
+	return 0
+}
+
+// checkValueExpect is checkValue with one extra rule: an integer literal
+// adapts to an expected `i64` type. So `big: i64 = 5`, `big += 1000`, and
+// `big - -1` work without a cast when `big` is an `i64`.
 func (c *Checker) checkValueExpect(e ast.Expr, want ast.Type) (ast.Type, bool) {
-	if _, isLit := e.(*ast.IntLitExpr); isLit && want.Kind == ast.TypeI64 {
+	if isIntLitLike(e) && want.Kind == ast.TypeI64 {
 		return ast.I64Type, true
 	}
 	return c.checkValue(e)
@@ -665,12 +721,57 @@ func (c *Checker) checkForRange(s *ast.ForRangeStmt) {
 			fmt.Sprintf("the end of the `for` range must be `i32`, found `%s`", et),
 			"write an `i32` value, for example `10`")
 	}
+	if s.Step != nil {
+		svt, svOK := c.checkValue(s.Step)
+		if svOK && svt.Kind != ast.TypeI32 {
+			c.errAt(s.Step.ExprPos(), 1, "E0344",
+				fmt.Sprintf("the `step` of the `for` range must be `i32`, found `%s`", svt),
+				"write an `i32` step, for example `step 2` or `step -1`")
+		}
+		if lit, isLit := s.Step.(*ast.IntLitExpr); isLit && lit.Value == 0 {
+			c.errAt(s.Step.ExprPos(), 1, "E0345",
+				"the `step` of the `for` range cannot be 0",
+				"use a positive step like `step 2`, or a negative step like `step -1`")
+		}
+	}
 	c.push()
 	c.declare(varInfo{typ: ast.I32Type, kind: "for", name: s.Var})
 	c.loopDepth++
 	c.checkStmts(s.Body.Stmts)
 	c.loopDepth--
 	c.pop()
+}
+
+// checkSwitch checks `switch value { case ... { ... } else { ... } }`.
+func (c *Checker) checkSwitch(s *ast.SwitchStmt) {
+	vt, vok := c.checkValue(s.Value)
+	if vok && !vt.IsPrimitive() {
+		c.errAt(s.Value.ExprPos(), 1, "E0342",
+			fmt.Sprintf("`switch` works on `i32`, `i64`, `f64`, `bool`, and `str`, not on `%s`", vt),
+			"use `if` / `else if`, or switch on a field")
+		vok = false
+	}
+	for _, cs := range s.Cases {
+		for _, v := range cs.Values {
+			ct, cok := c.checkValueExpect(v, vt)
+			if !cok || !vok || vt.Kind == ast.TypeInvalid {
+				continue
+			}
+			if !ct.Equal(vt) {
+				c.errAt(v.ExprPos(), 1, "E0343",
+					fmt.Sprintf("`case` value has type `%s`, but the `switch` value has type `%s`", ct, vt),
+					valueHint(ct, vt))
+			}
+		}
+		c.push()
+		c.checkStmts(cs.Body.Stmts)
+		c.pop()
+	}
+	if s.Else != nil {
+		c.push()
+		c.checkStmts(s.Else.Stmts)
+		c.pop()
+	}
 }
 
 func (c *Checker) checkForEach(s *ast.ForEachStmt) {
@@ -776,6 +877,22 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 		return ast.BoolType, true
 
 	case *ast.StringLitExpr:
+		// A string with `{expr}` parts builds text at run time. Each part must
+		// be a value that can be turned into text.
+		for _, part := range x.Parts {
+			if part.Expr == nil {
+				continue
+			}
+			t, ok := c.checkValue(part.Expr)
+			if !ok {
+				continue
+			}
+			if !t.IsPrimitive() {
+				c.errAt(part.Pos, 1, "E0340",
+					fmt.Sprintf("cannot put a value of type `%s` inside `{...}`", t),
+					"only numbers, `bool`, and `str` can go inside a string")
+			}
+		}
 		return ast.StrType, true
 
 	case *ast.IdentExpr:
@@ -808,6 +925,15 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 			}
 			return t, true
 		}
+		if x.Op == "~" {
+			if !t.IsInt() {
+				c.errAt(x.Pos, 1, "E0324",
+					fmt.Sprintf("cannot use `~` on a value of type `%s`", t),
+					"`~` flips the bits of `i32` and `i64` values")
+				return ast.InvalidType, false
+			}
+			return t, true
+		}
 		if t.Kind != ast.TypeBool {
 			c.errAt(x.Pos, 1, "E0312",
 				fmt.Sprintf("cannot use `!` on a value of type `%s`", t),
@@ -820,10 +946,13 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 		// An integer literal next to an `i64` value becomes `i64` too.
 		var lt, rt ast.Type
 		var lok, rok bool
-		if _, isLit := x.Left.(*ast.IntLitExpr); isLit {
+		if isIntLitLike(x.Left) {
 			rt, rok = c.checkValue(x.Right)
 			if rok && rt.Kind == ast.TypeI64 {
 				lt, lok = c.checkValueExpect(x.Left, rt)
+			} else if rok && rt.Kind == ast.TypeArray && rt.Elem != nil && rt.Elem.Kind == ast.TypeI64 {
+				// `1 in big_items`: the literal takes the i64 item type.
+				lt, lok = c.checkValueExpect(x.Left, ast.I64Type)
 			} else {
 				lt, lok = c.checkValue(x.Left)
 			}
@@ -891,7 +1020,7 @@ func (c *Checker) checkArrayLit(x *ast.ArrayLitExpr) (ast.Type, bool) {
 	haveElem := false
 	// Pass 1: non-literal items decide the item type.
 	for _, el := range x.Elems {
-		if _, isLit := el.(*ast.IntLitExpr); isLit {
+		if isIntLitLike(el) {
 			continue
 		}
 		t, ok := c.checkValue(el)
@@ -915,7 +1044,7 @@ func (c *Checker) checkArrayLit(x *ast.ArrayLitExpr) (ast.Type, bool) {
 		// Only integer literals: `i32`, or `i64` when one does not fit in `i32`.
 		elem = ast.I32Type
 		for _, el := range x.Elems {
-			if lit, ok := el.(*ast.IntLitExpr); ok && lit.Value > maxI32 {
+			if isIntLitLike(el) && intLitValue(el) > maxI32 {
 				elem = ast.I64Type
 			}
 		}
@@ -923,7 +1052,7 @@ func (c *Checker) checkArrayLit(x *ast.ArrayLitExpr) (ast.Type, bool) {
 	}
 	// Pass 2: integer literals take the item type (`i32` or `i64`).
 	for _, el := range x.Elems {
-		if _, isLit := el.(*ast.IntLitExpr); !isLit {
+		if !isIntLitLike(el) {
 			continue
 		}
 		t, ok := c.checkValueExpect(el, elem)
@@ -1079,12 +1208,12 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 	// `min(3, big)`: an integer literal next to an i64 value becomes i64.
 	if (b.name == "min" || b.name == "max") && len(argTypes) == 2 {
 		if argTypes[1].Kind == ast.TypeI64 && argTypes[0].Kind == ast.TypeI32 {
-			if _, isLit := x.Args[0].(*ast.IntLitExpr); isLit {
+			if isIntLitLike(x.Args[0]) {
 				argTypes[0] = ast.I64Type
 			}
 		}
 		if argTypes[0].Kind == ast.TypeI64 && argTypes[1].Kind == ast.TypeI32 {
-			if _, isLit := x.Args[1].(*ast.IntLitExpr); isLit {
+			if isIntLitLike(x.Args[1]) {
 				argTypes[1] = ast.I64Type
 			}
 		}
@@ -1099,14 +1228,76 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return t, true
-	case "sqrt":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp":
 		t := argTypes[0]
 		if t.Kind != ast.TypeF64 {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
-				fmt.Sprintf("`sqrt` needs an `f64` value, found `%s`", t),
-				"convert it first: `sqrt(f64(x))`")
+				fmt.Sprintf("`%s` needs an `f64` value, found `%s`", b.name, t),
+				fmt.Sprintf("convert it first: `%s(f64(x))`", b.name))
 			return ast.InvalidType, false
 		}
+		return ast.F64Type, true
+	case "pow":
+		for i := 0; i < 2; i++ {
+			if argTypes[i].Kind != ast.TypeF64 {
+				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
+					fmt.Sprintf("`pow` needs `f64` values, found `%s` for argument %d", argTypes[i], i+1),
+					"convert first: `pow(f64(a), f64(b))`")
+				return ast.InvalidType, false
+			}
+		}
+		return ast.F64Type, true
+	case "len":
+		t := argTypes[0]
+		if t.Kind != ast.TypeArray && t.Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`len` works on arrays and `str`, found `%s`", t),
+				"write `len(items)` or `items.len`")
+			return ast.InvalidType, false
+		}
+		return ast.I32Type, true
+	case "str":
+		t := argTypes[0]
+		if !t.IsPrimitive() {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`str` turns numbers, `bool`, and `str` into text, found `%s`", t),
+				"convert one value at a time: `str(x)` works on a number, `bool`, or `str`")
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "upper", "lower", "trim", "reverse":
+		t := argTypes[0]
+		if t.Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`%s` needs a `str` value, found `%s`", b.name, t),
+				fmt.Sprintf("`%s(s)` works on text", b.name))
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "repeat":
+		if argTypes[0].Kind != ast.TypeStr || argTypes[1].Kind != ast.TypeI32 {
+			c.errAt(x.Pos, len(x.Name), "E0353",
+				fmt.Sprintf("`repeat` needs a `str` and an `i32` count, found `%s` and `%s`", argTypes[0], argTypes[1]),
+				`write `+"`repeat(\"ab\", 3)`")
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "contains", "starts_with", "ends_with", "index_of":
+		if argTypes[0].Kind != ast.TypeStr || argTypes[1].Kind != ast.TypeStr {
+			c.errAt(x.Pos, len(x.Name), "E0353",
+				fmt.Sprintf("`%s` needs two `str` values, found `%s` and `%s`", b.name, argTypes[0], argTypes[1]),
+				fmt.Sprintf("`%s(text, part)` works on text", b.name))
+			return ast.InvalidType, false
+		}
+		if b.name == "index_of" {
+			return ast.I32Type, true
+		}
+		return ast.BoolType, true
+	case "read_line":
+		return ast.StrType, true
+	case "read_int":
+		return ast.I32Type, true
+	case "read_f64":
 		return ast.F64Type, true
 	case "min", "max":
 		a, bb := argTypes[0], argTypes[1]
@@ -1144,7 +1335,7 @@ func (c *Checker) checkBinaryTypes(pos diag.Pos, op string, lt, rt ast.Type) (as
 			}
 			c.errAt(pos, 1, "E0314",
 				fmt.Sprintf("cannot use `+` between `%s` and `%s`", lt, rt),
-				"`+` joins two `str` values; put other values inside a printed string with `{...}`")
+				"`+` joins two `str` values; to mix text and numbers, write a string with `{...}`, like `\"x = {x}\"`, or use `str(x)`")
 			return ast.InvalidType, false
 		}
 		return c.checkArith(pos, op, lt, rt)
@@ -1168,10 +1359,13 @@ func (c *Checker) checkBinaryTypes(pos diag.Pos, op string, lt, rt ast.Type) (as
 		}
 		return lt, true
 	case "<", "<=", ">", ">=":
+		if lt.Kind == ast.TypeStr && rt.Kind == ast.TypeStr {
+			return ast.BoolType, true
+		}
 		if !lt.IsNumber() || !rt.IsNumber() {
 			c.errAt(pos, 1, "E0315",
 				fmt.Sprintf("cannot compare `%s` and `%s` with `%s`", lt, rt, op),
-				"`<`, `<=`, `>`, and `>=` work on numbers: `i32`, `i64`, or `f64`")
+				"`<`, `<=`, `>`, and `>=` work on numbers of the same type, or on two `str` values")
 			return ast.InvalidType, false
 		}
 		if lt.Kind != rt.Kind {
@@ -1213,6 +1407,53 @@ func (c *Checker) checkBinaryTypes(pos diag.Pos, op string, lt, rt ast.Type) (as
 			return ast.InvalidType, false
 		}
 		return ast.BoolType, true
+	case "&", "|", "^", "<<", ">>":
+		if !lt.IsInt() || !rt.IsInt() {
+			bad := lt
+			if lt.IsInt() {
+				bad = rt
+			}
+			c.errAt(pos, 1, "E0324",
+				fmt.Sprintf("cannot use `%s` with `%s`: it works on `i32` and `i64`", op, bad),
+				"convert to an integer first, for example `i32(x)`")
+			return ast.InvalidType, false
+		}
+		if lt.Kind != rt.Kind {
+			c.errAt(pos, 1, "E0314",
+				fmt.Sprintf("cannot use `%s` between `%s` and `%s`", op, lt, rt), castHint(lt, rt))
+			return ast.InvalidType, false
+		}
+		return lt, true
+	case "in":
+		if rt.Kind == ast.TypeStr {
+			if lt.Kind != ast.TypeStr {
+				c.errAt(pos, 1, "E0314",
+					fmt.Sprintf("cannot use `in` with `%s` and `str`", lt),
+					"`part in text` needs `part` to be `str`")
+				return ast.InvalidType, false
+			}
+			return ast.BoolType, true
+		}
+		if rt.Kind == ast.TypeArray {
+			if !lt.IsPrimitive() || rt.Elem == nil || !lt.Equal(*rt.Elem) {
+				switch {
+				case rt.Elem != nil && !rt.Elem.IsPrimitive():
+					c.errAt(pos, 1, "E0315",
+						"`in` does not work on an array of structs yet",
+						"compare a field of each item instead")
+				case rt.Elem != nil:
+					c.errAt(pos, 1, "E0314",
+						fmt.Sprintf("cannot use `in` with `%s` and `%s`", lt, rt),
+						valueHint(lt, *rt.Elem))
+				}
+				return ast.InvalidType, false
+			}
+			return ast.BoolType, true
+		}
+		c.errAt(pos, 1, "E0315",
+			fmt.Sprintf("the right side of `in` must be an array or `str`, found `%s`", rt),
+			"write `x in items` or `part in text`")
+		return ast.InvalidType, false
 	}
 	return ast.InvalidType, false
 }
@@ -1290,6 +1531,16 @@ func stmtAlwaysReturns(st ast.Stmt) bool {
 			return false
 		}
 		return alwaysReturns(s.Then) && stmtAlwaysReturns(s.Else)
+	case *ast.SwitchStmt:
+		if s.Else == nil || len(s.Cases) == 0 || !alwaysReturns(s.Else) {
+			return false
+		}
+		for _, cs := range s.Cases {
+			if !alwaysReturns(cs.Body) {
+				return false
+			}
+		}
+		return true
 	case *ast.BlockStmt:
 		return alwaysReturns(s)
 	}

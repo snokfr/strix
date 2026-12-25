@@ -328,11 +328,23 @@ func (l *Lexer) scanPunct() Token {
 		}
 		return one(BANG, "!")
 	case '<':
+		if l.peekAt(1) == '<' {
+			if l.peekAt(2) == '=' {
+				return three(SHL_ASSIGN, "<<=")
+			}
+			return two(SHL, "<<")
+		}
 		if l.peekAt(1) == '=' {
 			return two(LE, "<=")
 		}
 		return one(LT, "<")
 	case '>':
+		if l.peekAt(1) == '>' {
+			if l.peekAt(2) == '=' {
+				return three(SHR_ASSIGN, ">>=")
+			}
+			return two(SHR, ">>")
+		}
 		if l.peekAt(1) == '=' {
 			return two(GE, ">=")
 		}
@@ -341,18 +353,25 @@ func (l *Lexer) scanPunct() Token {
 		if l.peekAt(1) == '&' {
 			return two(AND, "&&")
 		}
-		l.errorAt(p, 1, "E0102", "unexpected character `&`; did you mean `&&`?",
-			"logical AND is written `&&`")
-		l.advance()
-		return Token{Kind: BAD, Text: "&", Pos: p, Len: 1}
+		if l.peekAt(1) == '=' {
+			return two(AMP_ASSIGN, "&=")
+		}
+		return one(AMP, "&")
 	case '|':
 		if l.peekAt(1) == '|' {
 			return two(OR, "||")
 		}
-		l.errorAt(p, 1, "E0102", "unexpected character `|`; did you mean `||`?",
-			"logical OR is written `||`")
-		l.advance()
-		return Token{Kind: BAD, Text: "|", Pos: p, Len: 1}
+		if l.peekAt(1) == '=' {
+			return two(PIPE_ASSIGN, "|=")
+		}
+		return one(PIPE, "|")
+	case '^':
+		if l.peekAt(1) == '=' {
+			return two(CARET_ASSIGN, "^=")
+		}
+		return one(CARET, "^")
+	case '~':
+		return one(TILDE, "~")
 	}
 	l.errorAt(p, 1, "E0101", fmt.Sprintf("unexpected character `%c`", r),
 		"remove it, or check the spelling")

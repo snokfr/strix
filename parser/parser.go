@@ -397,6 +397,8 @@ func (p *Parser) parseStmt() ast.Stmt {
 		return nil
 	case lexer.FOR:
 		return p.parseFor()
+	case lexer.SWITCH:
+		return p.parseSwitch()
 	case lexer.BREAK:
 		p.next()
 		st := &ast.BreakStmt{Pos: t.Pos}
@@ -437,7 +439,7 @@ func (p *Parser) parseStmt() ast.Stmt {
 			return p.parseTypedDecl()
 		}
 		return p.parseAssignOrExpr()
-	case lexer.I32, lexer.I64, lexer.F64:
+	case lexer.I32, lexer.I64, lexer.F64, lexer.STR:
 		if p.peek(1).Kind == lexer.LPAREN {
 			return p.parseAssignOrExpr()
 		}
@@ -447,7 +449,7 @@ func (p *Parser) parseStmt() ast.Stmt {
 		return nil
 	}
 	p.errorAt(t, "E0201", fmt.Sprintf("expected a statement, found %s", t.Describe()),
-		"statements start with a name, `const`, `if`, `while`, `for`, `print`, `return`, `break`, or `continue`")
+		"statements start with a name, `const`, `if`, `while`, `for`, `switch`, `print`, `return`, `break`, or `continue`")
 	p.recover()
 	return nil
 }
@@ -616,12 +618,20 @@ func (p *Parser) parseFor() ast.Stmt {
 			p.endStmt()
 			return nil
 		}
+		var step ast.Expr
+		if p.accept(lexer.STEP) {
+			step = p.parseCondExpr()
+			if p.bad {
+				p.endStmt()
+				return nil
+			}
+		}
 		body := p.parseBlockRequired("`for`")
 		if body == nil {
 			p.recover()
 			return nil
 		}
-		return &ast.ForRangeStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Start: first, End: end, Inclusive: inclusive, Body: body}
+		return &ast.ForRangeStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Start: first, End: end, Step: step, Inclusive: inclusive, Body: body}
 	}
 	body := p.parseBlockRequired("`for`")
 	if body == nil {
@@ -629,6 +639,124 @@ func (p *Parser) parseFor() ast.Stmt {
 		return nil
 	}
 	return &ast.ForEachStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Iter: first, Body: body}
+}
+
+// parseSwitch parses:
+//
+//	switch value {
+//	    case 1, 2 { ... }
+//	    case 3 { ... }
+//	    else { ... }
+//	}
+func (p *Parser) parseSwitch() ast.Stmt {
+	swTok := p.next() // switch
+	st := &ast.SwitchStmt{Pos: swTok.Pos}
+	val := p.parseCondExpr()
+	if p.bad {
+		p.endStmt()
+		return nil
+	}
+	st.Value = val
+	if _, ok := p.expect(lexer.LBRACE, "E0246",
+		"expected `{` after the value in `switch`",
+		"write `switch x { case 1 { ... } else { ... } }`"); !ok {
+		p.recover()
+		return nil
+	}
+	p.skipNewlines()
+	for !p.at(lexer.RBRACE) && !p.at(lexer.EOF) {
+		switch p.cur().Kind {
+		case lexer.CASE:
+			caseTok := p.next()
+			c := ast.SwitchCase{Pos: caseTok.Pos}
+			for {
+				v := p.parseCondExpr()
+				if p.bad {
+					p.bad = false
+					p.recover()
+					c.Values = nil
+					break
+				}
+				c.Values = append(c.Values, v)
+				if p.accept(lexer.COMMA) {
+					p.skipNewlines()
+					continue
+				}
+				break
+			}
+			if len(c.Values) == 0 {
+				// Parsing the case values failed. Skip to the next arm.
+				p.skipNewlines()
+				continue
+			}
+			body := p.parseBlockRequired(fmt.Sprintf("`case %s`", p.cur().Text))
+			if body == nil {
+				p.bad = false
+				p.recover()
+				p.skipNewlines()
+				continue
+			}
+			c.Body = body
+			st.Cases = append(st.Cases, c)
+		case lexer.ELSE:
+			p.next()
+			body := p.parseBlockRequired("`else`")
+			if body == nil {
+				p.bad = false
+				p.recover()
+				p.skipNewlines()
+				continue
+			}
+			if st.Else == nil {
+				st.Else = body
+				st.ElsePos = body.Pos
+			} else {
+				p.errorAt(p.toks[p.i-1], "E0249", "a `switch` can have only one `else`", "remove this `else`")
+			}
+		default:
+			t := p.cur()
+			p.errorAt(t, "E0247",
+				fmt.Sprintf("expected `case` or `else` in `switch`, found %s", t.Describe()),
+				"write `case 1 { ... }` or `else { ... }`")
+			p.skipSwitchArm()
+		}
+		p.skipNewlines()
+	}
+	if p.at(lexer.RBRACE) {
+		st.End = p.next().Pos
+	} else {
+		p.errorAt(swTok, "E0248", "unclosed `switch`: missing `}`", "add a `}` to close this `switch`")
+	}
+	return st
+}
+
+// skipSwitchArm skips the rest of a bad `switch` arm, so parsing continues
+// with the next arm. A `{ ... }` block is skipped as a whole; other tokens are
+// skipped to the end of the line.
+func (p *Parser) skipSwitchArm() {
+	for !p.at(lexer.EOF) && !p.at(lexer.NEWLINE) {
+		if p.at(lexer.LBRACE) {
+			depth := 0
+			for !p.at(lexer.EOF) {
+				if p.at(lexer.LBRACE) {
+					depth++
+					p.next()
+					continue
+				}
+				if p.at(lexer.RBRACE) {
+					depth--
+					p.next()
+					if depth == 0 {
+						break
+					}
+					continue
+				}
+				p.next()
+			}
+			return
+		}
+		p.next()
+	}
 }
 
 func (p *Parser) parsePrint() ast.Stmt {
@@ -639,37 +767,40 @@ func (p *Parser) parsePrint() ast.Stmt {
 		p.recover()
 		return nil
 	}
-	if p.at(lexer.STRING) {
-		strTok := p.next()
-		parts, ok := p.parseStringParts(strTok)
-		if !ok {
-			p.recover()
-			return nil
-		}
-		st.Parts = parts
-		if _, ok := p.expect(lexer.RPAREN, "E0236", "expected `)` after the string in `print`",
-			""); !ok {
-			p.recover()
-			return nil
-		}
+	// print() prints an empty line.
+	if p.at(lexer.RPAREN) {
+		p.next()
 		p.endStmt()
 		return st
 	}
-	if p.at(lexer.RPAREN) {
-		p.errorAt(p.cur(), "E0235", "`print(...)` needs a value",
-			`write print("hello") or print(x)`)
-		p.recover()
-		return nil
+	// print(a, b, ...): values are printed with one space between them, then a
+	// newline. A plain string argument is printed as text, and its `{expr}`
+	// parts are filled in. Other arguments can be any value or expression.
+	for {
+		e := p.parseExpr()
+		if p.bad {
+			p.endStmt()
+			return nil
+		}
+		if lit, ok := e.(*ast.StringLitExpr); ok {
+			// A string that is the whole argument is text, not a value to
+			// format. `print("x = {x}")` and `print("a", "b")` go here.
+			if lit.HasInterp {
+				st.Parts = append(st.Parts, lit.Parts...)
+			} else if lit.Value != "" {
+				st.Parts = append(st.Parts, ast.PrintPart{Text: lit.Value, Pos: lit.Pos})
+			}
+		} else {
+			st.Parts = append(st.Parts, ast.PrintPart{Expr: e, Pos: ast.PosOf(e)})
+		}
+		if !p.at(lexer.COMMA) {
+			break
+		}
+		sep := p.next()
+		st.Parts = append(st.Parts, ast.PrintPart{Text: " ", Pos: sep.Pos})
 	}
-	// print(value): any value, for example print(greeting) or print(x + 1).
-	e := p.parseExpr()
-	if p.bad {
-		p.endStmt()
-		return nil
-	}
-	st.Parts = []ast.PrintPart{{Expr: e, Pos: ast.PosOf(e)}}
 	if _, ok := p.expect(lexer.RPAREN, "E0236", "expected `)` after the value in `print`",
-		""); !ok {
+		"separate values with commas: `print(\"x =\", x)`"); !ok {
 		p.recover()
 		return nil
 	}
@@ -692,6 +823,16 @@ func assignOp(k lexer.Kind) string {
 		return "/="
 	case lexer.PERCENT_ASSIGN:
 		return "%="
+	case lexer.AMP_ASSIGN:
+		return "&="
+	case lexer.PIPE_ASSIGN:
+		return "|="
+	case lexer.CARET_ASSIGN:
+		return "^="
+	case lexer.SHL_ASSIGN:
+		return "<<="
+	case lexer.SHR_ASSIGN:
+		return ">>="
 	}
 	return ""
 }

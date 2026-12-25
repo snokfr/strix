@@ -11,21 +11,29 @@ import (
 )
 
 // infixPrec returns the precedence of a binary operator, or 0 if the token is
-// not a binary operator. Higher binds tighter.
+// not a binary operator. Higher binds tighter. The order matches C.
 func infixPrec(k lexer.Kind) int {
 	switch k {
 	case lexer.OR:
 		return 1
 	case lexer.AND:
 		return 2
-	case lexer.EQ, lexer.NE:
+	case lexer.PIPE:
 		return 3
-	case lexer.LT, lexer.LE, lexer.GT, lexer.GE:
+	case lexer.CARET:
 		return 4
-	case lexer.PLUS, lexer.MINUS:
+	case lexer.AMP:
 		return 5
-	case lexer.STAR, lexer.SLASH, lexer.PERCENT:
+	case lexer.EQ, lexer.NE:
 		return 6
+	case lexer.LT, lexer.LE, lexer.GT, lexer.GE, lexer.IN:
+		return 7
+	case lexer.SHL, lexer.SHR:
+		return 8
+	case lexer.PLUS, lexer.MINUS:
+		return 9
+	case lexer.STAR, lexer.SLASH, lexer.PERCENT:
+		return 10
 	}
 	return 0
 }
@@ -59,7 +67,7 @@ func (p *Parser) parseBinary(minPrec int) ast.Expr {
 }
 
 func (p *Parser) parseUnary() ast.Expr {
-	if p.at(lexer.MINUS) || p.at(lexer.BANG) {
+	if p.at(lexer.MINUS) || p.at(lexer.BANG) || p.at(lexer.TILDE) {
 		op := p.next()
 		x := p.parseUnary()
 		if p.bad {
@@ -150,7 +158,12 @@ func (p *Parser) parsePrimary() ast.Expr {
 
 	case lexer.STRING:
 		p.next()
-		return &ast.StringLitExpr{Pos: t.Pos, Value: decodeEscapes(t.Text)}
+		parts, ok := p.parseStringParts(t)
+		if !ok {
+			p.bad = true
+			return p.badExpr(t)
+		}
+		return makeStringExpr(t, parts)
 
 	case lexer.BAD:
 		// The lexer already reported this character. Do not report it again.
@@ -187,7 +200,18 @@ func (p *Parser) parsePrimary() ast.Expr {
 	case lexer.F64, lexer.I32, lexer.I64:
 		return p.parseCast()
 
-	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN:
+	case lexer.STR:
+		p.next()
+		if p.at(lexer.LPAREN) {
+			// `str(x)` is a built-in call that turns a value into text.
+			return p.parseCall(t)
+		}
+		p.errorAt(t, "E0231", "`str` is a type, not a value",
+			"use it as `str(x)` to turn a value into text, or `s: str = ...` to declare text")
+		p.bad = true
+		return p.badExpr(t)
+
+	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN, lexer.SWITCH, lexer.CASE, lexer.STEP:
 		p.errorAt(t, "E0207", fmt.Sprintf("expected a value, found keyword `%s`", t.Text),
 			"this word cannot be used as a value; check the spelling or pick another name")
 		p.bad = true
@@ -333,6 +357,29 @@ func (p *Parser) parseCall(name lexer.Token) ast.Expr {
 		return p.badExpr(name)
 	}
 	return call
+}
+
+// makeStringExpr builds a StringLitExpr from the parts of a string token.
+// A string with no `{expr}` parts has a plain Value. A string with parts is
+// built at run time from its text and expressions.
+func makeStringExpr(tok lexer.Token, parts []ast.PrintPart) ast.Expr {
+	hasExpr := false
+	var sb strings.Builder
+	for _, part := range parts {
+		if part.Expr != nil {
+			hasExpr = true
+			break
+		}
+		sb.WriteString(part.Text)
+	}
+	lit := &ast.StringLitExpr{Pos: tok.Pos}
+	if !hasExpr {
+		lit.Value = sb.String()
+		return lit
+	}
+	lit.Parts = parts
+	lit.HasInterp = true
+	return lit
 }
 
 // decodeEscapes turns raw string text into its real value.
