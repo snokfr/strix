@@ -13,19 +13,20 @@ Source files use the `.st` extension.
 
 - **Compiler host language:** Go 1.27.5 (`C:\Program Files\Go\bin\go.exe`)
 - **Backend:** Transpile `.st` to readable C, then compile with `gcc` 15.2.0 (MinGW-w64) and `-lm`.
-- **Current version:** `v1.0` (`strixc --version` prints `strixc 1.0.0`; C header says v1.0)
+- **Current version:** `v1.1` (`strixc --version` prints `strixc 1.1.0`; C header says v1.1)
 - **Repository:** `main` branch, public GitHub repo `https://github.com/snokfr/strix`
 - **User docs:**
   - `README.md` — short front page with quick start and links.
-  - `docs/GUIDE.md` — full language guide (v1.0, ~2000 lines). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names". Every example was compiled and run.
+  - `docs/GUIDE.md` — full language guide (v1.1). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names", and has a Python-style `def` functions section. Every example was compiled and run.
   - `docs/COMPILING.md` — the compile guide: how `strixc` calls gcc, flow diagram, flags, `run`, `--keep-c`, `--emit-c`, errors, recipes, troubleshooting, cheat sheet.
   - `build.cmd` — one-step Windows build of `strixc.exe`.
-- **What works now (v1.0):**
+- **What works now (v1.1):**
   - Python-style variables: `x = 1` (type inferred), `x: i32 = 1` (explicit type), `x = 2` / `x += 1` (change), `const PI = 3.14`. No `let`, no `mut`.
   - Types: `i32`, `i64`, `f64`, `bool`, `str`, fixed-size arrays `[T]`, structs.
-  - Functions `fn name(a: i32, b: i32) -> i32 { ... }`, `return`, recursion; void when no `-> type`.
-  - `if` / `else if` / `else`, `while`, `for i in a..b`, `for i in a..=b`, `for ... step n` (positive or negative, sign checked at run time), `for item in array`.
-  - `switch value { case 1, 2 { ... } else { ... } }` on `i32`, `i64`, `f64`, `bool`, `str`. No fallthrough. Cases may list several values (any expressions).
+  - Python-style functions: `def name(params):` with an indented body (or one statement after `:`, or `{ ... }`). No type notes needed: parameter types come from the calls, and a `def` return type comes from its `return` values (no value returns → void). Annotations still allowed (`def avg(a: f64, b: f64) -> f64:`). Untyped params also work in `fn`; `fn` keeps no-`->` = void. Inference errors: E0355 (param called with two types), E0357 (param type unknown), E0358 (return type unknown). Old `fn name(a: i32, b: i32) -> i32 { ... }` unchanged.
+  - Indented suites: `if`/`elif`/`else`/`while`/`for`/`switch`/`def` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. `elif cond:` = `else if` (`else if` body lines up with `else`). `switch value:` + indented `case ...:` / `else:` arms. Spaces only for indentation (tab → E0107); top-level at column 1 (E0256); bad indent E0255/E0256; stray `elif` E0257.
+  - `if` / `elif` / `else if` / `else`, `while`, `for i in a..b`, `for i in a..=b`, `for ... step n` (positive or negative, sign checked at run time), `for item in array`.
+  - `switch value { case 1, 2 { ... } else { ... } }` or `switch value:` with indented `case 1, 2:` / `else:` arms, on `i32`, `i64`, `f64`, `bool`, `str`. No fallthrough. Cases may list several values (any expressions).
   - `break`, `continue` (only inside loops; a `break` in a switch case leaves the enclosing loop, since cases do not fall through).
   - Operators: `+ - * / %`, unary `- ! ~`, comparisons on numbers and text, `in` (`x in array`, `part in text`), `&& ||`, bitwise `& | ^ << >>` (i32/i64 only), compound `+= -= *= /= %= &= |= ^= <<= >>=`.
   - Casts `i32(x)`, `i64(x)`, `f64(x)`. Integer literals (also `-5`) adapt to `i64` where an `i64` is expected.
@@ -35,10 +36,10 @@ Source files use the `.st` extension.
   - Math built-ins: `abs`, `min`, `max` (i32/i64/f64), `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`, `pow` (f64).
   - Input built-ins: `read_line() -> str`, `read_int() -> i32`, `read_f64() -> f64`.
   - `//` comments, hex literals, float literals.
-  - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal. Build-anyway prompt `[y/N]` for checker-only errors.
+  - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal (Windows consoles get VT processing turned on by `colorSupported`). Build-anyway prompt `[y/N]` for checker-only errors. Colors and prompt are tested in a REAL hidden Windows console (`console_windows_test.go`).
   - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `--version`, `--help`.
   - `strixc` always writes the C to a temp folder, calls gcc (`-Wall -Wextra -O2 <temp>/out.c -o out -lm`), and deletes the temp folder. `--keep-c` saves a copy; `--emit-c` prints C only.
-  - Tests: 30 golden cases (24 clean compiled+run warning-free, 6 error files), CLI tests (incl. `run`, `--keep-c`), prompt tests, lexer and diag tests.
+  - Tests: 34 golden cases (26 clean compiled+run warning-free, 8 error files), CLI tests (incl. `run`, `--keep-c`, piped output has no colors), prompt tests, real-console color+prompt test (`console_windows_test.go`), lexer and diag tests.
 - **Next step:** see Roadmap. Nothing is in progress.
 
 ### Confirmed decisions
@@ -83,6 +84,18 @@ v1.0 decisions (user request, 2026-12-25):
 | 46 | The checker's scope stack is strict: `pop()` always sets `scope = scope.parent` (nil after a top-level pop). Functions and top-level code never share a scope. |
 | 47 | Argument evaluation order inside one `print(a, b)` or one `{a} {b}` string is C's order (gcc evaluates right to left in practice). Documented as a limitation; write calls in separate statements when the order matters. A real fix (temps in source order) is on the roadmap. |
 
+v1.1 decisions (user request, 2026-12-25: simpler Python-style input/types/return, test colors and build-anyway prompt):
+| # | Decision |
+|---|----------|
+| 48 | New keywords `def` and `elif`. `def name(params):` + indented body is the Python-style function. Types may be left out. Annotations still accepted. `fn` keeps its old meaning (no `->` = void); untyped params in `fn` infer from calls too. A `def` with no `->` infers its return type from its `return` values; no value return → void. |
+| 49 | Suites: `def`, `if`, `elif`, `else`, `while`, `for`, `switch`/`case` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. Indentation is measured with token columns (spaces only). `elif` = `else if`; for `else if`, the body lines up with `else` (the whole `else if` is one statement). `switch v:` + indented `case ...:` / `else:` arms added; the brace form still works. |
+| 50 | Indentation errors: lexer E0107 tab in indentation (help: use spaces, 4 per level); parser E0255 missing indented body after `:`; parser E0256 unexpected indent (top-level col > 1, line more indented than the block, line that does not line up with the block); E0257 `elif` with no `if`; E0220 changed to `expected ':' and an indented body for 'if', or '{', found ...`; `def`/`fn` inside a block is E0221. |
+| 51 | Type inference (`check/infer.go`): a light walk repeats over the whole program (max 200 rounds, stops when no type changes) before the normal check, then writes the results into the AST (`FnDecl.Params[i].Type`, `FnDecl.RetType`). Untyped param: type of the call arguments; all small int literal calls → i32; a big literal (> maxI32) → i64; if any argument in a call is i64, small integer literals in that same call also count as i64 (`add(big, 1)`); literal-only i32 promotes to i64 when a later call passes i64; two real types → E0355 at the parameter; still unknown → E0357 at the parameter in `checkFn`. Inferred return (`def` only): first typed return value sets the type; literal i32 return promotes to i64 when another return is i64; a conflicting return keeps the first type and the checker reports the wrong return with E0333; no value return → void; returns exist but type unknown → E0358 in `checkFn`. Recursion and mutual recursion converge because slots only get more specific. Top-level calls before the `def` work. |
+| 52 | `resolveType` keeps `t.Len` for an array type when > 0 (inferred array types carry their length; annotations have 0 and take the length from the value). Array params/returns are still E0413/E0414. |
+| 53 | Checker cascade guards: `checkBinaryTypes` returns InvalidType silently when either side has InvalidType; `checkReturn` skips E0333 when the value type is InvalidType. Unknown inferred types no longer print errors that say `invalid`. |
+| 54 | Windows colors: `colorSupported(f)` in `tty_windows.go` turns on `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING` (0x1 | 0x4) with `SetConsoleMode` (kernel32 proc; `syscall` has no wrapper) for a real console; `printErrors` uses `colorSupported` instead of `isTerminal`. `tty_unix.go` has `colorSupported` = `isTerminal`. Real-console test `console_windows_test.go`: the parent test starts a copy of the test exe with `CREATE_NEW_CONSOLE` + `HideWindow` (hidden console; `AllocConsole` fails with Access denied when `go test` runs from Git Bash), the child opens `CONOUT$`, runs `run(...)` with `n` then `y`, reads the screen buffer (`ReadConsoleOutputCharacterW` / `ReadConsoleOutputAttribute`) and checks the exact cell colors (red error code, bold message, cyan `-->`, blue line numbers/`|`, red carets, green `help:`, red summary word, plain rest), no raw escape text, prompt text, and never/always build + debug program output. `screen.clear()` wipes the screen between runs. |
+| 55 | Version `1.1.0`; usage says v1.1; codegen header v1.1; all `tests/cases/*.c` goldens updated (only the header line changed). New example `examples/python_style.st`. New golden cases: `py_def`, `infer` (with `.c` goldens), `errors_py`, `errors_tab`; `errors_parse.err` regenerated (new E0220 text + top-level E0256). |
+
 ### Open questions (asked 2026-12-25, waiting for answers)
 - **Q1. Functions in v0.1?** Addressed: functions exist.
 - **Q2. `for` loop?** Addressed: `..`, `..=`, `step n`, `for item in array` exist.
@@ -108,54 +121,57 @@ v1.0 decisions (user request, 2026-12-25):
 strix/
 ├── go.mod                 # module strix, go 1.27.5
 ├── main.go                # CLI: strixc <file.st> | strixc run <file.st> | -o | --keep-c | --emit-c | --tokens | --version | --help
-├── tty_windows.go         # isTerminal for Windows (GetConsoleMode; NUL is not a tty)
-├── tty_unix.go            # isTerminal for other systems
-├── main_test.go           # CLI tests: usage, --version, --emit-c, --tokens, run, --keep-c, compile+error cases
-├── main_prompt_test.go    # build-anyway prompt tests (n, Enter, no, empty, y)
+├── tty_windows.go         # isTerminal + colorSupported (enables VT processing on a real console; NUL is not a tty)
+├── tty_unix.go            # isTerminal + colorSupported for other systems
+├── main_test.go           # CLI tests: usage, --version, --emit-c, --tokens, run, --keep-c, compile+error cases, piped output has no colors
+├── main_prompt_test.go    # build-anyway prompt tests (n, Enter, no, empty, y) with simulated terminal stdin
+├── console_windows_test.go # REAL hidden Windows console test: colors cell by cell + prompt n/y + debug build (needs gcc)
 ├── build.cmd              # Windows one-step build: finds Go, runs go build -o strixc.exe .
 ├── README.md              # short front page (quick start + links)
 ├── AGENT.md               # Project memory (this file)
 ├── .gitignore             # Ignores strixc, *.exe, temp files
 ├── docs/
-│   ├── GUIDE.md           # full v1.0 user guide (~2000 lines): syntax, examples, build system
+│   ├── GUIDE.md           # full v1.1 user guide (~2300 lines): syntax, def/inference, examples, build system
 │   ├── COMPILING.md       # compile guide: how strixc calls gcc, flags, recipes, troubleshooting
 │   └── plan-v0.1.md       # old v0.1 plan (historical)
 ├── lexer/
-│   ├── token.go           # Kind, Token, keyword table (switch/case/step added; let/mut are NOT keywords)
-│   ├── lexer.go           # Lex / LexAt; raw STRING text; operators & | ^ ~ << >> and compound forms
+│   ├── token.go           # Kind, Token, keyword table (def/elif/switch/case/step added; let/mut are NOT keywords)
+│   ├── lexer.go           # Lex / LexAt; raw STRING text; operators & | ^ ~ << >> and compound forms; atLineStart + E0107 tab in indentation
 │   └── lexer_test.go
 ├── ast/
 │   ├── ast.go             # Type, Program, FnDecl, StructDecl, PosOf
 │   ├── expr.go            # expression nodes; StringLitExpr{Value, Parts, HasInterp}
 │   └── stmt.go            # statement nodes incl. SwitchStmt/SwitchCase, ForRangeStmt.Step
 ├── parser/
-│   ├── parser.go          # statements, switch, print args, structs, functions, blocks, interpolation
+│   ├── parser.go          # statements, parseSuite (brace / indented / one-line) for fn/def/if/elif/else/while/for/switch, switch arms, print args, structs, interpolation
 │   └── expr.go            # Pratt expressions (C precedence), postfix, array/struct literals, casts, `in`
 ├── check/
-│   └── check.go           # all semantic checks, collects every error; builtins table; isIntLitLike
+│   ├── check.go           # all semantic checks, collects every error; builtins table; isIntLitLike; checkFn writes E0357/E0358 for unresolved inference
+│   └── infer.go           # inferFuncTypes: fixed-point type inference for untyped params and `def` return types (before checkFn)
 ├── diag/
 │   ├── diag.go            # Pos, Diag, List, Format, Summary
 │   └── diag_test.go
 ├── codegen/
-│   └── codegen.go         # AST -> readable C, helpers only when used, v1.0 header
+│   └── codegen.go         # AST -> readable C, helpers only when used, v1.1 header
 ├── driver/
 │   └── driver.go          # Run(): lex -> parse -> check -> codegen, CanBuild rule
-├── examples/              # 14 programs: hello, loop, fib, math, strings, arrays, structs, logic,
-│                          # break_continue, switch, step, bitwise, word_tools, guess (interactive)
+├── examples/              # 15 programs: hello, loop, fib, math, strings, arrays, structs, logic,
+│                          # break_continue, switch, step, bitwise, word_tools, guess (interactive), python_style
 └── tests/
     ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run (-lm), or golden errors
-    └── cases/             # 30 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
+    └── cases/             # 34 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
                            # arrays, structs, strings, strings2, builtins, math2, numbers64, compound,
-                           # constants, shadow, switch, step, bitwise, in_op, input, scope_fn, range_eval
+                           # constants, shadow, switch, step, bitwise, in_op, input, scope_fn, range_eval,
+                           # py_def, infer
                            # + error files: errors_semantic, errors_parse, errors_break, errors_structs,
-                           # errors_more, errors_scope
+                           # errors_more, errors_scope, errors_py, errors_tab
 ```
 
 ---
 
-## 3. Language Specification (v1.0)
+## 3. Language Specification (v1.1)
 
-Keywords: `fn return if else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
+Keywords: `fn def return if elif else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
 (`let` and `mut` are NOT keywords; using them gives hint E0250. `str(x)` is parsed specially because `str` is a keyword.)
 
 ### Variables
@@ -198,17 +214,33 @@ big: i64 = 5       // literals adapt: big += 1000, big - -1, max(3, big) work
 ### Statements
 - `x = v`, `x += v` and also `-= *= /= %= &= |= ^= <<= >>=`; `p.x = v`, `p.x += v`, `a[i] = v`, `a[i] += v`
 - `name: type = value`, `const NAME = value`
-- `if c { } else if c { } else { }` — condition must be `bool`
-- `while c { }`
-- `for i in a..b { }`, `for i in a..=b { }`, `for i in a..b step n { }` (also `..=` with step). `i`, start, end, step are `i32`. Positive step counts up, negative counts down (runtime sign; literal `step 0` is E0345). `for i in 0..10 step 2` → 0,2,4,6,8. `for i in 5..0 step -1` → 5,4,3,2,1.
-- `for item in arr { }` — `item` is a read-only copy of each array item
+- `if c { } else if c { } else { }` — condition must be `bool`. Also `elif c:` in place of `else if c`, and `:` + indented body (or `:` + one statement) for every branch: `if n < 0: return "negative"`. With `else if`, the body lines up with `else` (the whole `else if` is one statement); `elif` lines up with its `if`.
+- `while c { }` — also `while c:` + indented body.
+- `for i in a..b { }`, `for i in a..=b { }`, `for i in a..b step n { }` (also `..=` with step). `i`, start, end, step are `i32`. Positive step counts up, negative counts down (runtime sign; literal `step 0` is E0345). `for i in 0..10 step 2` → 0,2,4,6,8. `for i in 5..0 step -1` → 5,4,3,2,1. Also `for i in a..b:` + indented body.
+- `for item in arr { }` — `item` is a read-only copy of each array item. Also `for item in arr:` + indented body.
 - `switch value { case 1 { ... } case 2, 3 { ... } else { ... } }` — value: i32/i64/f64/bool/str; cases do not fall through; `case` values are expressions of the value's type; at most one `else`; empty switch allowed; value evaluated once.
+- Python-style `switch value:` with indented `case 1, 2:` / `else:` arms. Arm bodies can be `:` + indented, one statement after `:`, or `{ ... }`.
+- Suites: `{ ... }`, `:` + indented block, or `:` + one statement on the same line. Indentation uses spaces only (tab in indentation is E0107); the block indent is the column of its first line (4 spaces per level by convention); top-level code starts at column 1 (E0256). A missing indented body is E0255; a line more indented than its block, or a dedent that does not line up with a block start, is E0256. Classic `{` blocks and indented blocks can be nested in each other.
 - `break`, `continue` — only inside `while`/`for` (E0335/E0336); `for` variables are read-only (E0301). In a switch case they belong to the enclosing loop.
 - `return expr` / `return`
 - `print("text {expr} ...")`, `print(value)`, `print(a, b, ...)`, `print()`, expression statement, `{ ... }` block
 - `""` keys do not exist; no semicolons; one statement per line (blocks `{ ... }` may be on one line).
 
 ### Functions
+Python style (the normal way in v1.1):
+```strix
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+```
+- `def` = function; `fib` = name; `n` = parameter; `:` starts an indented body. No type notes needed.
+- Parameter types come from the call arguments: all integer-literal calls → `i32`; a big literal → `i64`; a call with an `i64` value makes the parameter `i64` and small integer literals in that same call fit `i64` too; literal-only `i32` promotes to `i64` when a later call passes `i64`. Two different real types for one parameter → E0355; never called with a typed value → E0357 (help: call it or write `n: i32`).
+- A `def` with no `-> type` takes its return type from its `return` values. First typed return sets it; an integer-literal `i32` return promotes to `i64` when another return is `i64`; a different return type keeps the first type and the wrong return gets E0333; no value return → void; return values exist but their type stays unknown → E0358. Recursive and mutually recursive functions work; top-level calls may come before the `def`.
+- Type notes are still allowed on `def`: `def avg(a: f64, b: f64) -> f64:`.
+- One-line body: `def double(x): return x * 2`. Brace body: `def double(x): { return x * 2 }`.
+
+The classic form still works:
 ```strix
 fn fib(n: i32) -> i32 {
     if n < 2 {
@@ -217,8 +249,9 @@ fn fib(n: i32) -> i32 {
     return fib(n - 1) + fib(n - 2)
 }
 ```
-- Meaning of the line: `fn` = function; `fib` = name; `n` = parameter name; `: i32` = "has type i32" (`i` = integer, 32 = bits); `-> i32` = returns an i32; `{` starts the body.
-- Top-level only. Params need types; return type optional (none = void). Params are mutable variables.
+- Meaning of the classic line: `fn` = function; `fib` = name; `n` = parameter name; `: i32` = "has type i32" (`i` = integer, 32 = bits); `-> i32` = returns an i32; `{` starts the body.
+- `fn` with no `->` still means void (no return inference). Untyped params are allowed in `fn` too and infer from calls; `fn fib(n: i32) -> i32:` with an indented body also parses. All annotations are optional except that an unknown param or return type is an error (E0357/E0358).
+- Top-level only (`def`/`fn` inside a block → E0221). Params are mutable variables.
 - Return type needs a return on every path (E0410): last statement is `return`, or `if/else` where both branches always return, or `switch` with `else` where every arm always returns. Loops do not count.
 - Functions see only params and locals, not top-level variables. Prototypes are emitted, so call order and recursion work.
 - No array params or returns yet (E0414). Struct params/returns work.
@@ -265,7 +298,31 @@ for n in nums { print(n) }
 - Text: `len(x)` → i32 (arrays and str); `str(x)` → str; `upper`, `lower`, `trim`, `reverse`, `repeat`, `contains`, `starts_with`, `ends_with`, `index_of` (above).
 - Input: `read_line()` → str ("" at end of input), `read_int()` → i32 (0 at end of input or bad text), `read_f64()` → f64 (0.0). Each call reads one line.
 
-### Example program (v1.0)
+### Example program (v1.1, Python style)
+```strix
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+def grade(score):
+    if score >= 90:
+        return "A"
+    elif score >= 75:
+        return "B"
+    else:
+        return "F"
+
+def greet(name):
+    print("Hello, {name}!")
+
+greet("Ada")
+print("fib(10) =", fib(10))
+print("grade 80 =", grade(80))
+```
+Output: `Hello, Ada!`, `fib(10) = 55`, `grade 80 = B`.
+
+### Example program (v1.0, classic style)
 ```strix
 fn label(n: i32) -> str {
     switch n {
@@ -372,6 +429,7 @@ Array `Len == 0` in an annotation means "take the length from the value". Method
 
 ### Checker (`check/check.go`)
 Passes: collect structs → resolve struct fields → struct cycle check → collect functions →
+`inferFuncTypes` (check/infer.go: fixed-point inference, fills in untyped param types and `def` return types) →
 check each function → check top-level statements in `main` scope.
 `checkValue` rejects `void`. `checkValueExpect(e, want)` lets an integer literal OR `-literal` (`isIntLitLike`) become `i64`. The same helper decides literal items in array literals, binary-op literal adaptation (including `in` with an i64 array), and min/max adaptation. `checkLValue` handles assignment targets. `checkBinaryTypes(pos, op, lt, rt)` is shared by binary expressions, `in`, bitwise ops, and compound assignments (op without `=`).
 `checkBuiltin` switches on the built-in name after the argument-count check; the `builtins` map holds `minArgs`/`maxArgs`.
@@ -406,12 +464,15 @@ check each function → check top-level statements in `main` scope.
 | E0342 / E0343 | `switch` value type not allowed / `case` value type mismatch |
 | E0344 / E0345 | `for` step is not i32 / literal step is 0 |
 | E0350–E0354 | unknown function, wrong arg count, wrong arg type, builtin type, builtin mix |
+| E0355 | cannot infer a parameter type: two calls pass different types (reported at the parameter) |
+| E0357 | cannot infer a parameter type: no call gave a type (reported at the parameter in `checkFn`) |
+| E0358 | cannot infer the return type of a `def`: return values exist but their type is unknown |
 | E0401–E0409 | duplicate function/builtin/struct clash, duplicate param, duplicate variable, duplicate struct, cycle, unknown struct, duplicate field, duplicate field in value, missing field |
 | E0410 | missing return on some path (switch with else counts if all arms return) |
 | E0412–E0414 | struct needs a field, field cannot be an array, no array params/returns |
 
-Lexer: E0101–E0106 (bad char, empty hex, letter after number, unknown escape, unterminated string).
-Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249).
+Lexer: E0101–E0106 (bad char, empty hex, letter after number, unknown escape, unterminated string), E0107 (tab in leading whitespace: `atLineStart` is true at the start of each line; resets on `\n`, so a tab in code is fine).
+Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249), plus v1.1: E0220 (no `:`/`{` after `if`/`while`/`for`), E0255 (missing indented body after `:`), E0256 (unexpected indent: top level col > 1, line more indented than the block, dedent that does not line up), E0257 (`elif` without `if`), E0221 for `def`/`fn` inside a block.
 
 ### Diagnostics (`diag/`)
 Deterministic output: errors sorted by line/col, exact duplicates removed, caret spans clamped to the line,
@@ -420,7 +481,7 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 `NO_COLOR` is unset.
 
 ### Codegen (`codegen/codegen.go`)
-- Header comment `// Generated by Strix v1.0 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdarg/stdio/string/stdlib/ctype/math.
+- Header comment `// Generated by Strix v1.1 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdarg/stdio/string/stdlib/ctype/math.
 - Struct types emitted `typedef struct Name { ... } Name;` in dependency order.
 - Helpers are emitted only when used (`g.need("name")`; `helperOrder` + `helperDefs` map, `static`/`static inline`): `concat`, `fmt` (`strix_str_format`, vsnprintf into a malloc'd copy), `upper`, `lower`, `trim`, `reverse`, `repeat`, `starts_with`, `ends_with`, `index_of`, `in_i32/i64/f64/bool/str`, `read_line`, `read_int`, `read_f64`, `min_i32/i64/f64`, `max_i32/i64/f64`. Helpers use `fputs`/`exit` on out-of-memory via the shared `oomCheck` text.
 - Function prototypes, then `int main(void)` with top-level statements and `return 0;`, then function bodies. 4-space indent.
@@ -444,7 +505,7 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `strixc run` is only recognized as the first argument. In run mode: parse/check → prompt if checker errors and tty → `runBuilt` compiles in temp and runs with `exec.Command`, `Stdin = stdin`, returning `ExitError.ExitCode()`. On Windows the temp exe path gets `.exe`.
 - `buildC(..., keepC bool, ...)`: temp dir + gcc; if `keepC`, also writes `<out>.c` and prints `kept C in <out>.c`; success prints `compiled <in> -> <out>`.
 
-### Known limitations (v1.0)
+### Known limitations (v1.1)
 - Strings made with `+`, interpolation, `str(x)`, string functions, and `read_line` are never freed (documented). No automatic memory management.
 - A string inside `{...}` interpolation cannot contain quote marks.
 - `print("..." + x)` is not allowed: use `{x}` or `str(x)`.
@@ -464,6 +525,13 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `for` range start/end/step are computed ONE time, before the loop starts; changing a bound variable inside the loop does not change the count.
 - No `exit(code)` built-in yet, so `strixc run` only passes back a non-zero exit code when the program crashes.
 - In `switch`, `case` values can be any expression (not only constants); a matched arm is chosen by the first matching `case` in source order.
+- Type inference looks at call arguments and return expressions only. It does not solve constraints from the body: `def add(a, b): return a + b` called as `add(2, 3)` and `add(big_i64, 1)` works (small literals in an i64 call count as i64), but `add(big_i64, x_i32)` is a real mismatch. When two calls really disagree, annotate: `def f(a: i64, b: i64):`.
+- A `def` whose return values conflict keeps the first return value's type; the other `return` line gets E0333. Same for a bare `return` mixed with value returns (E0331).
+- A `def` that is never called keeps unknown parameter types → E0357 (and E0358 if it returns a value); annotate or call it.
+- Inference results are not printed anywhere; the compiler only reports them when they fail. `--emit-c` shows the C types.
+- Indentation must use spaces (tabs are E0107), and top-level statements/defs must start at column 1. There is no tab-to-spaces setting.
+- Array parameters are still not allowed (E0414), so `def first(a): return a[0]` called with an array fails with E0414.
+- Struct params work by value; inference fills in the struct type from the call (`def norm(p):` + `norm(pt)`).
 
 ---
 
@@ -478,7 +546,10 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
   `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (and `.err` for error cases) — then read the diff!
 - `main_test.go` / `main_prompt_test.go` test the CLI in-process: `run(args, stdin, stdinTTY, stdout, stderr)`.
 - Docs: `docs/GUIDE.md` and `docs/COMPILING.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language.
-- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug) and DocsV1 (v1.0 docs, found the `-o` with `run` message bug).
+- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug), DocsV1 (v1.0 docs, found the `-o` with `run` message bug), DocsV11 (v1.1 docs: def/inference/indentation/colors, verified every snippet with the real strixc.exe).
+- Real console test (Windows): `go test -run TestConsoleColorsAndPrompt .` starts the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow`; the child (`TestConsoleChild`) opens `CONOUT$`, runs `run()` for `n` and `y`, and reads the screen buffer text and per-cell attributes.
+- Console test environment facts (2026-12-25, Git Bash + go test): `GetConsoleWindow()` is 0 in the test process and `AllocConsole()` fails with `Access is denied`; `winpty` 0.4.3 aborts with `Assertion failed ... cols > 0 && rows > 0` when stdio is piped; a child process started with `CREATE_NEW_CONSOLE` gets a real console. `ShowWindow` is in `user32.dll` (not kernel32). `syscall` has no `SetConsoleMode`; call the kernel32 proc.
+- `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (all clean cases) and `.err` (error cases), but it does NOT write `.out` files; a new clean case needs a `.out` file (start with an empty one) before the first update run, or the test treats it as an error case.
 - git: commit and push every change. Remote `origin` = `https://github.com/snokfr/strix`.
 
 ---
@@ -512,6 +583,11 @@ Format: date | what broke | root cause | rule to prevent it.
 | 2026-12-25 | `for i in 0..end { end = 2 }` stopped early, but the same loop with `step 1` ran to the old end | No-step codegen put `g.expr(s.Start/s.End)` directly in the C `for` header (re-evaluated every round), while the step path used captured temps | Compute loop bounds into temps ONE time for every range loop, with or without step (`range_eval` test) |
 | 2026-12-25 | `step -0` was accepted and made an endless loop | The E0345 zero check looked only for a plain `*ast.IntLitExpr`; `-0` is a `UnaryExpr` | Use `isIntLitLike` + `intLitValue == 0` for every literal zero check |
 | 2026-12-25 | `docs/COMPILING.md` quoted the old merged `-o` error message after the CLI was split into two messages | Docs were written before the last message change and not re-grepped | After changing any user-facing message, search `docs/` and `README.md` for the old text and update it |
+| 2026-12-25 | v1.1 smoke test: `def add(a, b): return a + b` + `add(2, 3)` + `add(3000000000, 1)` gave E0358 and `cannot use '+' between i64 and i32` in the body | Inference promoted `a` to i64 for the big literal, but `b` only ever saw small literals and stayed literal-i32 | When a call has an i64 argument, small integer literals in that same call also count as i64 during inference (`add(big, 1)`). Test mixed i32/i64 calls |
+| 2026-12-25 | Unresolved inferred types printed errors that said `invalid`: E0315 `cannot compare 'invalid' and 'i32'` and E0333 `cannot return a value of type 'invalid'` | After E0357/E0358 the unknown type is `InvalidType`, and later checks kept reporting follow-on errors on it | `checkBinaryTypes` returns InvalidType silently when either side is InvalidType; `checkReturn` skips E0333 for an InvalidType value. Skip follow-on errors on unknown types |
+| 2026-12-25 | Indent error message said "this line is more indented than the line above" for `return 0` one level too deep (it is LESS indented than the line above) | One E0256 message covered both "extra indent" and "dedent to a wrong column" | In `parseSuite`, compare with `blockCol`: col > blockCol → "more indented than the block" (help: line up with column blockCol); headerCol < col < blockCol → "does not line up with the block above" (help: line up with column blockCol, or remove spaces to close the block) |
+| 2026-12-25 | `strixc` error colors were only tested with a simulated terminal; on an older Windows console ANSI codes would show as raw text | `printErrors` checked `isTerminal` but never turned on virtual terminal processing | `colorSupported(f)` enables `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING` via `SetConsoleMode`; real-console test checks rendered cell attributes and that no ESC codes are on the screen |
+| 2026-12-25 | Console test attempts: `winpty` aborted (`cols > 0 && rows > 0` assertion), `AllocConsole` in the test exe returned `Access is denied`, `syscall.SetConsoleMode` did not exist, `ShowWindow` proc not found | `go test` from Git Bash runs without a console; some Windows APIs live in other DLLs or are not wrapped by `syscall` | Start the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow` (hidden real console); use `kernel32.dll` for SetConsoleMode and `user32.dll` for ShowWindow; read the screen buffer with `ReadConsoleOutputCharacterW`/`ReadConsoleOutputAttribute` |
 
 ---
 
@@ -531,7 +607,18 @@ v1.0 (done):
 - [x] `docs/COMPILING.md`, GUIDE v1.0 with `fn fib(n: i32) -> i32 {` explanation, README update
 - [x] 5 new examples (switch, step, bitwise, word_tools, guess); tests: 27 golden cases (22 clean + 5 error), CLI tests for `run` and `--keep-c`
 
-Next (v1.1/v2 ideas, ask the user first):
+v1.1 (done):
+- [x] Python-style `def name(params):` functions with indented bodies, one-line bodies, or `{ ... }`
+- [x] Type inference for untyped parameters (from calls) and `def` return types (from returns); recursive/mutual functions; top-level calls before the `def`
+- [x] `elif`, indented suites for `if`/`else`/`while`/`for`/`switch`/`def`, one-line suites, Python-style `switch value:` with indented `case ...:` arms
+- [x] Indentation errors E0107 (tab), E0255 (missing body), E0256 (bad indent), E0257 (stray `elif`); E0220 new text; E0221 covers `def`
+- [x] Inference errors E0355 (param conflict), E0357 (unknown param type), E0358 (unknown return type); no `invalid` cascade errors
+- [x] Windows console colors: VT processing turned on by `colorSupported`; real-console test (`console_windows_test.go`) checks colors cell by cell and the build-anyway prompt (`n` = no build, `y` = debug build that runs)
+- [x] Version 1.1.0; new example `python_style`; new cases `py_def`, `infer`, `errors_py`, `errors_tab`; docs GUIDE/COMPILING/README updated to v1.1
+
+Next (v1.2/v2 ideas, ask the user first):
+- [ ] Body-aware type inference (constraints from expressions) and a `--explain-types` or note that shows inferred types
+- [ ] Array parameters and returns (needed for `def first(a): return a[0]`)
 - [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays; `split(s, sep)` / `join(items, sep)`
 - [ ] Evaluate `print` / `{...}` arguments left to right into temporaries (source order)
 - [ ] `exit(code)` built-in so programs can return their own exit code
@@ -578,3 +665,13 @@ Next (v1.1/v2 ideas, ask the user first):
   level, `for` range bounds always captured once, `step -0` rejected, stale `-o` doc message,
   evaluation-order and range notes in GUIDE/AGENT. Added tests `scope_fn`, `range_eval`,
   `errors_scope` (30 cases total).
+- 2026-12-25 — v1.1 (user request: simpler Python-style input/types/return; test colors and
+  build-anyway prompt): new `def`/`elif` keywords, indented and one-line suites for
+  def/if/elif/else/while/for/switch, Python-style `switch value:`; type inference in
+  `check/infer.go` for untyped params and `def` return types (E0355/E0357/E0358, no cascade
+  `invalid` errors); tab/indent errors E0107/E0255/E0256/E0257; Windows VT colors via
+  `colorSupported`; real hidden-console test `console_windows_test.go` checks colors cell by
+  cell and both prompt answers (`n` refuses, `y` builds a debug exe that runs). Version
+  `1.1.0`, header v1.1; example `python_style`; cases `py_def`, `infer`, `errors_py`,
+  `errors_tab` (34 total); GUIDE/COMPILING/README updated to v1.1 by DocsV11; AGENT updated.
+  Full test suite, vet, and all 15 examples clean.

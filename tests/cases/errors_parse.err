@@ -10,10 +10,16 @@ error[E0101]: unexpected character `@`
 3 | @
   | ^ help: remove it, or check the spelling
   |
-error[E0220]: expected `{` to start the body of `if`, found end of line
+error[E0220]: expected `:` and an indented body for `if`, or `{`, found end of line
  --> cases/errors_parse.st:5:9
   |
 5 | if c > 3
-  |         ^ help: put the code of the body inside `{ }`
+  |         ^ help: write `{ ... }`, or write `:` and indent the body by 4 spaces
   |
-error: found 3 errors in cases/errors_parse.st
+error[E0256]: unexpected indent: a top-level statement must start at the first column
+ --> cases/errors_parse.st:6:5
+  |
+6 |     print("big")
+  |     ^^^^^ help: remove the spaces before this line
+  |
+error: found 4 errors in cases/errors_parse.st

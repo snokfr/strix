@@ -1,0 +1,67 @@
+error[E0256]: unexpected indent: this line is more indented than the block
+  --> cases/errors_py.st:4:7
+   |
+ 4 |       return 0
+   |       ^^^^^^ help: line up this line with the start of the block (column 5)
+   |
+error[E0410]: missing return: function `no_body` returns `i32` but can reach the end without returning
+  --> cases/errors_py.st:6:5
+   |
+ 6 | def no_body(n: i32) -> i32:
+   |     ^^^^^^^ help: add `return <value>` at the end of `no_body`
+   |
+error[E0255]: expected an indented body after `:` for `if`
+  --> cases/errors_py.st:8:5
+   |
+ 8 |     return n
+   |     ^^^^^^ help: put the body on the next line, indented by 4 spaces
+   |
+error[E0357]: cannot tell the type of parameter `x` of `never_called`
+  --> cases/errors_py.st:10:18
+   |
+10 | def never_called(x):
+   |                  ^ help: call `never_called` with a value in your code, or write `x: i32`
+   |
+error[E0355]: cannot tell the type of parameter `x` of `conflict`: it gets `i32` in one call and `str` in another
+  --> cases/errors_py.st:13:14
+   |
+13 | def conflict(x):
+   |              ^ help: convert one of the call values, or write `x: i32` (or another type) to set the type
+   |
+error[E0333]: cannot return a value of type `str` from `mixed_ret`, which returns `i32`
+  --> cases/errors_py.st:19:12
+   |
+19 |     return "none"
+   |            ^ help: the value must have type `i32`
+   |
+error[E0333]: cannot return a value of type `i32` from `badret`, which returns `str`
+  --> cases/errors_py.st:24:12
+   |
+24 |     return n
+   |            ^ help: the value must have type `str`
+   |
+error[E0257]: `elif` has no matching `if`
+  --> cases/errors_py.st:26:1
+   |
+26 | elif flag:
+   | ^^^^ help: put `elif` right after the body of its `if`, lined up with `if`
+   |
+error[E0256]: unexpected indent: a top-level statement must start at the first column
+  --> cases/errors_py.st:27:5
+   |
+27 |     print("no if")
+   |     ^^^^^ help: remove the spaces before this line
+   |
+error[E0256]: unexpected indent: a top-level statement must start at the first column
+  --> cases/errors_py.st:29:5
+   |
+29 |     print("top level indent")
+   |     ^^^^^ help: remove the spaces before this line
+   |
+error[E0352]: argument 1 of `conflict` has type `str`; expected `i32`
+  --> cases/errors_py.st:32:16
+   |
+32 | print(conflict("two"))
+   |                ^ help: the value must have type `i32`
+   |
+error: found 11 errors in cases/errors_py.st

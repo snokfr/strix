@@ -12,3 +12,9 @@ func isTerminal(f *os.File) bool {
 	}
 	return fi.Mode()&os.ModeCharDevice != 0
 }
+
+// colorSupported reports whether f can show ANSI colors. Terminals on Linux
+// and macOS understand them already.
+func colorSupported(f *os.File) bool {
+	return isTerminal(f)
+}

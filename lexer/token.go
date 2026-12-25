@@ -19,9 +19,11 @@ const (
 
 	// Keywords.
 	FN
+	DEF
 	RETURN
 	IF
 	ELSE
+	ELIF
 	WHILE
 	FOR
 	IN
@@ -107,9 +109,11 @@ type Token struct {
 // `let` and `mut` are NOT keywords: variables are Python-style now.
 var keywords = map[string]Kind{
 	"fn":       FN,
+	"def":      DEF,
 	"return":   RETURN,
 	"if":       IF,
 	"else":     ELSE,
+	"elif":     ELIF,
 	"while":    WHILE,
 	"for":      FOR,
 	"in":       IN,
@@ -145,7 +149,7 @@ func (k Kind) String() string {
 		return "a string"
 	case BAD:
 		return "an invalid character"
-	case FN, RETURN, IF, ELSE, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, SWITCH, CASE, STEP, TRUE, FALSE:
+	case FN, DEF, RETURN, IF, ELSE, ELIF, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, SWITCH, CASE, STEP, TRUE, FALSE:
 		return "keyword"
 	case I32, I64, F64, BOOL, STR:
 		return "type name"

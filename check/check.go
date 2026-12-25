@@ -102,6 +102,9 @@ func Check(errs *diag.List, prog *ast.Program) {
 	c.resolveStructFields()
 	c.checkStructCycles()
 	c.collectFuncs(prog)
+	// Python-style functions may leave out parameter types and return types.
+	// Work them out from the calls and the return values before the real check.
+	c.inferFuncTypes(prog)
 	for _, fn := range prog.Funcs {
 		c.checkFn(fn)
 	}
@@ -249,7 +252,13 @@ func (c *Checker) resolveType(t ast.Type, pos diag.Pos, length int) (ast.Type, b
 		if !ok {
 			return ast.InvalidType, false
 		}
-		return ast.ArrayOf(elem, length), true
+		// An inferred array type carries its length; an annotation has 0 here
+		// and takes the length from the value.
+		n := length
+		if t.Len > 0 {
+			n = t.Len
+		}
+		return ast.ArrayOf(elem, n), true
 	case ast.TypeStruct:
 		if _, ok := c.structs[t.Name]; !ok {
 			c.errAt(pos, len([]rune(t.Name)), "E0206",
@@ -291,6 +300,15 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 	sig := make([]ast.Type, len(fn.Params))
 	for i := range fn.Params {
 		p := &fn.Params[i]
+		if p.Type.Kind == ast.TypeInvalid {
+			// No type note, and no call gave a clear type.
+			c.errAt(p.NamePos, len([]rune(p.Name)), "E0357",
+				fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`", p.Name, fn.Name),
+				fmt.Sprintf("call `%s` with a value in your code, or write `%s: i32`", fn.Name, p.Name))
+			p.Type = ast.InvalidType
+			sig[i] = ast.InvalidType
+			continue
+		}
 		pt, ok := c.resolveType(p.Type, p.TypePos, 0)
 		if ok && pt.Kind == ast.TypeArray {
 			c.errAt(p.TypePos, 1, "E0414",
@@ -303,6 +321,12 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 		}
 		p.Type = pt
 		sig[i] = pt
+	}
+	if fn.RetType.Kind == ast.TypeInvalid && fn.InferRet {
+		// `return` values exist, but none had a clear type.
+		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0358",
+			fmt.Sprintf("cannot tell the return type of `%s`", fn.Name),
+			fmt.Sprintf("add a return type: `def %s(...) -> i32:`, or return values of a clear type", fn.Name))
 	}
 	if fn.RetType.Kind != ast.TypeInvalid && fn.RetType.Kind != ast.TypeVoid {
 		rt, ok := c.resolveType(fn.RetType, fn.RetPos, 0)
@@ -818,7 +842,7 @@ func (c *Checker) checkReturn(s *ast.ReturnStmt) {
 			"write `return` with no value")
 		return
 	}
-	if ok && ret.Kind != ast.TypeInvalid && !vt.Equal(ret) {
+	if ok && ret.Kind != ast.TypeInvalid && vt.Kind != ast.TypeInvalid && !vt.Equal(ret) {
 		c.errAt(s.Value.ExprPos(), 1, "E0333",
 			fmt.Sprintf("cannot return a value of type `%s` from `%s`, which returns `%s`", vt, c.inFn.Name, ret),
 			valueHint(vt, ret))
@@ -1325,6 +1349,10 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 // checkBinaryTypes checks both operand types for a binary operator and returns
 // the result type. Compound assignments reuse it with the operator without `=`.
 func (c *Checker) checkBinaryTypes(pos diag.Pos, op string, lt, rt ast.Type) (ast.Type, bool) {
+	if lt.Kind == ast.TypeInvalid || rt.Kind == ast.TypeInvalid {
+		// A side has no known type: the cause was reported already.
+		return ast.InvalidType, false
+	}
 	switch op {
 	case "+":
 		if lt.Kind == ast.TypeStr || rt.Kind == ast.TypeStr {

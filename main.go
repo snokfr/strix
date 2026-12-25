@@ -19,9 +19,9 @@ import (
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "1.0.0"
+const version = "1.1.0"
 
-const usage = `strixc - the Strix compiler (v1.0)
+const usage = `strixc - the Strix compiler (v1.1)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -190,11 +190,12 @@ func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer
 }
 
 // printErrors shows every error with its source line, then the summary.
-// Colors are used only when stderr is a terminal and NO_COLOR is not set.
+// Colors are used only when stderr is a console that can show them and
+// NO_COLOR is not set.
 func printErrors(stderr io.Writer, res *driver.Result, input string) {
 	color := false
 	if f, ok := stderr.(*os.File); ok {
-		color = isTerminal(f) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+		color = colorSupported(f) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	}
 	fmt.Fprint(stderr, res.Errors.Format(color))
 	fmt.Fprintln(stderr, diag.Summary(res.Errors.Count(), input, color))

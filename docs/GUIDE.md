@@ -1,4 +1,4 @@
-# The Strix Guide (v1.0)
+# The Strix Guide (v1.1)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,8 +11,14 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v1.0, and the
+Every example in this guide was compiled and run with `strixc` v1.1, and the
 output shown is the real output.
+
+**New in v1.1:** functions and blocks in Python style. Write `def fib(n):`
+with an indented body and no type notes; Strix works out the types. `elif`
+works, `if`/`while`/`for`/`switch` take `:` and an indented body, and a body
+can be one line. The classic `fn ... { ... }` style still works. See
+[section 7](#7-if--elif--else) and [section 10](#10-functions).
 
 Do you only want to compile a program? Read [COMPILING.md](COMPILING.md). It
 is a short guide about `strixc` and gcc.
@@ -29,6 +35,11 @@ red line under it. Here is what each part means:
 ```text
 fn fib(n: i32) -> i32 {
 ```
+
+> **Shorter form since v1.1.** You can also write the same function in Python
+> style: `def fib(n):` and an indented body. No type notes are needed; Strix
+> works out the types. Section 10 (Functions) shows this form. The table below
+> explains the classic `fn` line, and every word in it is still useful.
 
 | Part          | Say it as            | What it means |
 |---------------|----------------------|---------------|
@@ -272,7 +283,8 @@ If you try to change a constant, the compiler says no:
 error[E0301]: cannot assign to `PI`: it is a constant
 ```
 
-**Shadowing (a new variable in a block).** `{ }` makes a block. Inside a block:
+**Shadowing (a new variable in a block).** A block is the code inside `{ }`,
+or an indented body after `:`. Inside a block:
 
 - `x = 2` changes the outer `x` if `x` already exists.
 - `x: i32 = 10` makes a new `x` that lives only in that block.
@@ -653,7 +665,7 @@ Text functions (`upper`, `lower`, `trim`, and more) are in section 13.
 
 ---
 
-## 7. if / else if / else
+## 7. if / elif / else
 
 ```strix
 score = 75
@@ -694,6 +706,47 @@ error: found 1 error in cond.st
 You can write `else if` as many times as you like. You can also put `else` on
 a new line after `}`.
 
+### Python style: `:` and indentation, and `elif`
+
+Since v1.1, `if`, `elif`, `else`, `while`, `for`, `switch`, and `def` also take
+a `:` and an indented body. Put the body lines 4 spaces to the right of the
+keyword line:
+
+```strix
+score = 75
+if score >= 90:
+    print("A")
+elif score >= 70:
+    print("B")
+else:
+    print("C")
+```
+
+Output:
+
+```text
+B
+```
+
+- `elif cond:` means the same as `else if cond:`. An `elif` lines up with its
+  `if`.
+- With `else if`, the body lines up with the `else` keyword, because the whole
+  `else if` counts as one statement.
+- A body can be one line after the `:`: `if score >= 90: print("A")`.
+- `{ }` blocks and indented blocks can be mixed in one program.
+- The `elif` keyword is new in v1.1.
+
+Indentation rules:
+
+- Use spaces only. A tab in the spaces before a statement is error E0107.
+- Top-level statements and `def` lines start at column 1 (error E0256).
+- The first line of a body sets the block column. Later lines of the block must
+  line up with it (error E0256). 4 spaces for each level is the convention.
+- A `:` must have a body below it, indented more than its keyword line (error
+  E0255).
+- `if c > 3` with no `:` and no `{` is error E0220.
+- `elif` with no `if` before it is error E0257.
+
 ---
 
 ## 8. while
@@ -723,6 +776,23 @@ once
 
 `while true { ... }` runs forever unless something inside it stops the loop
 (for example `break`).
+
+The Python style works too: write `while n > 0:` and indent the body.
+
+```strix
+n = 3
+while n > 0:
+    print("n = {n}")
+    n -= 1
+```
+
+Output:
+
+```text
+n = 3
+n = 2
+n = 1
+```
 
 ---
 
@@ -757,6 +827,13 @@ Here is what each part means:
 | `in`    | "goes through these values"                        |
 | `0..5`  | start at `0`, stop **before** `5`                  |
 | `{`     | start of the loop body                             |
+
+The Python style works too: write `for i in 0..5:` and indent the body:
+
+```strix
+for i in 0..5:
+    print(i)
+```
 
 So `0..5` means "0 and up, but not 5". The values are `0, 1, 2, 3, 4`.
 That is five rounds. The number `5` is **not** included.
@@ -927,9 +1004,126 @@ error[E0335]: `break` can only be used inside a `while` or `for` loop
 
 ## 10. Functions
 
-A function is a named piece of code. Make one with `fn`.
+A function is a named piece of code. Make one with `def` (Python style) or with
+`fn` (the classic style). Both work in v1.1 and can be used in the same file.
+
+### Reading `def fib(n):`
+
+Since v1.1 there is a short Python-style way to make a function:
+
+```text
+def fib(n):
+```
+
+| Part      | Say it as            | What it means |
+|-----------|----------------------|---------------|
+| `def`     | "define a function"  | This line starts a function. A function is a named piece of code. |
+| `fib`     | the name             | You call the function with this name: `fib(5)`. |
+| `( ... )` | the inputs           | The values that go into the function. Here there is one input. |
+| `n`       | the input's name     | The name of that input inside the function. |
+| `:`       | "start of the body"  | The body follows on the next line, indented. |
+
+There are no type notes. Strix works out the type of `n` from the values you
+pass when you call `fib`, and it works out the return type from the `return`
+values. Say the line as: "Define a function named `fib`. It takes `n`."
+
+The whole function, with an indented body:
+
+```strix
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+for i in 0..=8:
+    print(i, "->", fib(i))
+```
+
+Output:
+
+```text
+0 -> 0
+1 -> 1
+2 -> 1
+3 -> 2
+4 -> 3
+5 -> 5
+6 -> 8
+7 -> 13
+8 -> 21
+```
+
+- `if n < 2:` and the line under it are indented 4 spaces. The body of the
+  function is everything indented under `def fib(n):`.
+- `return n` gives a value back. `return fib(n - 1) + fib(n - 2)` calls the
+  same function with smaller numbers and adds the answers.
+- `fib` calls itself. Recursion works with `def`.
+
+### How the types are worked out
+
+- **Parameters** take the type of the values used in the calls.
+  `def greet(name):` called as `greet("Ada")` makes `name` a `str`.
+- **Number literals** give `i32` by default. If a call passes an `i64` value,
+  the parameter becomes `i64`; small integer literals in that same call fit
+  `i64` too, so `add(big, 1)` works when `big` is `i64`.
+- **The return type** of a `def` with no `-> type` comes from its `return`
+  values. If the function has no `return` with a value, it returns nothing
+  (void).
+- **Recursion and mutual calls** work: a function can call itself (`fib`), and
+  two functions can call each other (`is_even` calls `is_odd`, `is_odd` calls
+  `is_even`). A top-level call may come before the `def` it calls.
+- **Type notes are optional.** You can write them when you want:
+  `def avg(a: f64, b: f64) -> f64:`.
+
+If a type cannot be worked out, the compiler tells you:
+
+| Code  | When | Fix |
+|-------|------|-----|
+| E0357 | the function is never called with a value, so a parameter type is unknown | call it with a value, or write the type: `def f(n: i32):` |
+| E0355 | two calls pass different types for one parameter | convert a call value, or write the type |
+| E0333 | a `return` value has a different type from the other returns | return values of one type, or add `-> type` |
+| E0358 | the function returns a value, but its type cannot be worked out | add a return type: `def f(n: i32) -> i32:` |
+
+Here are type notes, a one-line body, a void function, a `str` parameter, and
+an `i64` value:
+
+```strix
+def double(x): return x * 2
+
+def avg(a: f64, b: f64) -> f64:
+    return (a + b) / 2.0
+
+def greet(name):
+    print("hi {name}")
+
+def add(a, b):
+    return a + b
+
+big: i64 = 5000000000
+print(double(21))
+print(avg(1.5, 2.5))
+greet("ada")
+print(add(2, 3), add(big, 1))
+```
+
+Output:
+
+```text
+42
+2
+hi ada
+5 5000000001
+```
+
+- `def double(x): return x * 2` has a one-line body. The single statement can
+  sit right after the `:`.
+- `greet` has no `return` with a value, so it returns nothing.
+- `add` takes `i64` because one call passes the `i64` value `big`.
+
+### The classic `fn` form
+
 The section "Reading `fn fib(n: i32) -> i32 {`" at the top of Part A explains
-the function line piece by piece.
+the `fn` line piece by piece. `fn` still works in v1.1:
 
 ```strix
 print(double_it(21))
@@ -964,20 +1158,25 @@ hi sam
 5000000001
 ```
 
-Rules:
+Rules for `fn`:
 
 - `fn name(param: type, ...) -> type { ... }` makes a function that gives a
   value back with `return`.
 - With no `-> type`, the function gives nothing back. Use `return` with no
-  value to leave early.
-- Every parameter needs a type. Arguments must have the same type as the
-  parameter.
+  value to leave early. `fn` does not infer its return type; use `def` for
+  that.
+- A parameter may leave out `: type` in `fn` too. Its type is then worked out
+  from the calls, the same way as for `def`. With a `: type` note, arguments
+  must have the same type as the parameter.
 - A whole number literal fits an `i64` parameter by itself:
   `big(5000000000)` works.
 - A function with a return type must `return` on every path.
 - Functions are declared at the top level, not inside other blocks.
 - You can call a function before the line that declares it, or after it.
 - Functions cannot see top-level variables. Give them values as parameters.
+- The body of an `fn` can also use the Python style: `fn bump(n: i32) -> i32:`
+  and an indented body. `def` and `fn` mix freely with `{ }` blocks and
+  indented blocks.
 
 Parameters are normal variables inside the function. Changing one does not
 change the caller's variable:
@@ -1343,6 +1542,36 @@ Another day
   do not need `break` to stop a case, and there is no `default` word: write
   `else`.
 
+### Python style switch
+
+Since v1.1, `switch` also works with `:` and indented `case` lines. Each arm
+lines up with the other `case` lines, and its body is indented under the arm:
+
+```strix
+def day_kind(day):
+    switch day:
+        case 1, 2, 3, 4, 5:
+            return "weekday"
+        case 6, 7:
+            return "weekend"
+        else:
+            return "unknown"
+
+print(day_kind(2), day_kind(6), day_kind(9))
+```
+
+Output:
+
+```text
+weekday weekend unknown
+```
+
+- The `case` lines sit under `switch day:` and line up with each other.
+- An arm body can be indented, one line (`case 0: return "zero"`), or a
+  `{ ... }` block.
+- The `{ ... }` style in the examples above still works, and the two styles can
+  be mixed.
+
 `switch` works on `i32`, `i64`, `f64`, `bool`, and `str` values:
 
 ```strix
@@ -1545,7 +1774,7 @@ x = 5 // a comment can also come after code.
 print(x)
 ```
 
-There are no `/* ... */` block comments in v1.0.
+There are no `/* ... */` block comments in v1.1.
 
 ---
 
@@ -1596,7 +1825,13 @@ How to read it:
 - The `^` marks show the exact place of the problem.
 - `help:` is a suggestion for the fix.
 - The last line sums up the count: `error: found 3 errors in errors.st`.
-- In a real terminal (cmd, PowerShell, Windows Terminal) the output has colors.
+- In a real terminal (cmd, PowerShell, Windows Terminal) the output has colors:
+  the error code is red, the message is bold, `-->` is cyan, the line number
+  and `|` are blue, the `^` marks are red, and `help:` is green. On Windows,
+  `strixc` turns on virtual terminal colors for the console itself, so the
+  colors work in cmd, PowerShell, and Windows Terminal.
+- Piped output, Git Bash, `NO_COLOR=1`, or `TERM=dumb` give plain text with no
+  color codes.
 
 **The "build anyway" question.** Some errors are about types or names. The C
 code can still be made for those. In that case the compiler asks:
@@ -1613,6 +1848,31 @@ Errors were found. Build anyway? [y/N]
   not build. Git Bash uses pipes, so it counts as not a real terminal.
 - Syntax errors (like a missing `)`) do not get the question. Without a correct
   shape, C cannot be made at all.
+
+New error codes in v1.1 (Python style):
+
+| Code  | Meaning |
+|-------|---------|
+| E0107 | a tab is in the indentation. Use spaces |
+| E0220 | `if` (or `while`/`for`) has no `:` and no `{` |
+| E0255 | a `:` has no indented body below it |
+| E0256 | unexpected indent: top-level code not at column 1, or a line that does not line up with its block |
+| E0257 | `elif` with no matching `if` |
+| E0355 | a parameter gets two different types from its calls |
+| E0357 | a parameter type cannot be worked out (never called with a value) |
+| E0358 | the return type of a `def` cannot be worked out |
+
+Here is a real example of E0107:
+
+```text
+error[E0107]: tab in indentation is not allowed
+ --> tab.st:2:1
+  |
+2 | 	return a + b
+  | ^ help: use spaces for indentation (4 spaces for each level)
+  |
+error: found 1 error in tab.st
+```
 
 Exit codes: `0` means success, `1` means compile errors or C compile failed,
 `2` means wrong command line usage. With `strixc run`, the exit code is the
@@ -1669,10 +1929,12 @@ big order
 
 ---
 
-## 20. Things Strix v1.0 does not do yet
+## 20. Things Strix v1.1 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
+| A `def` parameter whose type is only clear from the operations inside the body, with no calls to show it | Call the function with a value, or write the type: `def f(n: f64):` |
+| Tabs for indentation | Use spaces (4 for each level) |
 | Array function parameters and returns | Pass single values, or use a struct |
 | Copying a whole array with `b = a` | Write the items out: `b = [a[0], a[1]]` |
 | Printing a struct | Print the fields: `print("{p.x} {p.y}")` |
@@ -1863,7 +2125,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v1.0)
+strixc - the Strix compiler (v1.1)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -1888,7 +2150,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 1.0.0` |
+| `--version` | print `strixc 1.1.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -1901,7 +2163,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v1.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v1.1 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -1956,13 +2218,18 @@ or, when `go` is on PATH:
 go test ./... -timeout 180s
 ```
 
+There are 34 golden cases: 26 clean programs and 8 error files. The clean cases
+include `py_def` (Python-style functions) and `infer` (type inference); the
+error files include `errors_py` and `errors_tab`.
+
 What is where:
 
 | Folder | What it holds |
 |--------|---------------|
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
-| `main_test.go`, `main_prompt_test.go` | test the command line, flags, and the build-anyway question |
+| `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, and the build-anyway question |
+| `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 
 After you change the compiler output on purpose, rewrite the golden files:
@@ -1973,6 +2240,29 @@ STRIX_UPDATE=1 "/c/Program Files/Go/bin/go.exe" test ./tests/
 
 This rewrites `tests/cases/*.c` and `*.err`. Always look at the changes with
 `git diff` before you commit.
+
+### Colors and the prompt in a real console
+
+Colors and the build-anyway question are tested in a real console, not only in
+theory. `console_windows_test.go` starts a copy of the test program in a new,
+hidden Windows console window. It writes the compiler output to that console,
+reads the screen buffer back, and checks the color of each part cell by cell:
+the red error code, the bold message, the cyan `-->`, the blue line numbers and
+`|`, the red `^` marks, the green `help:` label, and the summary. It also
+checks the build-anyway question in both directions:
+
+- An answer of `n` (or Enter) must not build and must not write the `.exe`.
+- An answer of `y` must print `note: building with errors (debug build)`,
+  compile the program, and the debug program must run.
+
+To run only that test:
+
+```bash
+"/c/Program Files/Go/bin/go.exe" test -run TestConsoleColorsAndPrompt .
+```
+
+A pipe must stay plain: `main_test.go` checks that error output sent to a pipe
+has no color codes at all.
 
 ## 8. Troubleshooting
 
@@ -1997,7 +2287,7 @@ This rewrites `tests/cases/*.c` and `*.err`. Always look at the changes with
 | `lexer/` | turns text into tokens (words and symbols) with line and column |
 | `ast/` | the tree that describes a program: expressions, statements, types |
 | `parser/` | turns tokens into the tree. Reports syntax errors and recovers |
-| `check/` | checks names, types, constants, returns, loops, structs, arrays |
+| `check/` | checks names, types, constants, returns, loops, structs, arrays; works out the types left out by `def` (`check/infer.go`) |
 | `diag/` | the error list and the nice printer with lines and `^` marks |
 | `codegen/` | turns the tree into readable C |
 | `driver/` | runs the whole pipeline in order, keeps all errors |

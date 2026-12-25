@@ -11,12 +11,13 @@ import (
 // Lexer scans source text. It never stops at the first error: bad input adds an
 // error to errs and scanning continues.
 type Lexer struct {
-	file string
-	src  string
-	off  int // byte offset of the next rune
-	line int
-	col  int
-	errs *diag.List
+	file        string
+	src         string
+	off         int // byte offset of the next rune
+	line        int
+	col         int
+	atLineStart bool // only spaces and `\r` seen since the last newline
+	errs        *diag.List
 }
 
 // Lex scans a whole file. It always returns a token list ending with EOF.
@@ -27,7 +28,7 @@ func Lex(file, src string, errs *diag.List) []Token {
 // LexAt scans text that starts at a given position. The parser uses it to lex
 // expressions inside string interpolation `{...}`.
 func LexAt(file, src string, start diag.Pos, errs *diag.List) []Token {
-	lx := &Lexer{file: file, src: src, line: start.Line, col: start.Col, errs: errs}
+	lx := &Lexer{file: file, src: src, line: start.Line, col: start.Col, atLineStart: true, errs: errs}
 	var toks []Token
 	for {
 		tok, ok := lx.next()
@@ -93,6 +94,12 @@ func (l *Lexer) next() (Token, bool) {
 		r := l.peek()
 		switch {
 		case r == ' ' || r == '\t' || r == '\r':
+			if r == '\t' && l.atLineStart {
+				// Tabs make indentation unclear, so Python-style blocks need spaces.
+				l.errorAt(l.pos(), 1, "E0107", "tab in indentation is not allowed",
+					"use spaces for indentation (4 spaces for each level)")
+				l.atLineStart = false
+			}
 			l.advance()
 			continue
 		case r == '\n':
@@ -100,6 +107,7 @@ func (l *Lexer) next() (Token, bool) {
 			l.advance()
 			l.line++
 			l.col = 1
+			l.atLineStart = true
 			return Token{Kind: NEWLINE, Text: "\n", Pos: p, Len: 1}, true
 		case r == '/' && l.peekAt(1) == '/':
 			for l.off < len(l.src) && l.peek() != '\n' {
@@ -107,12 +115,16 @@ func (l *Lexer) next() (Token, bool) {
 			}
 			continue
 		case isIdentStart(r):
+			l.atLineStart = false
 			return l.scanIdent(), true
 		case r >= '0' && r <= '9':
+			l.atLineStart = false
 			return l.scanNumber(), true
 		case r == '"':
+			l.atLineStart = false
 			return l.scanString(), true
 		default:
+			l.atLineStart = false
 			return l.scanPunct(), true
 		}
 	}
