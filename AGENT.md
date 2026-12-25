@@ -2,7 +2,7 @@
 
 This file is the living memory of the Strix project. Check it before debugging.
 Update it after every feature, architecture change, bug fix, or decision.
-**Every change must be committed to git.** Do not leave work uncommitted.
+**Every change must be committed to git and pushed.** Do not leave work uncommitted.
 
 ---
 
@@ -11,12 +11,22 @@ Update it after every feature, architecture change, bug fix, or decision.
 **Strix** is a small, fast, low-level programming language with clean syntax.
 Source files use the `.st` extension.
 
-- **Compiler host language:** Go
-- **Backend:** Transpile `.st` to readable C (`.c` / `.h`), then compile with `gcc` or `clang`.
-- **Current version:** `v0.1` (starting implementation)
-- **Repository:** local `main` branch, created on 2026-12-25, pushed to GitHub `snokfr/strix` (public).
-- **Toolchain:** `gcc` 15.2.0 is installed. Go is installed as part of v0.1 setup (see Tooling).
-- **Next step:** Build the v0.1 vertical slices (see Roadmap).
+- **Compiler host language:** Go 1.27.5 (installed at `C:\Program Files\Go\bin`)
+- **Backend:** Transpile `.st` to readable C, then compile with `gcc` (15.2.0, MinGW-W64).
+- **Current version:** `v0.1` — working end to end
+- **Repository:** `main` branch, public GitHub repo `https://github.com/snokfr/strix`
+- **What works now:**
+  - Lexer, parser, checker, C codegen, and `strixc` CLI.
+  - Types `i32`, `f64`, `bool`; `str` literals inside `print` only.
+  - `let` / `let mut`, reassignment, `fn` with `return`, `if`/`else if`/`else`,
+    `while`, `for i in a..b`, `print` with `{expr}` interpolation, `//` comments.
+  - Operators `+ - * / %`, unary `-`, `== != < <= > >=`, `&& || !`, hex literals,
+    casts `f64(x)` / `i32(x)`.
+  - Collects **all** errors, prints them with source lines and `^` marks, colors in a
+    real terminal, and asks `Build anyway? [y/N]` when C can still be generated.
+  - CLI: `-o`, `--emit-c`, `--tokens`, `--help`.
+  - Tests: e2e golden tests (compiled and run with gcc), CLI tests, lexer and diag tests.
+- **Next step:** see Roadmap (v0.2 ideas). Nothing is in progress.
 
 ### Confirmed decisions (2026-12-25)
 | # | Decision |
@@ -27,72 +37,104 @@ Source files use the `.st` extension.
 | 4 | `print("text {x}")` takes one string, replaces each `{...}` with the value, adds a newline. |
 | 5 | Errors: do **not** stop at the first error. Collect and show **all** errors, with source lines. If C can still be generated, ask `Build anyway? [y/N]`. |
 | 6 | `gcc` compiles the generated C in end-to-end tests. Skip that step with a clear message if `gcc` is missing. |
-| 7 | **Functions in v0.1:** `fn name(a: i32) -> i32 { ... }`, `return expr`. No `-> type` means void. Top-level code goes into `main`. |
-| 8 | **`for` in v0.1:** `for i in 0..10 { ... }`. `i` is `i32`, the end is exclusive, and `i` is read-only. |
-| 9 | **`str` in v0.1:** string literals only, inside `print`. No `str` variables. |
-| 10 | **No structs in v0.1.** |
-| 11 | **Numbers:** `i32`, `f64`. Decimal and hex literals (`42`, `3.14`, `0xFF`). Later: `i64`, `u32`. |
-| 12 | **Casting:** `f64(x)` and `i32(x)` for numbers. No implicit casts. |
-| 13 | **Comments:** `//` only. |
-| 14 | **`else if` chains** work without extra braces. |
-| 15 | **Build-anyway prompt:** default is `N` (Enter = do not build). There is **no** `--yes` flag. |
-| 16 | **Colors** in error output only when the output is a terminal. |
-| 17 | GitHub repo is **public**. |
+| 7 | Functions: `fn name(a: i32) -> i32 { ... }`, `return expr`. No `-> type` means void. Top-level code goes into `main`. |
+| 8 | `for i in 0..10 { ... }`: `i` is `i32`, end is exclusive, `i` is read-only. |
+| 9 | `str`: string literals only, inside `print`. No `str` variables. |
+| 10 | No structs in v0.1. |
+| 11 | Numbers: `i32`, `f64`. Decimal and hex literals (`42`, `3.14`, `0xFF`). |
+| 12 | Casting: `f64(x)` and `i32(x)` for numbers. No implicit casts. |
+| 13 | Comments: `//` only. |
+| 14 | `else if` chains work without extra braces. |
+| 15 | Build-anyway prompt: default is `N` (Enter = do not build). No `--yes` flag. |
+| 16 | Colors in error output only when the output is a terminal. |
+| 17 | GitHub repo is public. |
 
 ---
 
 ## 2. Directory Map
 
-Planned layout. Folders are created as each vertical slice starts.
-
 ```
 strix/
-├── go.mod                 # Go module: module strix
-├── main.go                # CLI entry: strixc <file.st> [flags]
+├── go.mod                 # module strix, go 1.27.5
+├── main.go                # CLI: strixc <file.st> [-o name] [--emit-c] [--tokens]
+├── tty_windows.go         # isTerminal for Windows (GetConsoleMode, NUL is not a tty)
+├── tty_unix.go            # isTerminal for other systems
+├── main_test.go           # CLI tests: usage, --emit-c, --tokens, compile+run, no-tty errors
+├── main_prompt_test.go    # build-anyway prompt tests (n, Enter, no, empty, y)
 ├── AGENT.md               # Project memory (this file)
-├── .gitignore             # Ignores built binaries, generated .c/.exe, temp files
+├── .gitignore             # Ignores strixc, *.exe, temp files
 ├── docs/
-│   └── plan-v0.1.md       # Approved plan for v0.1
-├── lexer/                 # Source text -> tokens, with line/column
-├── ast/                   # AST node types and positions
-├── parser/                # Tokens -> AST (recursive descent + Pratt), error recovery
-├── check/                 # Semantic checks (undefined names, types, mutability)
-├── diag/                  # Error type, error list, pretty terminal printing
-├── codegen/               # AST -> C source text
-├── examples/              # Small valid .st programs
-└── tests/                 # Golden tests: .st -> expected .c and expected output
+│   └── plan-v0.1.md       # Approved v0.1 plan
+├── lexer/
+│   ├── token.go           # Kind, Token, keyword table, Kind.String, Token.Describe
+│   ├── lexer.go           # Lex / LexAt; never stops at an error
+│   └── lexer_test.go
+├── ast/
+│   ├── ast.go             # Type, Program, FnDecl, Param, PosOf
+│   ├── expr.go            # expression nodes
+│   └── stmt.go            # statement nodes
+├── parser/
+│   ├── parser.go          # statements, functions, blocks, error recovery
+│   └── expr.go            # Pratt expressions, string parts, `{expr}` interpolation
+├── check/
+│   └── check.go           # semantic checks, collects all errors
+├── diag/
+│   ├── diag.go            # Pos, Diag, List, Format, Summary
+│   └── diag_test.go
+├── codegen/
+│   └── codegen.go         # AST -> readable C
+├── driver/
+│   └── driver.go          # Run(): lex -> parse -> check -> codegen, CanBuild rule
+├── examples/
+│   ├── hello.st
+│   ├── loop.st
+│   ├── fib.st
+│   └── math.st
+└── tests/
+    ├── e2e_test.go        # for every tests/cases/*.st: golden C, compile+run, or golden errors
+    └── cases/
+        ├── hello.st / .out / .c
+        ├── arith.st / .out / .c
+        ├── control.st / .out / .c
+        ├── fib.st / .out / .c
+        ├── print_fmt.st / .out / .c
+        ├── errors_semantic.st / .err
+        └── errors_parse.st / .err
 ```
 
 ---
 
-## 3. Language Specification (Draft, v0.1)
+## 3. Language Specification (v0.1)
 
 ### Keywords
 `let`, `mut`, `fn`, `return`, `i32`, `f64`, `bool`, `str`, `if`, `else`, `while`,
 `for`, `in`, `print`, `true`, `false`
 
-### Types (v0.1)
+### Types
 | Strix type | C type    | Notes                              |
 |------------|-----------|------------------------------------|
 | `i32`      | `int32_t` | Signed 32-bit integer              |
 | `f64`      | `double`  | 64-bit float                       |
 | `bool`     | `bool`    | `true` / `false`                   |
-| `str`      | `const char *` | String literal only, inside `print` |
+| `str`      | (print text only) | String literal inside `print` |
 
-- `let x: i32 = 1` — immutable. `x = 2` is an error.
-- `let mut x: i32 = 0` — reassignable with `x = x + 1`.
-- No type inference. No implicit casts. Use `f64(x)` or `i32(x)`.
-- Reassigning a variable of the wrong type is an error.
+- `let x: i32 = 1` — immutable. `x = 2` is error E0301.
+- `let mut x: i32 = 0` — reassignable.
+- No type inference, no implicit casts. Use `f64(x)` or `i32(x)`.
+- Function parameters and `for` variables are read-only.
+- Block scopes: inner `{ }` and `for` bodies. Redeclaring a name in the same scope is
+  error E0403; shadowing in an inner scope is allowed.
 
 ### Statements
 - `let [mut] name: type = expr`
 - `name = expr` (only for `mut` variables)
 - `if cond { ... } else if cond { ... } else { ... }`
 - `while cond { ... }`
-- `for name in start..end { ... }` — `name` is a read-only `i32`, `end` is exclusive
-- `return expr` (in functions with a return type) or `return` (in void functions)
+- `for name in start..end { ... }` — `name` is read-only `i32`, `end` exclusive
+- `return expr` / `return`
 - `print("text {expr} ...")`
-- expression statement (for example a function call)
+- expression statement (for example a call)
+- `{ ... }` block
 
 ### Functions
 ```strix
@@ -104,22 +146,27 @@ fn greet() {
     print("hello")
 }
 ```
-- `fn` declarations are top-level only.
-- A function must return on all paths if it has a return type (checked later; in v0.1
-  a missing `return` is a checker error at the end of the function).
+- Top-level only. Duplicate function name: E0401. Duplicate parameter: E0402.
+- A function with a return type must return on every path (E0410). The check is:
+  the last statement is `return`, or an `if`/`else` where both sides always return.
+- Functions see only their parameters and locals (not top-level `let`s).
 - Top-level statements run inside C `main`, after the user functions.
-- Calls: `add(1, 2)`, `f64(x)`, `i32(x)`. Arguments must match the types exactly.
+- Arguments must match parameter types exactly. Calls to unknown functions: E0350.
 
-### Expressions
-- Arithmetic: `+ - * / %`, unary `-`, standard precedence, `* / %` before `+ -`.
-- Comparisons: `== != < <= > >=`, result type `bool`.
-- Logic: `&&`, `||`, `!` (for `bool`).
-- Literals: decimal ints (`42`), hex ints (`0xFF`), floats (`3.14`), `true`, `false`.
-- String interpolation: `"x = {x}"` inside `print`.
-- Parentheses: `(a + b) * c`.
-- `i32` and `f64` do not mix. `x + 1.0` with `x: i32` is an error; write `f64(x) + 1.0`.
+### Expressions and precedence (low to high)
+`||` → `&&` → `== !=` → `< <= > >=` → `+ -` → `* / %` → unary `- !` → calls, casts, literals.
+- Integer literals must fit `i32` (max 2147483647). Hex: `0xFF`.
+- `i32` and `f64` never mix: `x + 1.0` with `x: i32` is E0314.
+- `== !=` need the same type on both sides; `< <= > >=` need numbers of the same type.
 
-### Example program (target for v0.1)
+### Strings and interpolation
+- Text in quotes keeps raw escapes in the token. The parser decodes them.
+- Escapes: `\n \t \r \" \' \\ \{ \}`. `\{` and `\}` are literal braces.
+- `{expr}` inside a print string is parsed as one Strix expression.
+- Nested braces are not supported. Column positions inside `{...}` are approximate
+  after escape sequences (the column counts decoded text).
+
+### Example program
 
 ```strix
 fn fib(n: i32) -> i32 {
@@ -150,7 +197,7 @@ let ok: bool = pi > 3.0 && f64(limit) == 5.0
 print("pi is {pi}, ok = {ok}")
 ```
 
-Expected output:
+Output:
 ```
 even: 0, fib = 0
 odd: 1, fib = 1
@@ -164,130 +211,151 @@ pi is 3.14159, ok = true
 
 ## 4. Build, Run & Test Commands
 
+`go` is at `C:\Program Files\Go\bin\go.exe`. In Git Bash, either add it to PATH or
+use the full path: `GO="/c/Program Files/Go/bin/go.exe"`.
+
 ```bash
 # Build the compiler
-go build -o strixc .
+"/c/Program Files/Go/bin/go.exe" build -o strixc.exe .
 
-# Run all tests
-go test ./...
+# Run all tests (unit + golden C + compiled output + CLI + prompt)
+"/c/Program Files/Go/bin/go.exe" test ./... -timeout 180s
 
-# Compile a .st file to a native binary
-./strixc examples/hello.st -o hello
-./hello
+# Rewrite golden files (tests/cases/*.c, *.err) after an intended change
+STRIX_UPDATE=1 "/c/Program Files/Go/bin/go.exe" test ./tests/
+
+# Compile and run a .st file
+./strixc.exe examples/fib.st -o fib_demo
+./fib_demo.exe
 
 # Print the generated C only
-./strixc examples/hello.st --emit-c
+./strixc.exe examples/loop.st --emit-c
 
 # Dump tokens
-./strixc examples/hello.st --tokens
+./strixc.exe examples/loop.st --tokens
 
-# Format and vet the Go code
-gofmt -w .
-go vet ./...
+# Format and vet
+"/c/Program Files/Go/bin/gofmt.exe" -w .
+"/c/Program Files/Go/bin/go.exe" vet ./...
 ```
 
 ---
 
 ## 5. Architecture & Coding Conventions
 
-### Token format
-`Token{Kind, Lexeme, Line, Column}`. `Column` counts from 1 and counts runes.
-Every token carries its source position so errors can point at the exact place.
+### Pipeline (`driver/driver.go`)
+`lexer.Lex` → `parser.Parse` → `check.Check` → (if `CanBuild`) `codegen.Generate`.
+Every stage appends to one `*diag.List`. No stage stops at the first error.
+`CanBuild` is true only when there were no lex/parse errors and the program has at
+least one function or statement. So:
+- Semantic (checker) errors only → C is generated → prompt `Build anyway? [y/N]`.
+- Any lex/parse error → no C, no prompt, exit 1.
 
-### Errors and diagnostics (`diag/`)
-
-**Rule: never stop at the first error.** The compiler collects all errors in one list
-and prints them all at the end.
-
-- One error type: `Diag{Code, File, Line, Column, Len, Message, Help}`.
-- Stages append to one `*diag.List`. No stage returns on the first error.
-  - **Lexer:** emit an error token for a bad character and keep scanning.
-  - **Parser:** on an error, record it and resynchronize at the next newline or `}`.
-  - **Checker:** check every statement and keep going.
-- **Printing:** after all stages, print each error in source order:
-  ```
-  error[E0301]: cannot reassign `limit`: it is not declared `mut`
-   --> examples/loop.st:7:5
-    |
-  7 |     limit = 10
-    |     ^^^^^ help: declare it as `let mut limit: i32 = 5`
-    |
-  ```
-  Use `-->` file:line:col, show the source line with a line-number gutter, and put
-  `^` marks under the exact span. Add a short `help:` note when possible.
-  Add ANSI colors only when stdout/stderr is a terminal (and `NO_COLOR` is not set).
-- **Summary line:** `error: found 3 errors in examples/loop.st`.
-- **Build anyway:** if C can still be generated (for example, only checker errors),
-  the compiler asks on the terminal:
-  `Errors were found. Build anyway? [y/N]`
-  - `y` / `yes` -> generate C and run `gcc`, mark the output as a debug build.
-  - `N`, Enter, or anything else -> exit with code 1, write no binary.
-  - No `--yes` flag. If stdin is not a terminal, do not ask: exit with code 1.
-  - If C cannot be generated (for example, the file has no parseable code),
-    do not ask; exit with code 1.
-- **Exit codes:** 0 = clean build; 1 = errors or failed C compile; 2 = bad CLI usage.
-
-### AST node naming
-- Expressions end in `Expr`: `IntLitExpr`, `FloatLitExpr`, `BoolLitExpr`, `StringLitExpr`,
-  `IdentExpr`, `UnaryExpr`, `BinaryExpr`, `CallExpr`, `CastExpr`.
-- Statements end in `Stmt`: `LetStmt`, `AssignStmt`, `IfStmt`, `WhileStmt`, `ForStmt`,
-  `ReturnStmt`, `PrintStmt`, `BlockStmt`, `ExprStmt`.
-- Top level: `FnDecl` (name, params, return type, body block), `Program{Funcs, Stmts}`.
-- Every node embeds `Pos{Line, Column}`.
-- Files: `ast/ast.go`, `ast/expr.go`, `ast/stmt.go`.
+### Tokens
+`Token{Kind, Text, Pos, Len}`. `Pos.Col` counts runes from 1. `Len` is the source
+width in runes (used for `^^^^` marks).
+- `STRING` tokens keep the **raw** text between quotes; escapes are decoded by the
+  parser. This is what makes `\{` different from `{`.
+- `BAD` tokens mark a bad character that the lexer already reported. The parser
+  skips them silently (no second error) and sets `p.bad`.
+- `LexAt(file, src, startPos, errs)` lets the parser lex `{expr}` snippets with
+  columns that line up with the string.
+- `Lex` always appends the `EOF` token; the parser depends on it.
 
 ### Parser
-Recursive descent for statements, Pratt parsing for expressions.
-Precedence from low to high: `||`, `&&`, `== !=`, `< <= > >=`, `+ -`, `* / %`,
-unary `- !`, calls and literals.
-Error recovery: skip tokens until the next newline or a closing `}`, then continue.
+- Statements: recursive descent. Expressions: Pratt (`parseBinary(minPrec)`).
+- On an expression error: `p.bad = true`, return `*ast.BadExpr` (checker and codegen
+  skip or placehold it), and `endStmt` calls `recover()`.
+- `recover()` skips to the next `NEWLINE` (consumed) or stops before `}` / `EOF`.
+- `stmtOrNil` style guard: when a helper returns a concrete pointer (`*ast.IfStmt`),
+  check `!= nil` before returning it as `ast.Stmt`. Never return a typed nil in an
+  interface.
+- `else` may be on a line after the closing `}`: the parser looks ahead over
+  newlines and puts the position back if there is no `else`.
 
-### Checker (`check/`)
-Runs after parsing when the AST exists. Collects all errors:
-undefined variable, use before declaration, reassignment of non-`mut` or `for` variable,
-type mismatch in `let`, assignment, operator, condition, `print` interpolation,
-argument count/type in calls, `return` type mismatch, `return` outside a function,
-missing `return` on some path, unknown function, `f64(x)`/`i32(x)` on a non-number.
-Scopes: blocks, `for` variables, function parameters. Top-level statements can use
-functions and top-level variables declared above them.
+### Checker (`check/check.go`) — error codes
+| Code  | Meaning |
+|-------|---------|
+| E0300 | undefined name |
+| E0301 | reassign a non-`mut` variable / parameter / `for` variable |
+| E0302 | `let` value type does not match the declared type |
+| E0303 | assignment value type does not match the variable type |
+| E0310 | number too big for `i32` |
+| E0311 / E0312 | bad operand for unary `-` / `!` |
+| E0313 / E0314 | bad operand type / mixed `i32` and `f64` in arithmetic |
+| E0315 / E0316 | bad comparison operand type / comparison type mismatch |
+| E0317 | `&&` or `||` with a non-`bool` |
+| E0318 | cast of a non-number |
+| E0320 | `if` / `while` condition is not `bool` |
+| E0321 / E0322 | `for` range start / end is not `i32` |
+| E0330–E0333 | `return` outside function, bare `return` in typed fn, value in void fn, wrong return type |
+| E0340 | print of a `void` value |
+| E0350–E0352 | unknown function, wrong argument count, wrong argument type |
+| E0401–E0403 | duplicate function, duplicate parameter, duplicate variable in scope |
+| E0410 | missing return on some path |
 
-### Strix -> C mapping
-| Strix                  | C                                   |
-|------------------------|-------------------------------------|
-| `let x: i32 = 1`       | `int32_t x = 1;`                    |
-| `let mut x: i32 = 1`   | `int32_t x = 1;`                    |
-| `i = i + 1`            | `i = i + 1;`                        |
-| `if c { A } else { B }`| `if (c) { A } else { B }`           |
-| `while c { A }`        | `while (c) { A }`                   |
-| `for i in 0..10 { A }` | `for (int32_t i = 0; i < 10; i++) { A }` |
-| `fn add(a: i32, b: i32) -> i32` | `static int32_t add(int32_t a, int32_t b)` |
-| `return a + b`         | `return a + b;`                     |
-| `print("a {x}")`       | `printf(...)` with a `\n` at the end |
-| `f64(x)` / `i32(x)`    | `(double)(x)` / `(int32_t)(x)`      |
+Lexer codes: E0101 unexpected char, E0102 `&`/`|` suggestion, E0103 empty hex,
+E0104 letter after number, E0105 unknown escape, E0106 unterminated string.
+Parser codes: E0201–E0242 (statement, let/let type/`=`, expression, `)`, type,
+`{`, `fn` inside block, unclosed block, call args, `for`, `print`, interpolation).
+Codegen never reports errors.
 
-- `void` functions: `static void greet(void)`.
-- Generated C includes `<stdint.h>`, `<stdbool.h>`, `<stdio.h>`.
-- Prototypes for all functions are emitted at the top, so order does not matter.
-- Output C is indented with 4 spaces, one statement per line, so it is easy to read.
-- `bool` prints as `true` / `false` via a small helper, not as `1` / `0`.
-- `f64` prints with `%g`.
+### Diagnostics (`diag/`)
+- `List.Format(color)` sorts errors by line/col, removes exact duplicates, finds
+  the widest line-number gutter, clamps caret spans to the line, and prints:
+  `error[CODE]: msg`, `--> file:line:col`, the source line, `^^^ help: ...`.
+  With `color=true` it uses ANSI codes (red errors, cyan `-->`, blue gutter, green
+  `help:`).
+- `List.Count()` = errors after dedupe; `Summary(n, file, color)` prints
+  `error: found N error(s) in <file>`.
+- Colors only when the error writer is a terminal and `NO_COLOR` is unset.
+
+### Codegen (`codegen/codegen.go`)
+- Header comment, includes `<stdint.h>`, `<stdbool.h>`, `<stdio.h>`.
+- Prototypes for all functions, then `int main(void)` with top-level statements and
+  `return 0;`, then function definitions.
+- Functions: `static <ret> <name>(<params>)`, empty params become `(void)`.
+- Indent 4 spaces, one statement per line. User code compiles clean with
+  `gcc -Wall -Wextra -O2`.
+- Names that clash with C keywords or C library names get a `_st` suffix
+  (`reservedNames` map, `cName()`). Variables and functions use the same map.
+- Expressions are emitted with C precedence and minimal parentheses. Unary operands
+  are emitted with `precUnary+1` so `-(-x)` and `!!x` get parentheses. `&&` children
+  of `||` are wrapped in parentheses (gcc `-Wparentheses`).
+- Casts: `(double)(x)` / `(int32_t)(x)`.
+- `for i in a..b`: `for (int32_t i = a; i < b; i++)`.
+- `print`: one `printf`. Text is escaped for C and `%` is doubled to `%%`.
+  `i32` → `%d`, `f64` → `%g`, `bool` → `%s` with `(expr ? "true" : "false")`.
+  A newline is always added. `print("")` becomes `printf("\n");`.
+- Codegen tracks variable types in its own scope stack for print formatting only
+  (`typeOf`). Integer output assumes `int32_t` matches `%d` (true on our targets).
+- `*ast.BadExpr` emits `0 /* error */`.
+
+### Known limitations (v0.1)
+- A variable with the same name as a function hides the function in the C output.
+- `-2147483648` is rejected: the literal `2147483648` is checked before unary minus.
+- `for` range end is evaluated on every iteration (emitted directly in the C loop).
+- Column positions inside `{...}` are approximate when the string has escapes before it.
+- No `break`/`continue`, no `--color` flag. On Windows, Git Bash pipes are not
+  terminals, so colors and the prompt appear only in cmd/PowerShell/Windows Terminal.
+- Top-level variables are not visible inside functions.
 
 ---
 
 ## 6. Helpful Tooling & Dev Reference
 
-- **Go toolchain:** installed under `C:\Program Files\Go\bin` (verify with `go version`).
-  In Git Bash, use the full path if `go` is not on PATH.
-- **gcc:** `gcc` 15.2.0 (MinGW-W64, UCRT) is installed and on PATH. `clang` is not.
-- `gcc -Wall -Wextra -O2 out.c -o out` — compile generated C with strict warnings.
-- `gofmt -w .` and `go vet ./...` — Go style and checks.
-- `--emit-c` — write generated C to stdout, do not invoke a C compiler.
-- `--tokens` — dump the token stream for lexer debugging.
-- Golden tests in `tests/`: each case has `name.st`, `name.c` (expected C), and
-  `name.out` (expected program output). `go test ./...` builds the C and compares both.
-- Error tests: `name.st` + `name.err` (expected diagnostics text, colors off).
-- `gcc -fsanitize=undefined` to catch overflow while debugging.
-- **git:** always commit every change (`git add -A && git commit`). Remote: `origin`.
+- **Go:** 1.27.5 at `C:\Program Files\Go\bin\go.exe` (not on Git Bash PATH by default).
+- **gcc:** 15.2.0 MinGW-W64 UCRT, on PATH. `clang` is not installed.
+- `gcc -Wall -Wextra -O2 out.c -o out` — the exact command the compiler runs.
+  `tests/` and `main_test.go` fail if gcc prints any warning.
+- `gofmt -w .` and `go vet ./...`.
+- `--emit-c`, `--tokens` for debugging.
+- Golden tests: `tests/cases/name.st` + `name.out` (compiled and run) or `name.err`
+  (exact error text, colors off), plus optional `name.c` (exact generated C).
+  `STRIX_UPDATE=1 go test ./tests/` rewrites `.c`, `.err`, and `.out` when present.
+- `main_test.go` / `main_prompt_test.go` test the CLI in-process with fake stdin;
+  `run(args, stdin, stdinTTY, stdout, stderr)`.
+- git: commit and push every change. Remote `origin` = `https://github.com/snokfr/strix`.
 
 ---
 
@@ -297,29 +365,40 @@ Format: date | what broke | root cause | rule to prevent it.
 
 | Date | What broke | Root cause | Rule |
 |------|------------|------------|------|
-| 2026-12-25 | Project start — no code bugs yet | — | — |
-| 2026-12-25 | `go` not found in Git Bash (`go: command not found`) | Go was not installed | Check `go version` at the start of each session; install Go before building |
+| 2026-12-25 | `go: command not found` in Git Bash | Go was not installed, and Git Bash PATH has no Go | Use `"/c/Program Files/Go/bin/go.exe"` in Git Bash |
+| 2026-12-25 | `strixc` and the test suite hung forever on every file (test timed out in `parseProgram`) | `LexAt` broke out before appending the `EOF` token, so the parser's `EOF` check was never true and `parseProgram` looped | Always append the EOF token in `Lex`. Every parse loop must consume or stop on a token |
+| 2026-12-25 | `gcc` warning `suggest parentheses around '&&' within '||'` failed the golden test | Codegen emitted `a && b || c` without parentheses | Wrap `&&` children of `||` in parentheses in codegen |
+| 2026-12-25 | Panic `nil pointer dereference` in `checkIf` on a file with a parse error | `return p.parseIf()` turned a nil `*ast.IfStmt` into a non-nil `ast.Stmt` (typed nil) | Check `ptr != nil` before returning a concrete pointer as an interface; same for `st.Else` |
+| 2026-12-25 | `print("literal braces: \{not code\}")` was parsed as interpolation | The lexer decoded `\{` to `{` too early, so the parser lost the difference between literal and interpolation | Keep `STRING` tokens raw; decode escapes in the parser (`parseStringParts`) |
+| 2026-12-25 | One `@` in the source gave two errors: E0101 plus `undefined name @` | Bad characters became `IDENT` tokens and reached the checker | Bad characters produce `BAD` tokens; parser skips them without a new error |
+| 2026-12-25 | Build-anyway prompt showed in tests where stdin was `NUL` | On Windows, `os.DevNull` has `ModeCharDevice`, so the terminal check passed | Use `syscall.GetConsoleMode` on Windows and treat `NUL` as not a terminal (`tty_windows.go`) |
 
 ---
 
 ## 8. Roadmap / Next Steps
 
-v0.1 is done when all of these work end-to-end and are tested:
+v0.1:
+- [x] Go installed, `go.mod`, CLI (`-o`, `--emit-c`, `--tokens`, `--help`)
+- [x] `diag/`: all errors collected, colored terminal output, summary, build-anyway prompt
+- [x] `lexer/`: tokens with line/column, bad characters reported and scanning continues
+- [x] `ast/`: all v0.1 nodes
+- [x] `parser/`: statements, Pratt expressions, functions, `for`, interpolation, recovery
+- [x] `check/`: names, types, `mut`, returns, calls — all errors at once
+- [x] `codegen/`: readable, warning-free C
+- [x] `tests/`: golden C, compiled output, error output, CLI and prompt tests
+- [x] `examples/`: hello, loop, fib, math
 
-- [ ] Install Go
-- [ ] `go.mod` and `main.go` CLI skeleton (`-o`, `--emit-c`, `--tokens`)
-- [ ] `diag/`: error list + pretty printer with source lines, carets, colors, summary, prompt
-- [ ] `lexer/`: tokens with line/column; bad characters produce errors and continue
-- [ ] `ast/`: node types for v0.1 (including `FnDecl`, `ForStmt`, `ReturnStmt`, `CastExpr`)
-- [ ] `parser/`: `let`, reassignment, expressions with precedence, `if`/`else if`/`else`,
-      `while`, `for`, `fn`, `return`, `print`, blocks; error recovery
-- [ ] `check/`: undefined names, types, `mut` rule, `return` rule — all errors, not just the first
-- [ ] `codegen/`: emit readable C, indented, prototypes, functions, `int main(void)`
-- [ ] `tests/`: golden C tests + end-to-end compiled output + error tests with many errors
-- [ ] `examples/`: a few small demo programs, compiled and run in the test suite
-
-Later (v0.2+): `struct`, arrays, `str` variables and concatenation, `i64`/`u32`/`u64`,
-block comments, `--help`, more CLI flags, `break`/`continue`, multiple files/headers.
+Next (v0.2+), in suggested order:
+- [ ] `break` and `continue` in `while` / `for`
+- [ ] `struct` declarations, fields, field access
+- [ ] `str` variables and `str` concatenation
+- [ ] arrays
+- [ ] `i64`, `u32`, `u64`
+- [ ] `else` without braces? (style question — ask first)
+- [ ] `--color=always|never|auto` flag for terminals and pipes
+- [ ] `--help` shows version; `strixc --version`
+- [ ] Multiple files and `.h` output (split functions into headers)
+- [ ] Better `{...}` column positions after escapes
 
 ---
 
@@ -330,4 +409,7 @@ block comments, `--help`, more CLI flags, `break`/`continue`, multiple files/hea
   Initialized git and pushed to GitHub `snokfr/strix`. Found that Go is not installed.
 - 2026-12-25 — Confirmed decisions 7-17: `fn`, `for`, `f64()`/`i32()` casts, hex literals,
   `else if`, no structs, `str` in print only, default-N prompt with no `--yes`,
-  terminal colors, public repo. Repo made public. Go install started.
+  terminal colors, public repo. Repo made public. Installed Go 1.27.5.
+- 2026-12-25 — Built Strix v0.1 end to end: lexer, ast, parser, check, diag, codegen,
+  driver, CLI, tty detection, examples, tests. Fixed 6 bugs (see Error Log).
+  All tests pass: `go test ./...` (gcc clean with `-Wall -Wextra -O2`).

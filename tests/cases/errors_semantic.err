@@ -1,0 +1,43 @@
+error[E0301]: cannot reassign `x`: it is not declared `mut`
+  --> cases/errors_semantic.st:2:1
+   |
+ 2 | x = 2
+   | ^ help: declare it as `let mut x: i32 = ...`
+   |
+error[E0302]: cannot give `ratio` a value of type `i32`; `ratio` has type `f64`
+  --> cases/errors_semantic.st:3:18
+   |
+ 3 | let ratio: f64 = x
+   |                  ^ help: convert the value with `f64(...)`
+   |
+error[E0302]: cannot give `bad` a value of type `f64`; `bad` has type `i32`
+  --> cases/errors_semantic.st:4:16
+   |
+ 4 | let bad: i32 = 3.14
+   |                ^ help: convert the value with `i32(...)`
+   |
+error[E0300]: undefined name `y`
+  --> cases/errors_semantic.st:5:16
+   |
+ 5 | print("value: {y}")
+   |                ^ help: declare it first: `let y: <type> = ...`
+   |
+error[E0303]: cannot give `total` a value of type `bool`; `total` has type `i32`
+  --> cases/errors_semantic.st:7:9
+   |
+ 7 | total = true
+   |         ^ help: the value must have type `i32`
+   |
+error[E0320]: the condition of `if` must be `bool`, found `i32`
+  --> cases/errors_semantic.st:8:4
+   |
+ 8 | if total {
+   |    ^ help: write a comparison, for example `x > 0`
+   |
+error[E0235]: expected a string inside `print(...)`, found `greet`
+  --> cases/errors_semantic.st:11:7
+   |
+11 | print(greet())
+   |       ^^^^^ help: write print("hello {x}")
+   |
+error: found 7 errors in cases/errors_semantic.st

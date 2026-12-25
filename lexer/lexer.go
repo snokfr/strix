@@ -1,0 +1,332 @@
+package lexer
+
+import (
+	"fmt"
+	"unicode"
+	"unicode/utf8"
+
+	"strix/diag"
+)
+
+// Lexer scans source text. It never stops at the first error: bad input adds an
+// error to errs and scanning continues.
+type Lexer struct {
+	file string
+	src  string
+	off  int // byte offset of the next rune
+	line int
+	col  int
+	errs *diag.List
+}
+
+// Lex scans a whole file. It always returns a token list ending with EOF.
+func Lex(file, src string, errs *diag.List) []Token {
+	return LexAt(file, src, diag.Pos{Line: 1, Col: 1}, errs)
+}
+
+// LexAt scans text that starts at a given position. The parser uses it to lex
+// expressions inside string interpolation `{...}`.
+func LexAt(file, src string, start diag.Pos, errs *diag.List) []Token {
+	lx := &Lexer{file: file, src: src, line: start.Line, col: start.Col, errs: errs}
+	var toks []Token
+	for {
+		tok, ok := lx.next()
+		// Always append the EOF token: the parser uses it as the end marker.
+		toks = append(toks, tok)
+		if !ok || tok.Kind == EOF {
+			break
+		}
+	}
+	return toks
+}
+
+// pos is the current position.
+func (l *Lexer) pos() diag.Pos {
+	return diag.Pos{Line: l.line, Col: l.col}
+}
+
+// peek returns the rune at the current offset, or -1 at the end.
+func (l *Lexer) peek() rune {
+	if l.off >= len(l.src) {
+		return -1
+	}
+	r, _ := utf8.DecodeRuneInString(l.src[l.off:])
+	return r
+}
+
+// peekAt returns the rune n runes ahead of the current offset.
+func (l *Lexer) peekAt(n int) rune {
+	off := l.off
+	for i := 0; i < n; i++ {
+		if off >= len(l.src) {
+			return -1
+		}
+		_, size := utf8.DecodeRuneInString(l.src[off:])
+		off += size
+	}
+	if off >= len(l.src) {
+		return -1
+	}
+	r, _ := utf8.DecodeRuneInString(l.src[off:])
+	return r
+}
+
+// advance consumes one rune and moves the column. Newlines are never passed
+// to advance; the caller handles them.
+func (l *Lexer) advance() rune {
+	r, size := utf8.DecodeRuneInString(l.src[l.off:])
+	l.off += size
+	l.col++
+	return r
+}
+
+func (l *Lexer) errorAt(p diag.Pos, length int, code, msg, help string) {
+	l.errs.Add(diag.Diag{Code: code, Pos: p, Len: length, Msg: msg, Help: help})
+}
+
+// next returns the next token. ok is false only at the end of input.
+func (l *Lexer) next() (Token, bool) {
+	for {
+		if l.off >= len(l.src) {
+			return Token{Kind: EOF, Pos: l.pos(), Len: 1}, false
+		}
+		r := l.peek()
+		switch {
+		case r == ' ' || r == '\t' || r == '\r':
+			l.advance()
+			continue
+		case r == '\n':
+			p := l.pos()
+			l.advance()
+			l.line++
+			l.col = 1
+			return Token{Kind: NEWLINE, Text: "\n", Pos: p, Len: 1}, true
+		case r == '/' && l.peekAt(1) == '/':
+			for l.off < len(l.src) && l.peek() != '\n' {
+				l.advance()
+			}
+			continue
+		case isIdentStart(r):
+			return l.scanIdent(), true
+		case r >= '0' && r <= '9':
+			return l.scanNumber(), true
+		case r == '"':
+			return l.scanString(), true
+		default:
+			return l.scanPunct(), true
+		}
+	}
+}
+
+func isIdentStart(r rune) bool {
+	return r == '_' || unicode.IsLetter(r)
+}
+
+func isIdentPart(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
+func isHexDigit(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
+}
+
+func (l *Lexer) scanIdent() Token {
+	p := l.pos()
+	start := l.off
+	for l.off < len(l.src) && isIdentPart(l.peek()) {
+		l.advance()
+	}
+	text := l.src[start:l.off]
+	kind := IDENT
+	if k, ok := keywords[text]; ok {
+		kind = k
+	}
+	return Token{Kind: kind, Text: text, Pos: p, Len: len([]rune(text))}
+}
+
+func (l *Lexer) scanNumber() Token {
+	p := l.pos()
+	start := l.off
+
+	if l.peek() == '0' && (l.peekAt(1) == 'x' || l.peekAt(1) == 'X') {
+		l.advance() // 0
+		l.advance() // x
+		digits := 0
+		for l.off < len(l.src) && isHexDigit(l.peek()) {
+			l.advance()
+			digits++
+		}
+		if digits == 0 {
+			text := l.src[start:l.off]
+			l.errorAt(p, len([]rune(text)), "E0103",
+				fmt.Sprintf("hex literal `%s` needs at least one digit after `0x`", text),
+				"write a hex number like `0xFF`")
+		}
+		text := l.src[start:l.off]
+		l.checkNumberSuffix(p)
+		return Token{Kind: INT, Text: text, Pos: p, Len: len([]rune(text))}
+	}
+
+	for l.off < len(l.src) && l.peek() >= '0' && l.peek() <= '9' {
+		l.advance()
+	}
+	kind := INT
+	// A '.' starts a fraction only when a digit follows and it is not `..`.
+	if l.peek() == '.' && l.peekAt(1) != '.' && l.peekAt(1) >= '0' && l.peekAt(1) <= '9' {
+		kind = FLOAT
+		l.advance() // .
+		for l.off < len(l.src) && l.peek() >= '0' && l.peek() <= '9' {
+			l.advance()
+		}
+	}
+	text := l.src[start:l.off]
+	l.checkNumberSuffix(p)
+	return Token{Kind: kind, Text: text, Pos: p, Len: len([]rune(text))}
+}
+
+// checkNumberSuffix reports a letter stuck to the end of a number, like `12ab`.
+func (l *Lexer) checkNumberSuffix(p diag.Pos) {
+	if l.off < len(l.src) && isIdentStart(l.peek()) {
+		r := l.peek()
+		l.errorAt(l.pos(), 1, "E0104",
+			fmt.Sprintf("unexpected `%c` after a number", r),
+			"put a space between a number and a name")
+	}
+}
+
+// scanString reads a string literal. Text keeps the raw text between the
+// quotes, escapes included. The parser decodes escapes and splits `{expr}`
+// parts, so it can tell `{x}` (interpolation) from `\{x\}` (literal braces).
+func (l *Lexer) scanString() Token {
+	p := l.pos()
+	start := l.off
+	l.advance() // opening quote
+	bodyStart := l.off
+	bodyEnd := l.off
+	for {
+		if l.off >= len(l.src) {
+			l.errorAt(p, 1, "E0106", "unterminated string: missing closing `\"`",
+				"add a `\"` at the end of the string")
+			bodyEnd = l.off
+			break
+		}
+		r := l.peek()
+		if r == '\n' {
+			l.errorAt(p, 1, "E0106", "unterminated string: missing closing `\"`",
+				"add a `\"` at the end of the string")
+			bodyEnd = l.off
+			break
+		}
+		if r == '"' {
+			bodyEnd = l.off
+			l.advance()
+			break
+		}
+		if r == '\\' {
+			escPos := l.pos()
+			l.advance()
+			if l.off >= len(l.src) || l.peek() == '\n' {
+				l.errorAt(p, 1, "E0106", "unterminated string: missing closing `\"`",
+					"add a `\"` at the end of the string")
+				bodyEnd = l.off
+				break
+			}
+			e := l.advance()
+			switch e {
+			case 'n', 't', 'r', '"', '\'', '\\', '{', '}':
+			default:
+				l.errorAt(escPos, 2, "E0105",
+					fmt.Sprintf("unknown escape sequence `\\%c` in string", e),
+					`use \n, \t, \r, \", \', \\, \{ or \}`)
+			}
+			continue
+		}
+		l.advance()
+	}
+	return Token{Kind: STRING, Text: l.src[bodyStart:bodyEnd], Pos: p, Len: len([]rune(l.src[start:l.off]))}
+}
+
+func (l *Lexer) scanPunct() Token {
+	p := l.pos()
+	r := l.peek()
+	two := func(next rune, k Kind, text string) Token {
+		l.advance()
+		l.advance()
+		return Token{Kind: k, Text: text, Pos: p, Len: 2}
+	}
+	one := func(k Kind, text string) Token {
+		l.advance()
+		return Token{Kind: k, Text: text, Pos: p, Len: 1}
+	}
+	switch r {
+	case '(':
+		return one(LPAREN, "(")
+	case ')':
+		return one(RPAREN, ")")
+	case '{':
+		return one(LBRACE, "{")
+	case '}':
+		return one(RBRACE, "}")
+	case ',':
+		return one(COMMA, ",")
+	case ':':
+		return one(COLON, ":")
+	case '+':
+		return one(PLUS, "+")
+	case '*':
+		return one(STAR, "*")
+	case '/':
+		return one(SLASH, "/")
+	case '%':
+		return one(PERCENT, "%")
+	case '-':
+		if l.peekAt(1) == '>' {
+			return two('>', ARROW, "->")
+		}
+		return one(MINUS, "-")
+	case '.':
+		if l.peekAt(1) == '.' {
+			return two('.', DOTDOT, "..")
+		}
+	case '=':
+		if l.peekAt(1) == '=' {
+			return two('=', EQ, "==")
+		}
+		return one(ASSIGN, "=")
+	case '!':
+		if l.peekAt(1) == '=' {
+			return two('=', NE, "!=")
+		}
+		return one(BANG, "!")
+	case '<':
+		if l.peekAt(1) == '=' {
+			return two('=', LE, "<=")
+		}
+		return one(LT, "<")
+	case '>':
+		if l.peekAt(1) == '=' {
+			return two('=', GE, ">=")
+		}
+		return one(GT, ">")
+	case '&':
+		if l.peekAt(1) == '&' {
+			return two('&', AND, "&&")
+		}
+		l.errorAt(p, 1, "E0102", "unexpected character `&`; did you mean `&&`?",
+			"logical AND is written `&&`")
+		l.advance()
+		return Token{Kind: BAD, Text: "&", Pos: p, Len: 1}
+	case '|':
+		if l.peekAt(1) == '|' {
+			return two('|', OR, "||")
+		}
+		l.errorAt(p, 1, "E0102", "unexpected character `|`; did you mean `||`?",
+			"logical OR is written `||`")
+		l.advance()
+		return Token{Kind: BAD, Text: "|", Pos: p, Len: 1}
+	}
+	l.errorAt(p, 1, "E0101", fmt.Sprintf("unexpected character `%c`", r),
+		"remove it, or check the spelling")
+	l.advance()
+	return Token{Kind: BAD, Text: string(r), Pos: p, Len: 1}
+}
