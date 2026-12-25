@@ -35,6 +35,7 @@ const (
 	SWITCH
 	CASE
 	STEP
+	USE
 	TRUE
 	FALSE
 
@@ -126,6 +127,7 @@ var keywords = map[string]Kind{
 	"switch":   SWITCH,
 	"case":     CASE,
 	"step":     STEP,
+	"use":      USE,
 	"true":     TRUE,
 	"false":    FALSE,
 	"i32":      I32,
@@ -150,7 +152,7 @@ func (k Kind) String() string {
 		return "a string"
 	case BAD:
 		return "an invalid character"
-	case FN, DEF, RETURN, IF, ELSE, ELIF, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, SWITCH, CASE, STEP, TRUE, FALSE:
+	case FN, DEF, RETURN, IF, ELSE, ELIF, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, SWITCH, CASE, STEP, USE, TRUE, FALSE:
 		return "keyword"
 	case I32, I64, F64, BOOL, STR:
 		return "type name"

@@ -54,10 +54,15 @@ type BinaryExpr struct {
 }
 
 // CallExpr is a function call or built-in call: name(a, b).
+// For a library call `mod.name(a, b)`, Module holds `mod` and ModulePos is
+// the position of the module name. The module loader resolves these calls and
+// clears Module before the checker runs.
 type CallExpr struct {
-	Pos  Pos
-	Name string
-	Args []Expr
+	Pos       Pos
+	Module    string
+	ModulePos Pos
+	Name      string
+	Args      []Expr
 }
 
 // CastExpr is an explicit conversion: i32(x), i64(x), or f64(x).

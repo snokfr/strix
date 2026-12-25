@@ -4,18 +4,18 @@ Status: **approved and starting.** Each step ends with a test, a commit, and a p
 
 ## Goal
 
-A `.st` file with `i32`/`f64`/`bool` variables, `let` + `mut` reassignment, functions,
+A `.st` file with whole-number, decimal, and `bool` variables, `let` + `mut` reassignment, functions,
 math, comparisons, `if`/`else if`/`else`, `while`, `for i in start..end`, and `print`
 transpiles to clean C, compiles with `gcc -Wall -Wextra -O2`, and runs.
 All errors are collected and shown together with source lines.
 
 ## Scope (v0.1)
 
-- Types: `i32`, `f64`, `bool`. `str` literals only, inside `print`.
+- Types: whole numbers, decimal numbers, `bool`. `str` literals only, inside `print`.
 - `let name: type = expr` and `let mut name: type = expr`. A type is always required.
 - Reassignment `name = expr` on `mut` variables only.
 - Operators: `+ - * / %`, unary `-`, comparisons `== != < <= > >=`, logic `&& || !`.
-- Casts: `f64(x)`, `i32(x)`. No implicit casts between `i32` and `f64`.
+- Casts between whole numbers and decimal numbers, and `i32(x)`. No implicit casts between whole and decimal numbers.
 - Literals: decimal ints, hex ints (`0xFF`), floats, `true`/`false`.
 - Blocks `{ }`, `if` / `else if` / `else`, `while`, `for i in 0..10` (`i` is `i32`,
   read-only, end exclusive).

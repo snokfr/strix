@@ -22,13 +22,16 @@ type Lexer struct {
 
 // Lex scans a whole file. It always returns a token list ending with EOF.
 func Lex(file, src string, errs *diag.List) []Token {
-	return LexAt(file, src, diag.Pos{Line: 1, Col: 1}, errs)
+	return LexAt(file, src, diag.Pos{File: file, Line: 1, Col: 1}, errs)
 }
 
 // LexAt scans text that starts at a given position. The parser uses it to lex
 // expressions inside string interpolation `{...}`.
 func LexAt(file, src string, start diag.Pos, errs *diag.List) []Token {
 	lx := &Lexer{file: file, src: src, line: start.Line, col: start.Col, atLineStart: true, errs: errs}
+	if start.File == "" {
+		lx.file = file
+	}
 	var toks []Token
 	for {
 		tok, ok := lx.next()
@@ -43,7 +46,7 @@ func LexAt(file, src string, start diag.Pos, errs *diag.List) []Token {
 
 // pos is the current position.
 func (l *Lexer) pos() diag.Pos {
-	return diag.Pos{Line: l.line, Col: l.col}
+	return diag.Pos{File: l.file, Line: l.line, Col: l.col}
 }
 
 // peek returns the rune at the current offset, or -1 at the end.

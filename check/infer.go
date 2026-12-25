@@ -240,7 +240,7 @@ func (in *inferer) unifyParam(fs *fnState, i int, arg ast.Type, lit, anyI64 bool
 		length: len([]rune(p.Name)),
 		code:   "E0355",
 		msg: fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`: it gets `%s` in one call and `%s` in another",
-			p.Name, fs.fn.Name, cur, arg),
+			p.Name, fnLabel(fs.fn), cur, arg),
 		help: fmt.Sprintf("convert one of the call values, or write `%s: i32` (or another type) to set the type", p.Name),
 	})
 }
@@ -408,13 +408,13 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 				return args[0], true
 			}
 		}
-	case "upper", "lower", "trim", "reverse", "repeat", "str", "read_line":
+	case "upper", "lower", "trim", "reverse", "repeat", "str", "read_line", "chr", "substr", "char_at":
 		return ast.StrType, true
 	case "contains", "starts_with", "ends_with":
 		return ast.BoolType, true
-	case "index_of", "len", "read_int":
+	case "index_of", "len", "read_int", "ord", "parse_int":
 		return ast.I32Type, true
-	case "read_f64":
+	case "read_f64", "parse_float":
 		return ast.F64Type, true
 	}
 	if _, ok := builtins[name]; ok {

@@ -62,11 +62,13 @@ var reservedNames = map[string]bool{
 	"exp": true, "upper": true, "lower": true, "trim": true, "reverse": true,
 	"repeat": true, "contains": true, "starts_with": true, "ends_with": true,
 	"index_of": true, "len": true, "str": true,
+	"char_at": true, "substr": true, "ord": true, "chr": true,
+	"parse_int": true, "parse_float": true, "strtoll": true,
 	"read_line": true, "read_int": true, "read_f64": true,
 }
 
 // Version is written into the generated C header comment.
-const Version = "1.1"
+const Version = "3.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -130,6 +132,14 @@ func Generate(prog *ast.Program) string {
 		g.pushScope()
 		for _, p := range fn.Params {
 			g.declare(p.Name, p.Type)
+		}
+		// Keep gcc quiet about parameters the function does not use. Library
+		// functions often keep a parameter for a regular API shape.
+		used := usedNames(fn.Body)
+		for _, p := range fn.Params {
+			if !used[p.Name] {
+				g.line("(void)%s;", cName(p.Name))
+			}
 		}
 		g.stmts(fn.Body.Stmts)
 		g.popScope()
@@ -216,6 +226,7 @@ var helperOrder = []string{
 	"concat", "fmt",
 	"upper", "lower", "trim", "reverse", "repeat",
 	"starts_with", "ends_with", "index_of",
+	"char_at", "substr", "ord", "chr", "parse_int", "parse_float",
 	"in_i32", "in_i64", "in_f64", "in_bool", "in_str",
 	"read_line", "read_int", "read_f64",
 	"min_i32", "min_i64", "min_f64", "max_i32", "max_i64", "max_f64",
@@ -363,6 +374,76 @@ static const char *strix_read_line(void) {
     return strtod(buf, NULL);
 }`,
 
+	"char_at": `static const char *strix_char_at(const char *s, int32_t i) {
+    size_t n = strlen(s);
+    if (i < 0 || (size_t)i >= n) return "";
+    char *out = (char *)malloc(2);
+` + oomCheck + `    out[0] = s[(size_t)i];
+    out[1] = '\0';
+    return (const char *)out;
+}`,
+
+	"substr": `static const char *strix_substr(const char *s, int32_t start, int32_t count) {
+    int64_t n = (int64_t)strlen(s);
+    if (start < 0) start = 0;
+    if (count < 0) count = 0;
+    if ((int64_t)start >= n) return "";
+    int64_t end = (int64_t)start + (int64_t)count;
+    if (end > n) end = n;
+    size_t len = (size_t)(end - (int64_t)start);
+    char *out = (char *)malloc(len + 1);
+` + oomCheck + `    memcpy(out, s + start, len);
+    out[len] = '\0';
+    return (const char *)out;
+}`,
+
+	"ord": `static inline int32_t strix_ord(const char *s) {
+    return s[0] == '\0' ? 0 : (int32_t)(unsigned char)s[0];
+}`,
+
+	"chr": `static const char *strix_chr(int32_t n) {
+    if (n < 0 || n > 255) return "";
+    char *out = (char *)malloc(2);
+` + oomCheck + `    out[0] = (char)n;
+    out[1] = '\0';
+    return (const char *)out;
+}`,
+
+	"parse_int": `static int32_t strix_parse_int(const char *s) {
+    long long v = strtoll(s, NULL, 10);
+    if (v > 2147483647LL) return 2147483647;
+    if (v < -2147483648LL) return -2147483648;
+    return (int32_t)v;
+}`,
+
+	"parse_float": `static inline double strix_parse_float(const char *s) {
+    const char *p = s;
+    char buf[64];
+    size_t n = 0;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '\f' || *p == '\v') p++;
+    if (*p == '+' || *p == '-') { if (n < 63) buf[n++] = *p; p++; }
+    int digits = 0;
+    while (*p >= '0' && *p <= '9') { if (n < 63) { buf[n++] = *p; digits++; } p++; }
+    if (*p == '.') {
+        if (n < 63) buf[n++] = *p;
+        p++;
+        while (*p >= '0' && *p <= '9') { if (n < 63) { buf[n++] = *p; digits++; } p++; }
+    }
+    if (digits == 0) return 0.0;
+    if (*p == 'e' || *p == 'E') {
+        const char *q = p + 1;
+        if (*q == '+' || *q == '-') q++;
+        if (*q >= '0' && *q <= '9') {
+            if (n < 63) buf[n++] = *p;
+            p++;
+            if (*p == '+' || *p == '-') { if (n < 63) buf[n++] = *p; p++; }
+            while (*p >= '0' && *p <= '9') { if (n < 63) buf[n++] = *p; p++; }
+        }
+    }
+    buf[n] = '\0';
+    return strtod(buf, NULL);
+}`,
+
 	"min_i32": `static inline int32_t strix_min_i32(int32_t a, int32_t b) { return a < b ? a : b; }`,
 	"min_i64": `static inline int64_t strix_min_i64(int64_t a, int64_t b) { return a < b ? a : b; }`,
 	"min_f64": `static inline double strix_min_f64(double a, double b) { return a < b ? a : b; }`,
@@ -452,7 +533,14 @@ func (g *Generator) signature(fn *ast.FnDecl) string {
 	if len(params) == 0 {
 		params = []string{"void"}
 	}
-	return fmt.Sprintf("static %s %s(%s)", cType(fn.RetType), cName(fn.Name), strings.Join(params, ", "))
+	// Library functions have a display name (like `math.gcd`). They are not
+	// static: a program often uses only some functions of a library, and
+	// non-static C functions never trigger unused-function warnings.
+	linkage := "static "
+	if fn.Display != "" {
+		linkage = ""
+	}
+	return fmt.Sprintf("%s%s %s(%s)", linkage, cType(fn.RetType), cName(fn.Name), strings.Join(params, ", "))
 }
 
 func (g *Generator) stmts(stmts []ast.Stmt) {
@@ -901,13 +989,13 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) == 1 {
 				return g.typeOf(x.Args[0])
 			}
-		case "upper", "lower", "trim", "reverse", "repeat", "str", "read_line":
+		case "upper", "lower", "trim", "reverse", "repeat", "str", "read_line", "char_at", "substr", "chr":
 			return ast.StrType
 		case "contains", "starts_with", "ends_with":
 			return ast.BoolType
-		case "index_of", "len", "read_int":
+		case "index_of", "len", "read_int", "ord", "parse_int":
 			return ast.I32Type
-		case "read_f64":
+		case "read_f64", "parse_float":
 			return ast.F64Type
 		}
 	}
@@ -1125,6 +1213,35 @@ func (g *Generator) binary(x *ast.BinaryExpr, parentPrec int) string {
 			rp = precAtom
 		}
 	}
+	// gcc -Wparentheses warns about a comparison used as the operand of
+	// another comparison, like `(a < 0) != (b < 0)`. Wrap those children.
+	isCmp := func(op string) bool {
+		switch op {
+		case "==", "!=", "<", "<=", ">", ">=":
+			return true
+		}
+		return false
+	}
+	// `x in text` also emits a C comparison (`strstr(...) != NULL`), so wrap
+	// it as a child of a comparison too.
+	cmpChild := func(e ast.Expr) bool {
+		b, ok := e.(*ast.BinaryExpr)
+		if !ok {
+			return false
+		}
+		if isCmp(b.Op) {
+			return true
+		}
+		return b.Op == "in" && g.typeOf(b.Right).Kind == ast.TypeStr
+	}
+	if isCmp(x.Op) {
+		if cmpChild(x.Left) {
+			lp = precAtom
+		}
+		if cmpChild(x.Right) {
+			rp = precAtom
+		}
+	}
 	// gcc -Wparentheses also warns about mixed bitwise and shift operands,
 	// like `a + b << c` or `a | b & c`. Wrap a mixed child to keep the C clear.
 	if x.Op == "&" || x.Op == "|" || x.Op == "^" || x.Op == "<<" || x.Op == ">>" {
@@ -1226,8 +1343,17 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		}
 	case "contains":
 		if len(x.Args) == 2 {
-			return "strstr(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ") != NULL"
+			// Keep the comparison in parentheses so `!contains(a, b)` and
+			// `contains(a, b) == false` work as one value.
+			return "(strstr(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ") != NULL)"
 		}
+	case "char_at", "substr", "ord", "chr", "parse_int", "parse_float":
+		g.need(x.Name)
+		var sargs []string
+		for _, a := range x.Args {
+			sargs = append(sargs, g.expr(a, 0))
+		}
+		return "strix_" + x.Name + "(" + strings.Join(sargs, ", ") + ")"
 	case "read_line", "read_int", "read_f64":
 		if len(x.Args) == 0 {
 			g.need(x.Name)

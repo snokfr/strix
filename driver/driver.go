@@ -8,6 +8,7 @@ import (
 	"strix/codegen"
 	"strix/diag"
 	"strix/lexer"
+	"strix/loader"
 	"strix/parser"
 )
 
@@ -29,13 +30,16 @@ func Run(file, src string) *Result {
 	afterLex := errs.Len()
 	prog := parser.Parse(file, toks, errs)
 	afterParse := errs.Len()
+	// Find and load libraries, rename their functions, and resolve
+	// `mod.fn(...)` calls before the semantic checks.
+	moduleParseBad := loader.Resolve(file, prog, errs)
 	check.Check(errs, prog)
 
 	res := &Result{
 		Tokens:   toks,
 		Program:  prog,
 		Errors:   errs,
-		LexParse: afterLex > 0 || afterParse > afterLex,
+		LexParse: afterLex > 0 || afterParse > afterLex || moduleParseBad,
 	}
 	// C can be generated when there were no lex or parse errors and the file
 	// has something to build. Checker errors alone still allow a debug build.

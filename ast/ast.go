@@ -147,9 +147,21 @@ func PosOf(e Expr) Pos {
 // Top-level statements run inside C main.
 type Program struct {
 	File    string
+	Uses    []*UseDecl
 	Structs []*StructDecl
 	Funcs   []*FnDecl
 	Stmts   []Stmt
+}
+
+// UseDecl is `use name` (a bundled library) or `use "file.st"` (a library
+// file). Name is the module name used in qualified calls like `name.fn(...)`.
+// IsPath is true for the string form; Raw is the file path as written.
+type UseDecl struct {
+	Pos     Pos
+	Name    string
+	NamePos Pos
+	Raw     string
+	IsPath  bool
 }
 
 // Param is one function parameter. Type is InvalidType when the type was
@@ -172,6 +184,9 @@ type FnDecl struct {
 	InferRet bool // true when there is no `-> type`: the return type comes from the `return` values
 	RetPos   Pos
 	Body     *BlockStmt
+	// Display is how the function is named in error messages. The module
+	// loader sets it for library functions (for example `math.gcd`).
+	Display string
 }
 
 // StructField is one field inside a struct declaration.

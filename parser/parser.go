@@ -6,6 +6,7 @@ package parser
 
 import (
 	"fmt"
+	"strings"
 
 	"strix/ast"
 	"strix/diag"
@@ -125,6 +126,10 @@ func (p *Parser) parseProgram() *ast.Program {
 				"remove the spaces before this line")
 		}
 		switch p.cur().Kind {
+		case lexer.USE:
+			if u := p.parseUse(); u != nil {
+				prog.Uses = append(prog.Uses, u)
+			}
 		case lexer.FN, lexer.DEF:
 			if fn := p.parseFn(); fn != nil {
 				prog.Funcs = append(prog.Funcs, fn)
@@ -152,6 +157,69 @@ func (p *Parser) parseProgram() *ast.Program {
 		p.skipNewlines()
 	}
 	return prog
+}
+
+// validModuleName reports whether s can be used as a library name in a
+// qualified call like `s.helper(...)`.
+func validModuleName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		ok := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (i > 0 && r >= '0' && r <= '9')
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// parseUse parses `use name` (a bundled library) or `use "path.st"` (a
+// library file). Library functions are called as `name.fn(...)`.
+func (p *Parser) parseUse() *ast.UseDecl {
+	u := &ast.UseDecl{Pos: p.next().Pos} // use
+	if p.at(lexer.STRING) {
+		tok := p.next()
+		path := decodeEscapes(tok.Text)
+		if strings.ContainsAny(path, "{}") {
+			p.errorAt(tok, "E0507", "a library path cannot contain `{` or `}`",
+				"write a plain path like `use \"lib/helpers.st\"`")
+			p.recover()
+			return nil
+		}
+		base := path
+		if i := strings.LastIndexAny(base, "/\\"); i >= 0 {
+			base = base[i+1:]
+		}
+		if !strings.HasSuffix(base, ".st") {
+			p.errorAt(tok, "E0507", fmt.Sprintf("library file `%s` must end with `.st`", path),
+				"write a library file name like `use \"helpers.st\"`")
+			p.recover()
+			return nil
+		}
+		u.IsPath = true
+		u.Raw = path
+		u.Name = strings.TrimSuffix(base, ".st")
+		u.NamePos = tok.Pos
+		if !validModuleName(u.Name) {
+			p.errorAt(tok, "E0507", fmt.Sprintf("library file name `%s` cannot be a module name", base),
+				"use letters, digits, and `_`, and do not start with a digit")
+			p.recover()
+			return nil
+		}
+		p.endStmt()
+		return u
+	}
+	name, ok := p.expect(lexer.IDENT, "E0507", "expected a library name after `use`",
+		"write `use math` for a bundled library, or `use \"helpers.st\"` for a file")
+	if !ok {
+		p.recover()
+		return nil
+	}
+	u.Name = name.Text
+	u.NamePos = name.Pos
+	p.endStmt()
+	return u
 }
 
 // parseType reads a type: i32, i64, f64, bool, str, [T], or a struct name.
@@ -427,6 +495,14 @@ func (p *Parser) parseBlock() *ast.BlockStmt {
 			p.skipNewlines()
 			continue
 		}
+		if p.at(lexer.USE) {
+			t := p.cur()
+			p.errorAt(t, "E0506", "`use` must be at the top level",
+				"move this `use` to the top of the file, outside every block and function")
+			p.recover()
+			p.skipNewlines()
+			continue
+		}
 		if p.at(lexer.STRUCT) {
 			t := p.cur()
 			p.errorAt(t, "E0221", "structs must be declared at the top level",
@@ -485,6 +561,11 @@ func (p *Parser) parseStmt() ast.Stmt {
 	case lexer.FN:
 		p.errorAt(t, "E0221", "functions must be declared at the top level",
 			"move this `fn` out of the block, to the top of the file")
+		p.recover()
+		return nil
+	case lexer.USE:
+		p.errorAt(t, "E0506", "`use` must be at the top level",
+			"move this `use` to the top of the file, outside every block and function")
 		p.recover()
 		return nil
 	case lexer.DEF:

@@ -12,20 +12,23 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
 	"strix/diag"
 	"strix/driver"
+	"strix/loader"
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "1.1.2"
+const version = "3.0.0"
 
-const usage = `strixc - the Strix compiler (v1.1)
+const usage = `strixc - the Strix compiler (v3.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
   strixc run <file.st>           compile and run it at once
+  strixc libs [group]            list the bundled libraries (python, cpp, cs)
 
 options:
   -o <name>     name of the output binary (default: the file name without .st)
@@ -49,6 +52,10 @@ func main() {
 func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer) int {
 	var input, out string
 	runMode, emitC, tokens, keepC, wantHelp, wantVersion := false, false, false, false, false, false
+
+	if len(args) > 0 && args[0] == "libs" {
+		return runLibs(args[1:], stdout, stderr)
+	}
 
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -187,6 +194,84 @@ func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer
 		out = strings.TrimSuffix(base, filepath.Ext(base))
 	}
 	return buildC(res.C, input, out, keepC, stdout, stderr)
+}
+
+// libraryGroups maps a group name to its folder and display label.
+var libraryGroups = []struct {
+	key, dir, label string
+}{
+	{"python", "python", "Python-inspired"},
+	{"cpp", "cpp", "C++-inspired"},
+	{"cs", "cs", "C#-inspired"},
+}
+
+// runLibs lists the bundled libraries. With no argument it shows all groups;
+// `python`, `cpp`, or `cs` shows one group.
+func runLibs(args []string, stdout, stderr io.Writer) int {
+	filter := ""
+	if len(args) > 1 {
+		fmt.Fprintln(stderr, "error: `strixc libs` takes at most one group name (python, cpp, or cs)")
+		return 2
+	}
+	if len(args) == 1 {
+		filter = strings.ToLower(args[0])
+		ok := false
+		for _, g := range libraryGroups {
+			if g.key == filter {
+				ok = true
+			}
+		}
+		if !ok {
+			fmt.Fprintf(stderr, "error: unknown library group `%s`; use python, cpp, or cs\n", args[0])
+			return 2
+		}
+	}
+	bases := loader.LibraryBases("")
+	total := 0
+	fmt.Fprintf(stdout, "Strix libraries (v%s)\n", version)
+	for _, g := range libraryGroups {
+		if filter != "" && g.key != filter {
+			continue
+		}
+		seen := map[string]bool{}
+		var names []string
+		for _, base := range bases {
+			dir := filepath.Join(base, "lib", g.dir)
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				continue
+			}
+			for _, e := range entries {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".st") {
+					continue
+				}
+				name := strings.TrimSuffix(e.Name(), ".st")
+				if !seen[name] {
+					seen[name] = true
+					names = append(names, name)
+				}
+			}
+		}
+		sort.Strings(names)
+		total += len(names)
+		fmt.Fprintf(stdout, "\n%s (%d):\n", g.label, len(names))
+		for i, name := range names {
+			if i > 0 && i%5 == 0 {
+				fmt.Fprintln(stdout)
+			}
+			if i%5 != 0 {
+				fmt.Fprint(stdout, "  ")
+			}
+			fmt.Fprint(stdout, name)
+		}
+		if len(names) > 0 {
+			fmt.Fprintln(stdout)
+		}
+	}
+	if filter == "" {
+		fmt.Fprintf(stdout, "\ntotal: %d libraries in lib/\n", total)
+	}
+	return 0
 }
 
 // printErrors shows every error with its source line, then the summary.

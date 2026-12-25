@@ -1,4 +1,4 @@
-# The Strix Guide (v1.1)
+# The Strix Guide (v3.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,8 +11,17 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v1.1, and the
+Every example in this guide was compiled and run with `strixc` v3.0, and the
 output shown is the real output.
+
+**New in v3.0:** libraries. Write `use math` at the top of a file, then call
+`math.gcd(48, 18)`. `strixc` comes with 160 libraries: 100 inspired by Python,
+30 by the C++ standard library, and 30 by C# / .NET. Use `strixc libs` to list
+them and see [LIBRARIES.md](LIBRARIES.md) for the full catalog. You can also
+load your own library file with `use "helpers.st"`. Section 21 explains
+libraries, modules, and the new library error codes E0500 to E0509. v3.0 also
+adds text tools (`char_at`, `substr`, `ord`, `chr`, `parse_int`,
+`parse_float`) in section 13.
 
 **New in v1.1:** functions and blocks in Python style. Write `fn fib(n):`
 with an indented body and no type notes; Strix works out the types. `fn` is
@@ -1482,6 +1491,54 @@ Good to know:
 - `part in text` does the same as `contains(text, part)`. `x in words` checks
   array items. See section 15.
 
+### Text positions, characters, and numbers
+
+Since v3.0 there are helpers to look inside text and to turn text into
+numbers. They are used a lot by the bundled libraries.
+
+| Call                   | Gives back | Example |
+|------------------------|------------|---------|
+| `char_at(s, i)`        | the character at position `i`, as one-character text; `""` when `i` is outside the text | `char_at("Strix", 0)` is `"S"` |
+| `substr(s, start, count)` | up to `count` characters starting at `start`; `""` when there is nothing there | `substr("Hello, Strix!", 7, 5)` is `"Strix"` |
+| `ord(s)`               | the code of the first character (`i32`); `0` for `""` | `ord("A")` is `65` |
+| `chr(n)`               | one-character text for a code from 1 to 255; `""` for 0 or other numbers | `chr(66)` is `"B"` |
+| `parse_int(s)`         | the whole number at the start of `s`, as `i32`; `0` when there is none | `parse_int("-17abc")` is `-17` |
+| `parse_float(s)`       | the decimal number at the start of `s`; `0.0` when there is none | `parse_float("2.5")` is `2.5` |
+
+```strix
+s = "Hello, Strix!"
+print(char_at(s, 0), char_at(s, 7), char_at(s, 99) == "")
+print(substr(s, 7, 5), substr(s, 0, 5), substr(s, 5, 100))
+print(ord("A"), chr(66))
+print(parse_int("42"), parse_int("-17abc"), parse_int("nope"))
+print(parse_float("2.5"), parse_float("nope"))
+```
+
+Output:
+
+```text
+H S true
+Strix Hello , Strix!
+65 B
+42 -17 0
+2.5 0
+```
+
+Good to know:
+
+- Positions count from 0. `char_at` and `substr` never crash: a bad position
+  gives `""`, and `substr` stops at the end of the text. A negative `start`
+  counts as 0; a negative `count` gives `""`.
+- `ord` and `chr` work with character codes 0 to 255 (one byte each).
+- `parse_int` reads the whole number at the start of the text. Spaces and a
+  `+` or `-` sign are fine. If the number is too big for `i32`, you get the
+  biggest `i32`: `2147483647` or `-2147483648`. `parse_int("nope")` is `0`.
+- `parse_float` reads the decimal number at the start of the text. Both
+  parsers stop at the first character that is not part of a number, so
+  `parse_int("-17abc")` is `-17`.
+- `!contains(s, part)` and `contains(s, part) == false` work too: the
+  comparison is one value, so `!` flips the whole answer.
+
 ### Input from the keyboard: `read_line`, `read_int`
 
 | Call          | Gives back |
@@ -1790,7 +1847,7 @@ x = 5 // a comment can also come after code.
 print(x)
 ```
 
-There are no `/* ... */` block comments in v1.1.
+There are no `/* ... */` block comments in Strix today. Use `//` on each line.
 
 ---
 
@@ -1904,6 +1961,49 @@ error[E0107]: tab in indentation is not allowed
 error: found 1 error in tab.st
 ```
 
+New error codes in v3.0 (libraries):
+
+| Code  | Meaning |
+|-------|---------|
+| E0500 | the library named by `use` cannot be found |
+| E0501 | `mod.fn(...)` uses a name that was not imported with `use mod`, or a plain call names a function of an imported library (write `mod.fn(...)`) |
+| E0502 | the library exists, but it has no function with that name |
+| E0504 | libraries import each other in a loop (a library cycle) |
+| E0505 | a library file has a top-level statement; libraries hold only `fn`, `use`, and structs |
+| E0506 | `use` is not at the top level of the file |
+| E0507 | a library file path does not end with `.st`, its file name cannot be a module name, or two library files have the same base name |
+| E0508 | a library function uses a built-in name such as `sqrt` or `len` |
+| E0509 | a library file cannot be read |
+
+Errors inside a library show the library file, its source line, and the caret.
+Example: `main.st` uses `badlib.st`, and `badlib.st` adds a whole number and
+text:
+
+```strix
+// badlib.st
+fn broken(x: i32) -> i32:
+    return x + "no"
+```
+
+```strix
+// main.st
+use "badlib.st"
+print(badlib.broken(1))
+```
+
+```text
+error[E0314]: cannot use `+` between `i32` and `str`
+ --> badlib.st:2:14
+  |
+2 |     return x + "no"
+  |              ^ help: `+` joins two `str` values; to mix text and numbers, write a string with `{...}`, like `"x = {x}"`, or use `str(x)`
+  |
+error: found 1 error in main.st
+```
+
+The code is in `badlib.st`, so the error points there. The last line names the
+program you asked `strixc` to compile. Section 21 shows more library errors.
+
 Exit codes: `0` means success, `1` means compile errors or C compile failed,
 `2` means wrong command line usage. With `strixc run`, the exit code is the
 exit code of your program.
@@ -1959,7 +2059,7 @@ big order
 
 ---
 
-## 20. Things Strix v1.1 does not do yet
+## 20. Things Strix v3.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -1980,8 +2080,226 @@ big order
 | `/* block comments */` | Use `//` on each line |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
-| Several `.st` files in one program | Keep the program in one file |
+| Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |
+| Two libraries with the same struct name | Rename one struct. Library structs share one global type name space |
+| Renaming an import (`use math as m`) | Use the library name as written: the name comes from `use` or from the file name |
+| Top-level code in a library file | Move the code into a `fn`. A library holds only `fn` declarations, `use` lines, and structs (E0505) |
+| A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
+| Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 160 libraries come with the compiler |
+| Network, file, or folder access in a program | The bundled libraries are pure computation and text helpers. `read_line` and `read_int` read the keyboard |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results |
+
+---
+
+## 21. Libraries and modules (v3.0)
+
+A **library** is a `.st` file with ready-made functions. A **module** is a
+library that your program loads with `use`. Write `use` at the top of your
+file, then call the functions with the module name in front.
+
+### Using a bundled library
+
+```strix
+use math
+use base64
+use cs_linq
+
+print(math.gcd(48, 18), math.isqrt(50))
+print(base64.encode("strix"))
+print(cs_linq.sum_to(100))
+```
+
+Output:
+
+```text
+6 7
+c3RyaXg=
+5050
+```
+
+- `use math` loads the bundled library named `math`.
+- `math.gcd(48, 18)` calls the function `gcd` from `math`. The library name
+  and the function name are joined with a dot.
+- `use` is a keyword. It must be at the top level of the file, outside every
+  function and block. A `use` inside a function or block is error E0506.
+- A library function must always be called with its module name. A bare call
+  like `gcd(12, 8)` does not find library functions; it only finds built-ins
+  and functions in your own file.
+
+`strixc` comes with **160 bundled libraries**:
+
+| Group | Count | Folder | Names |
+|-------|-------|--------|-------|
+| Python-inspired | 100 | `lib/python/` | plain names such as `math`, `json`, `base64` |
+| C++-inspired | 30 | `lib/cpp/` | names that start with `cpp_`, such as `cpp_algorithm` |
+| C#-inspired | 30 | `lib/cs/` | names that start with `cs_`, such as `cs_linq` |
+
+See [LIBRARIES.md](LIBRARIES.md) for the full catalog: what every library is a
+port of and the functions it gives you. The bundled libraries are **compact
+ports**: each gives a small, useful subset of the original library, in pure
+Strix. The hashing and cipher modules (for example `hashlib`, `hmac`,
+`secrets`, `cs_crypto`) are teaching subsets and are **not** safe for real
+security work.
+
+Python's `struct` module is named **`pystruct`** here, because `struct` is a
+Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
+
+### Your own library file
+
+Write `use "file.st"`, with the path in quotes. The module name is the file
+name without `.st`.
+
+```strix
+// helpers.st
+fn double(x: i32) -> i32:
+    return x * 2
+
+fn quadruple(x: i32) -> i32:
+    return double(double(x))
+```
+
+```strix
+// main.st
+use "helpers.st"
+print(helpers.double(5), helpers.quadruple(5))
+```
+
+Output:
+
+```text
+10 20
+```
+
+Inside a library, a function calls another function of the same library by
+its plain name (`double(double(x))`). A library can also use bundled libraries:
+write `use math` at its top, then call `math.gcd(...)`. Two libraries may have
+functions with the same name; each library has its own namespace.
+
+### Rules for library files
+
+- A library file holds only top-level `fn` declarations, `use` lines, and
+  `struct` declarations. Top-level statements (including `const` and `print`)
+  are error E0505. Move the code into a `fn`.
+- A library function cannot be named like a built-in (`sqrt`, `len`, `str`, ...).
+  Built-ins are always there without a library, so the name is refused with
+  E0508. Pick another name for the library function.
+- Give library functions type notes, or call them in the program so Strix can
+  work out the types. A library function that is never called and has no type
+  notes gets E0357 (parameter) or E0358 (return). Every bundled library
+  function has type notes.
+- Library functions follow the normal Strix rules. They cannot take or return
+  arrays, and they do not print. They see only their parameters and local
+  variables.
+- Structs from libraries share one global type name space with your program
+  and with other libraries, so struct names must be unique.
+- There is no import alias syntax: the module name comes from `use` or from
+  the file name.
+- Library functions are checked like every other function. Wrong types,
+  missing returns, and the other normal errors also apply inside a library.
+
+### Where `strixc` looks for libraries
+
+For `use name` (no quotes), `strixc` searches **library folders first**, then
+the plain folders:
+
+1. The `lib` folders: the folder of the file you compile, the current folder
+   and its parent folder, the folder named by the `STRIX_STD` environment
+   variable, and the compiler's folder. Under each of those, `strixc` checks
+   `lib`, `lib/python`, `lib/cpp`, and `lib/cs`.
+2. The plain folders themselves (the same base folders, without `lib`), so a
+   project can keep a library next to its code (`use helpers` finds
+   `helpers.st` beside your program).
+
+Library folders come first on purpose: in `examples/modules.st`, `use math`
+loads the bundled `lib/python/math.st`, not `examples/math.st` (a program with
+the same name that happens to sit beside it).
+
+For `use "file.st"` (with quotes), `strixc` looks next to the file that has
+the `use` line first, then in the same folders.
+
+To use your own library folder, set `STRIX_STD` before you run `strixc`:
+
+```bat
+set STRIX_STD=C:\my-strix-libs
+strixc app.st
+```
+
+In Git Bash or PowerShell the spelling is `STRIX_STD=/c/my-strix-libs` or
+`$env:STRIX_STD = "C:\my-strix-libs"`.
+
+### Listing the libraries: `strixc libs`
+
+```bash
+strixc libs
+```
+
+Shortened output (the real list has all 160 names):
+
+```text
+Strix libraries (v3.0.0)
+
+Python-inspired (100):
+argparse  array  arrow  base64  beautifulsoup
+binascii  bisect  bitarray  calendar  chardet
+... (all 100 names) ...
+
+C++-inspired (30):
+cpp_algorithm  cpp_bitset  cpp_charconv  cpp_chrono  cpp_cmath
+... (all 30 names) ...
+
+C#-inspired (30):
+cs_array  cs_bitconverter  cs_buffer  cs_char  cs_collections
+... (all 30 names) ...
+
+total: 160 libraries in lib/
+```
+
+`strixc libs python`, `strixc libs cpp`, and `strixc libs cs` show one group.
+An unknown group name prints an error and exits with code 2.
+
+### Library errors
+
+A missing library (E0500):
+
+```text
+error[E0500]: cannot find library `no_such_library`
+ --> missing.st:1:5
+  |
+1 | use no_such_library
+  |     ^^^^^^^^^^^^^^^ help: add `no_such_library.st` to a `lib` folder, or set `STRIX_STD` to your library folder
+  |
+error: found 1 error in missing.st
+```
+
+A function that a library does not have (E0502):
+
+```text
+error[E0502]: library `math` has no function `mean3`
+ --> wrongfn.st:2:12
+  |
+2 | print(math.mean3(1.0, 2.0, 3.0))
+  |            ^^^^^ help: check the name in docs/LIBRARIES.md, or look at the functions `math` defines
+  |
+error: found 1 error in wrongfn.st
+```
+
+A library cycle (E0504): `cycle_a.st` uses `cycle_b.st` and `cycle_b.st` uses
+`cycle_a.st`:
+
+```text
+error[E0504]: library cycle: cycle_a -> cycle_b -> cycle_a
+ --> cycle_b.st:1:5
+  |
+1 | use "cycle_a.st"
+  |     ^^^^^^^ help: remove one `use` line so libraries do not import each other in a loop
+  |
+error: found 1 error in cyc.st
+```
+
+Wrong types inside a library point at the library file. Errors about a library
+call use the module name you wrote, such as `math.gcd` in "`math.gcd` expects 2
+arguments, but 1 was given". The table of all library error codes (E0500 to
+E0509) is in section 18.
 
 ---
 
@@ -2155,11 +2473,12 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v1.1)
+strixc - the Strix compiler (v3.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
   strixc run <file.st>           compile and run it at once
+  strixc libs [group]            list the bundled libraries (python, cpp, cs)
 
 options:
   -o <name>     name of the output binary (default: the file name without .st)
@@ -2176,11 +2495,12 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 |------|--------------|
 | `<file.st>` | the program to compile. The name must end with `.st` |
 | `strixc run <file.st>` | compile in a temp folder and run the program at once. Input comes from the keyboard (stdin), output goes to the screen, and the exit code is the program's |
+| `strixc libs [group]` | list the bundled libraries: all 160, or one group (`python`, `cpp`, `cs`). Needs no `.st` file |
 | `-o <name>` | name of the output program (also accepted as `--output`) |
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 1.1.2` |
+| `--version` | print `strixc 3.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2193,7 +2513,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v1.1 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v3.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -2248,11 +2568,15 @@ or, when `go` is on PATH:
 go test ./... -timeout 180s
 ```
 
-There are 36 golden cases: 27 clean programs and 9 error files. The clean cases
-include `py_fn` (Python-style `fn` functions), `infer` (type inference), and
-`nested_if` (which `if` takes an `else` or `elif`); the error files include
+There are 38 golden cases: 29 clean programs and 9 error files. The clean cases
+include `py_fn` (Python-style `fn` functions), `infer` (type inference),
+`nested_if` (which `if` takes an `else` or `elif`), `modules` (using bundled
+libraries), and `text_tools` (the new text built-ins); the error files include
 `errors_py`, `errors_tab`, and `errors_def` (the hint that `def` is not Strix).
 `tests/infer_test.go` also checks a long chain of 320 `fn` functions.
+`tests/modules_test.go` checks the library catalog (at least 100 Python-inspired,
+30 C++-inspired, and 30 C#-inspired libraries), loads and compiles every
+library, and checks local libraries and the library error messages.
 
 What is where:
 
@@ -2261,7 +2585,8 @@ What is where:
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
 | `tests/infer_test.go` | generates a 320-deep chain of `fn` functions and checks that type inference reaches the top |
-| `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, and the build-anyway question |
+| `tests/modules_test.go` | checks the library catalog, loads and compiles all 160 libraries, checks local library files and library errors |
+| `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, and `strixc libs` |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 
@@ -2319,14 +2644,16 @@ has no color codes at all.
 | `main.go` | the `strixc` command: flags, errors on screen, call gcc |
 | `lexer/` | turns text into tokens (words and symbols) with line and column |
 | `ast/` | the tree that describes a program: expressions, statements, types |
-| `parser/` | turns tokens into the tree. Reports syntax errors and recovers |
+| `parser/` | turns tokens into the tree. Reports syntax errors and recovers; handles `use` lines and `mod.fn(...)` calls |
+| `loader/` | finds library files, loads them (including their own `use` lines), renames their functions, and resolves `mod.fn(...)` calls before checking |
 | `check/` | checks names, types, constants, returns, loops, structs, arrays; works out the types left out by `fn` (`check/infer.go`) |
 | `diag/` | the error list and the nice printer with lines and `^` marks |
 | `codegen/` | turns the tree into readable C |
 | `driver/` | runs the whole pipeline in order, keeps all errors |
+| `lib/` | the 160 bundled libraries: `lib/python/`, `lib/cpp/`, `lib/cs/` |
 | `examples/` | ready-to-run Strix programs to try |
 | `tests/` | the test cases and golden files |
-| `docs/` | this guide, the compile guide (`COMPILING.md`), and the old v0.1 plan |
+| `docs/` | this guide, the compile guide (`COMPILING.md`), the library catalog (`LIBRARIES.md`), and the old v0.1 plan |
 | `AGENT.md` | the project memory: status, decisions, error log, roadmap |
 
 To learn more about how the compiler is built, read `AGENT.md`.

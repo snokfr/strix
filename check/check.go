@@ -5,6 +5,7 @@ package check
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"strix/ast"
@@ -75,15 +76,48 @@ var builtins = map[string]builtin{
 	"len":         {name: "len", minArgs: 1, maxArgs: 1},
 	"str":         {name: "str", minArgs: 1, maxArgs: 1},
 
+	// Text helpers for libraries (v3.0).
+	"char_at":     {name: "char_at", minArgs: 2, maxArgs: 2},
+	"substr":      {name: "substr", minArgs: 3, maxArgs: 3},
+	"ord":         {name: "ord", minArgs: 1, maxArgs: 1},
+	"chr":         {name: "chr", minArgs: 1, maxArgs: 1},
+	"parse_int":   {name: "parse_int", minArgs: 1, maxArgs: 1},
+	"parse_float": {name: "parse_float", minArgs: 1, maxArgs: 1},
+
 	"read_line": {name: "read_line", minArgs: 0, maxArgs: 0},
 	"read_int":  {name: "read_int", minArgs: 0, maxArgs: 0},
 	"read_f64":  {name: "read_f64", minArgs: 0, maxArgs: 0},
+}
+
+// IsBuiltin reports whether name is a built-in function. Library modules may
+// not export a function with a built-in name.
+func IsBuiltin(name string) bool {
+	_, ok := builtins[name]
+	return ok
+}
+
+// fnLabel is the name of a function in error messages. Library functions
+// carry a qualified display name such as `math.gcd`.
+func fnLabel(fn *ast.FnDecl) string {
+	if fn.Display != "" {
+		return fn.Display
+	}
+	return fn.Name
+}
+
+// fnLabelLen is the length of the function name in the source line.
+func fnLabelLen(fn *ast.FnDecl) int {
+	if i := strings.LastIndex(fn.Display, "."); i >= 0 {
+		return len([]rune(fn.Display[i+1:]))
+	}
+	return len([]rune(fn.Name))
 }
 
 // Checker walks a Program and records errors in errs.
 type Checker struct {
 	errs       *diag.List
 	structs    map[string]*structInfo
+	badStructs map[string]bool // struct names with a duplicate declaration
 	structList []*structInfo
 	funcs      map[string]*ast.FnDecl
 	inferred   map[*ast.FnDecl]bool // functions that went through type inference
@@ -95,10 +129,11 @@ type Checker struct {
 // Check runs all semantic checks on prog.
 func Check(errs *diag.List, prog *ast.Program) {
 	c := &Checker{
-		errs:     errs,
-		structs:  map[string]*structInfo{},
-		funcs:    map[string]*ast.FnDecl{},
-		inferred: map[*ast.FnDecl]bool{},
+		errs:       errs,
+		structs:    map[string]*structInfo{},
+		badStructs: map[string]bool{},
+		funcs:      map[string]*ast.FnDecl{},
+		inferred:   map[*ast.FnDecl]bool{},
 	}
 	c.collectStructs(prog)
 	c.resolveStructFields()
@@ -155,9 +190,13 @@ func (c *Checker) lookup(name string) (varInfo, bool) {
 func (c *Checker) collectStructs(prog *ast.Program) {
 	for _, sd := range prog.Structs {
 		if prev, ok := c.structs[sd.Name]; ok {
+			help := fmt.Sprintf("the first `%s` is on line %d", sd.Name, prev.decl.NamePos.Line)
+			if prev.decl.NamePos.File != sd.NamePos.File && prev.decl.NamePos.File != "" {
+				help = fmt.Sprintf("the first `%s` is in %s on line %d; rename one of the structs", sd.Name, filepath.Base(prev.decl.NamePos.File), prev.decl.NamePos.Line)
+			}
 			c.errAt(sd.NamePos, len([]rune(sd.Name)), "E0404",
-				fmt.Sprintf("struct `%s` is already defined", sd.Name),
-				fmt.Sprintf("the first `%s` is on line %d", sd.Name, prev.decl.NamePos.Line))
+				fmt.Sprintf("struct `%s` is already defined", sd.Name), help)
+			c.badStructs[sd.Name] = true
 			continue
 		}
 		if _, ok := builtins[sd.Name]; ok {
@@ -309,8 +348,8 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 			// cause was reported already).
 			if c.inferred[fn] {
 				c.errAt(p.NamePos, len([]rune(p.Name)), "E0357",
-					fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`", p.Name, fn.Name),
-					fmt.Sprintf("call `%s` with a value in your code, or write `%s: i32`", fn.Name, p.Name))
+					fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`", p.Name, fnLabel(fn)),
+					fmt.Sprintf("call `%s` with a value in your code, or write `%s: i32`", fnLabel(fn), p.Name))
 			}
 			p.Type = ast.InvalidType
 			sig[i] = ast.InvalidType
@@ -334,7 +373,7 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 		rt, ok := c.resolveType(fn.RetType, fn.RetPos, 0)
 		if ok && rt.Kind == ast.TypeArray {
 			c.errAt(fn.RetPos, 1, "E0414",
-				fmt.Sprintf("function `%s` cannot return an array yet", fn.Name),
+				fmt.Sprintf("function `%s` cannot return an array yet", fnLabel(fn)),
 				"store the items in a variable, or use a struct")
 			ok = false
 		}
@@ -357,17 +396,17 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 	errsBeforeBody := c.errs.Len()
 	c.checkStmts(fn.Body.Stmts)
 	if fn.RetType.Kind != ast.TypeVoid && fn.RetType.Kind != ast.TypeInvalid && !alwaysReturns(fn.Body) {
-		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0410",
-			fmt.Sprintf("missing return: function `%s` returns `%s` but can reach the end without returning", fn.Name, fn.RetType),
-			fmt.Sprintf("add `return <value>` at the end of `%s`", fn.Name))
+		c.errAt(fn.NamePos, fnLabelLen(fn), "E0410",
+			fmt.Sprintf("missing return: function `%s` returns `%s` but can reach the end without returning", fnLabel(fn), fn.RetType),
+			fmt.Sprintf("add `return <value>` at the end of `%s`", fnLabel(fn)))
 	}
 	// A function whose return values had no clear type. Do not repeat it when a
 	// parameter is unresolved or the body already has errors: those explain it.
 	if fn.InferRet && fn.RetType.Kind == ast.TypeInvalid && c.inferred[fn] &&
 		unresolved == 0 && c.errs.Len() == errsBeforeBody {
-		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0358",
-			fmt.Sprintf("cannot tell the return type of `%s`", fn.Name),
-			fmt.Sprintf("add a return type: `fn %s(...) -> i32:`, or return values of a clear type", fn.Name))
+		c.errAt(fn.NamePos, fnLabelLen(fn), "E0358",
+			fmt.Sprintf("cannot tell the return type of `%s`", fnLabel(fn)),
+			fmt.Sprintf("add a return type: `fn %s(...) -> i32:`, or return values of a clear type", fnLabel(fn)))
 	}
 	c.pop()
 	c.inFn = nil
@@ -1107,6 +1146,14 @@ func (c *Checker) checkArrayLit(x *ast.ArrayLitExpr) (ast.Type, bool) {
 }
 
 func (c *Checker) checkStructLit(x *ast.StructLitExpr) (ast.Type, bool) {
+	if c.badStructs[x.TypeName] {
+		// The struct name is duplicated (E0404). Do not pile field errors from
+		// two different definitions on top of that error.
+		for _, f := range x.Fields {
+			c.checkValue(f.Value)
+		}
+		return ast.InvalidType, false
+	}
 	si, ok := c.structs[x.TypeName]
 	if !ok {
 		c.errAt(x.TypePos, len(x.TypeName), "E0406",
@@ -1181,6 +1228,7 @@ func (c *Checker) checkCall(x *ast.CallExpr) (ast.Type, bool) {
 }
 
 func (c *Checker) checkUserCall(x *ast.CallExpr, fn *ast.FnDecl) (ast.Type, bool) {
+	label := fnLabel(fn)
 	argTypes := make([]ast.Type, len(x.Args))
 	argOK := make([]bool, len(x.Args))
 	for i, a := range x.Args {
@@ -1192,7 +1240,7 @@ func (c *Checker) checkUserCall(x *ast.CallExpr, fn *ast.FnDecl) (ast.Type, bool
 	}
 	if len(x.Args) != len(fn.Params) {
 		c.errAt(x.Pos, len(x.Name), "E0351",
-			fmt.Sprintf("`%s` expects %s, but %d %s given", x.Name, argCount(len(fn.Params)), len(x.Args), wasWere(len(x.Args))),
+			fmt.Sprintf("`%s` expects %s, but %d %s given", label, argCount(len(fn.Params)), len(x.Args), wasWere(len(x.Args))),
 			"")
 		return fn.RetType, true
 	}
@@ -1206,7 +1254,7 @@ func (c *Checker) checkUserCall(x *ast.CallExpr, fn *ast.FnDecl) (ast.Type, bool
 		}
 		if !argTypes[i].Equal(want) {
 			c.errAt(a.ExprPos(), 1, "E0352",
-				fmt.Sprintf("argument %d of `%s` has type `%s`; expected `%s`", i+1, x.Name, argTypes[i], want),
+				fmt.Sprintf("argument %d of `%s` has type `%s`; expected `%s`", i+1, label, argTypes[i], want),
 				valueHint(argTypes[i], want))
 		}
 	}
@@ -1331,6 +1379,68 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 	case "read_int":
 		return ast.I32Type, true
 	case "read_f64":
+		return ast.F64Type, true
+	case "char_at":
+		if argTypes[0].Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`char_at` needs text first, found `%s`", argTypes[0]),
+				"write `char_at(text, 0)`")
+			return ast.InvalidType, false
+		}
+		if argTypes[1].Kind != ast.TypeI32 {
+			c.errAt(x.Args[1].ExprPos(), 1, "E0353",
+				fmt.Sprintf("the index of `char_at` must be `i32`, found `%s`", argTypes[1]),
+				"write a whole-number index, like `char_at(text, 0)`")
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "substr":
+		if argTypes[0].Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`substr` needs text first, found `%s`", argTypes[0]),
+				"write `substr(text, 0, 3)`")
+			return ast.InvalidType, false
+		}
+		for i := 1; i <= 2; i++ {
+			if argTypes[i].Kind != ast.TypeI32 {
+				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
+					fmt.Sprintf("argument %d of `substr` must be `i32`, found `%s`", i+1, argTypes[i]),
+					"write `substr(text, 0, 3)`")
+				return ast.InvalidType, false
+			}
+		}
+		return ast.StrType, true
+	case "ord":
+		if argTypes[0].Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`ord` needs text, found `%s`", argTypes[0]),
+				"write `ord(\"A\")`")
+			return ast.InvalidType, false
+		}
+		return ast.I32Type, true
+	case "chr":
+		if argTypes[0].Kind != ast.TypeI32 {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`chr` needs an `i32` number, found `%s`", argTypes[0]),
+				"write `chr(65)` for `\"A\"`")
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "parse_int":
+		if argTypes[0].Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`parse_int` needs text, found `%s`", argTypes[0]),
+				"write `parse_int(\"42\")`")
+			return ast.InvalidType, false
+		}
+		return ast.I32Type, true
+	case "parse_float":
+		if argTypes[0].Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`parse_float` needs text, found `%s`", argTypes[0]),
+				"write `parse_float(\"3.14\")`")
+			return ast.InvalidType, false
+		}
 		return ast.F64Type, true
 	case "min", "max":
 		a, bb := argTypes[0], argTypes[1]

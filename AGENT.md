@@ -13,14 +13,22 @@ Source files use the `.st` extension.
 
 - **Compiler host language:** Go 1.27.5 (`C:\Program Files\Go\bin\go.exe`)
 - **Backend:** Transpile `.st` to readable C, then compile with `gcc` 15.2.0 (MinGW-w64) and `-lm`.
-- **Current version:** `v1.1.2` (`strixc --version` prints `strixc 1.1.2`; C header says v1.1)
+- **Current version:** `v3.0.0` (`strixc --version` prints `strixc 3.0.0`; C header says v3.0)
 - **Repository:** `main` branch, public GitHub repo `https://github.com/snokfr/strix`
 - **User docs:**
   - `README.md` — short front page with quick start and links.
-  - `docs/GUIDE.md` — full language guide (v1.1). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names", and has a Python-style `fn` functions section. Every example was compiled and run.
-  - `docs/COMPILING.md` — the compile guide: how `strixc` calls gcc, flow diagram, flags, `run`, `--keep-c`, `--emit-c`, errors, recipes, troubleshooting, cheat sheet.
+  - `docs/GUIDE.md` — full language guide (v3.0). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names"; has Python-style `fn` functions, text tools (`char_at`, `substr`, `ord`, `chr`, `parse_int`, `parse_float`), and section 21 "Libraries and modules". Every example was compiled and run.
+  - `docs/COMPILING.md` — the compile guide: how `strixc` calls gcc, flow diagram, flags, `run`, `libs`, `--keep-c`, `--emit-c`, libraries and `STRIX_STD`, errors, recipes, troubleshooting, cheat sheet.
+  - `docs/LIBRARIES.md` — catalog of all 160 bundled libraries: origin, description, and exported function names for each module.
+  - `CHANGELOG.md` — release history (v3.0.0 at the top; entries for v1.1.2, v1.1.1, v1.1.0, v1.0.0, v0.9.0).
   - `build.cmd` — one-step Windows build of `strixc.exe`.
-- **What works now (v1.1):**
+- **What works now (v3.0):**
+  - Libraries and modules (`use` keyword, new in v3.0): `use math` loads a bundled library; `use "helpers.st"` loads a library file (next to the file that uses it, then library roots). Calls look like `math.gcd(48, 18)`; `mod.fn(args)` parses as a qualified call (`CallExpr.Module`). Library files hold only top-level `fn`, `use`, and `struct` declarations; top-level statements are E0505. Library functions may not use built-in names (E0508). The loader (`loader/loader.go`) parses each library, renames its functions to `strixm$<mod>$<fn>`, rewrites unqualified own-library calls and qualified `mod.fn` calls, and merges structs/functions into the main program before checking. Errors inside a library show the library file, its source line, and caret (`diag.Pos.File` + `diag.List.Sources`). Runtime errors (missing library E0500, not imported E0501, no such function E0502, cycle E0504, top-level statement E0505, `use` not top level E0506, bad path/name E0507, built-in name E0508, unreadable file E0509) are single diagnostics (broken modules become quiet placeholders). Library function errors use the display name (`math.gcd`), never `strixm_...`.
+  - Bundled standard library: **160 libraries** under `lib/` — 100 Python-inspired (`lib/python/`, plain names; Python `struct` port is `pystruct` because `struct` is a keyword), 30 C++-inspired (`lib/cpp/cpp_*.st`), 30 C#-inspired (`lib/cs/cs_*.st`). Each is a compact pure-Strix port (4-9 typed `fn` exports, no top-level statements, no printing). Modules with `f64` in an export name were renamed (`operator.apply_decimal`, `cpp_compare.cmp_decimal`). `strixc libs [python|cpp|cs]` lists them.
+  - New text built-ins (v3.0): `char_at(s, i) -> str` ("" outside), `substr(s, start, count) -> str` (clamped), `ord(s) -> i32` (first byte, 0 for ""), `chr(n) -> str` (1..255; 0 or other numbers gives ""), `parse_int(s) -> i32` (leading whole number, 0 if none, clamped to i32 range), `parse_float(s) -> f64` (decimal number, 0.0 if none). Codegen helpers in `helperDefs`; `strtoll` in `reservedNames`.
+  - Codegen fixes: `contains(a, b)` now returns a parenthesized comparison `(strstr(...) != NULL)` so `!contains(...)` and `contains(...) == false` work; comparison children of `==`/`!=`/`<`/`<=`/`>`/`>=` are parenthesized (`(3 < 5) != (5 < 3)` gives no gcc warning); library functions are emitted without `static` (unused-function warnings gone); unused parameters get `(void)param;` at the top of the C function (`codegen/names.go` `usedNames`).
+  - CLI: `strixc libs` lists the 160 libraries grouped (Python-inspired / C++-inspired / C#-inspired); `strixc libs python|cpp|cs` shows one group; bad group or extra args exit 2. Version 3.0.0.
+  - Examples (16): new `examples/modules.st`. Golden cases (38): new `cases/modules.st` and `cases/text_tools.st`; all 27 `.c` goldens regenerated (header v3.0 + `contains` parentheses). Tests: new `tests/modules_test.go` (catalog counts/headers, loads + compiles + runs all 100+30+30 libraries with no gcc warnings, local libraries incl. same function names and nested `use`, library error cases) and `TestCLILibs` in `main_test.go`.
   - Python-style variables: `x = 1` (type inferred), `x: i32 = 1` (explicit type), `x = 2` / `x += 1` (change), `const PI = 3.14`. No `let`, no `mut`.
   - Types: `i32`, `i64`, `f64`, `bool`, `str`, fixed-size arrays `[T]`, structs.
   - Functions use only `fn` (the original keyword). Python style: `fn name(params):` with an indented body (or one statement after `:`, or `{ ... }`). No type notes needed: parameter types come from the calls, and a `fn` with no `->` takes its return type from its `return` values (no value returns → void). Annotations still allowed (`fn avg(a: f64, b: f64) -> f64:`), but user docs use only whole-number notes like `fn add(a: i32, b: i32) -> i32:`; docs, examples and error hints never mention `f64` (v1.1.2, decision 58). Classic `fn name(a: i32, b: i32) -> i32 { ... }` unchanged. `def` is NOT Strix: it gives one error E0250 ("`def` is not Strix; functions use `fn`") and still parses the rest of the function so no other errors follow. Inference errors: E0355 (param called with two types), E0357 (param type unknown), E0358 (return type unknown).
@@ -37,9 +45,9 @@ Source files use the `.st` extension.
   - Input built-ins: `read_line() -> str`, `read_int() -> i32`, `read_f64() -> f64`.
   - `//` comments, hex literals, float literals.
   - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal (Windows consoles get VT processing turned on by `colorSupported`). Build-anyway prompt `[y/N]` for checker-only errors. Colors and prompt are tested in a REAL hidden Windows console (`console_windows_test.go`).
-  - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `--version`, `--help`.
+  - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `strixc libs [python|cpp|cs]`, `--version` (prints `strixc 3.0.0`), `--help`.
   - `strixc` always writes the C to a temp folder, calls gcc (`-Wall -Wextra -O2 <temp>/out.c -o out -lm`), and deletes the temp folder. `--keep-c` saves a copy; `--emit-c` prints C only.
-  - Tests: 36 golden cases (27 clean compiled+run warning-free, 9 error files), CLI tests (incl. `run`, `--keep-c`, piped output has no colors), prompt tests, real-console color+prompt test (`console_windows_test.go`), deep-inference test (`tests/infer_test.go`), lexer and diag tests.
+  - Tests: 38 golden cases (29 clean compiled+run warning-free, 9 error files; new `modules` and `text_tools`), `tests/modules_test.go` (catalog counts, all 160 libraries compile+run warning-free, local libraries, library errors), CLI tests (incl. `run`, `--keep-c`, `libs`, piped output has no colors), prompt tests, real-console color+prompt test (`console_windows_test.go`), deep-inference test (`tests/infer_test.go`), lexer and diag tests.
 - **Next step:** see Roadmap. Nothing is in progress.
 
 ### Confirmed decisions
@@ -115,6 +123,11 @@ v1.1 decisions (user request, 2026-12-25: simpler Python-style input/types/retur
 - **Q13. Terminal output:** ANSI colors in a real terminal only; open: add `--color=always|never|auto`?
 - **Q14.** Should `break`/`continue` also work with labels for nested loops? (Not yet.)
 - **Q15 (new).** Dynamic lists/maps, string split/join, array params/returns, freeing strings, nested arrays (for example `[[i32]]`)? Wait for the user.
+| 59 | Module system (v3.0.0). User asked for libraries + ports of 100 Python, 30 C++, 30 C# libraries, v3+, and a polished release. Design: `use name` (bundled) and `use "file.st"` (local path); calls via `mod.fn(...)`; library functions renamed `strixm$<mod>$<fn>` (non-static in C to avoid unused-function warnings); loader rewrites qualified calls and own-library calls; structs merge globally (unique names); library files hold functions/structs/use only. Library functions cannot share a builtin name (E0508). |
+| 60 | Library search: `LibraryBases` = dir of compiled file, cwd, cwd/.., `$STRIX_STD`, exe dir; `LibraryRoots` puts all `lib`, `lib/python`, `lib/cpp`, `lib/cs` roots first across all bases, then base dirs. Reason: a local `examples/math.st` hijacked `use math` and broke the bundled library. Bundled libs always win for plain names; local paths still work relative to the file. |
+| 61 | Bundled library scope: 160 compact working modules (4-9 typed pure functions each, no printing, no top-level statements), honest as "ported subsets" not full library rewrites. Python `struct` port renamed `pystruct` because `struct` is a Strix keyword. Exports named with `f64` were renamed `apply_decimal` (operator) and `cmp_decimal` (cpp_compare) so docs can keep hiding the type name. hashlib/hmac/secrets and cipher modules are non-cryptographic teaching subsets. |
+| 62 | New builtins: `char_at`, `substr`, `ord`, `chr`, `parse_int`, `parse_float`; codegen fixes: `contains(...)` wrapped in parens `(strstr(...) != NULL)` so `!contains` works; comparison operands that are comparisons wrapped (gcc `-Wparentheses`); unused params get `(void)p;` via `usedNames` walker (`codegen/names.go`); library funcs (`fn.Display != ""`) non-static. |
+| 63 | Version `3.0.0` (`strixc 3.0.0`), `codegen.Version = "3.0"` (C header v3.0); CLI `strixc libs [python|cpp|cs]`; docs updated (README, GUIDE section 21, COMPILING, new LIBRARIES.md catalog, new CHANGELOG.md); `f64` stays out of all user docs and `plan-v0.1.md`. |
 
 ---
 
@@ -123,19 +136,21 @@ v1.1 decisions (user request, 2026-12-25: simpler Python-style input/types/retur
 ```
 strix/
 ├── go.mod                 # module strix, go 1.27.5
-├── main.go                # CLI: strixc <file.st> | strixc run <file.st> | -o | --keep-c | --emit-c | --tokens | --version | --help
+├── main.go                # CLI: strixc <file.st> | strixc run <file.st> | strixc libs [python|cpp|cs] | -o | --keep-c | --emit-c | --tokens | --version | --help (v3.0.0)
 ├── tty_windows.go         # isTerminal + colorSupported (enables VT processing on a real console; NUL is not a tty)
 ├── tty_unix.go            # isTerminal + colorSupported for other systems
 ├── main_test.go           # CLI tests: usage, --version, --emit-c, --tokens, run, --keep-c, compile+error cases, piped output has no colors
 ├── main_prompt_test.go    # build-anyway prompt tests (n, Enter, no, empty, y) with simulated terminal stdin
 ├── console_windows_test.go # REAL hidden Windows console test: colors cell by cell + prompt n/y + debug build (needs gcc)
 ├── build.cmd              # Windows one-step build: finds Go, runs go build -o strixc.exe .
-├── README.md              # short front page (quick start + links)
+├── README.md              # short front page (quick start + links, v3.0.0)
+├── CHANGELOG.md           # release history (v3.0.0 at the top)
 ├── AGENT.md               # Project memory (this file)
 ├── .gitignore             # Ignores strixc, *.exe, temp files
 ├── docs/
-│   ├── GUIDE.md           # full v1.1 user guide (~2300 lines): syntax, `fn` styles/inference, examples, build system
-│   ├── COMPILING.md       # compile guide: how strixc calls gcc, flags, recipes, troubleshooting
+│   ├── GUIDE.md           # full v3.0 user guide (~2400 lines): syntax, `fn` styles/inference, text tools, section 21 libraries/modules, examples, build system
+│   ├── COMPILING.md       # compile guide: how strixc calls gcc, flags, libraries/STRIX_STD, recipes, troubleshooting
+│   ├── LIBRARIES.md       # catalog of all 160 bundled libraries (origin, description, exported functions)
 │   └── plan-v0.1.md       # old v0.1 plan (historical)
 ├── lexer/
 │   ├── token.go           # Kind, Token, keyword table (fn/elif/switch/case/step; DEF token only for the E0250 `def` hint; let/mut are NOT keywords)
@@ -155,27 +170,35 @@ strix/
 │   ├── diag.go            # Pos, Diag, List, Format, Summary
 │   └── diag_test.go
 ├── codegen/
-│   └── codegen.go         # AST -> readable C, helpers only when used, v1.1 header
+│   ├── codegen.go         # AST -> readable C, helpers only when used, v3.0 header, library fns non-static, `(void)param;` for unused params, parens fixes
+│   └── names.go           # usedNames walker for unused-parameter `(void)` suppression
+├── loader/
+│   └── loader.go          # module loader: find/parse/merge libraries, rename fns strixm$<mod>$<fn>, rewrite calls, E0500-E0509
+├── lib/
+│   ├── python/            # 100 Python-inspired libraries (plain names; pystruct = Python struct)
+│   ├── cpp/               # 30 C++-inspired libraries (cpp_*.st)
+│   └── cs/                # 30 C#-inspired libraries (cs_*.st)
 ├── driver/
-│   └── driver.go          # Run(): lex -> parse -> check -> codegen, CanBuild rule
-├── examples/              # 15 programs: hello, loop, fib, math, strings, arrays, structs, logic,
-│                          # break_continue, switch, step, bitwise, word_tools, guess (interactive), python_style
+│   └── driver.go          # Run(): lex -> parse -> loader.Resolve -> check -> codegen, CanBuild rule
+├── examples/              # 16 programs: hello, loop, fib, math, strings, arrays, structs, logic,
+│                          # break_continue, switch, step, bitwise, word_tools, guess (interactive), python_style, modules
 └── tests/
     ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run (-lm), or golden errors
     ├── infer_test.go      # generated 320-deep `fn` chain: inference must resolve every return type
-    └── cases/             # 36 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
+    ├── modules_test.go    # library catalog, all 160 libraries compile+run warning-free, local libraries, library errors
+    └── cases/             # 38 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
                            # arrays, structs, strings, strings2, builtins, math2, numbers64, compound,
                            # constants, shadow, switch, step, bitwise, in_op, input, scope_fn, range_eval,
-                           # py_fn, infer, nested_if
+                           # py_fn, infer, nested_if, modules, text_tools
                            # + error files: errors_semantic, errors_parse, errors_break, errors_structs,
                            # errors_more, errors_scope, errors_py, errors_tab, errors_def
 ```
 
 ---
 
-## 3. Language Specification (v1.1)
+## 3. Language Specification (v3.0)
 
-Keywords: `fn return if elif else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
+Keywords: `fn return if elif else while for in step break continue print const struct switch case true false i32 i64 f64 bool str use`
 (`let` and `mut` are NOT keywords; using them gives hint E0250. `def` is NOT a function keyword: the lexer still makes a DEF token only so the parser can give the E0250 hint "`def` is not Strix; functions use `fn`" and then parse the function normally. `str(x)` is parsed specially because `str` is a keyword.)
 
 ### Variables
@@ -298,9 +321,28 @@ for n in nums { print(n) }
 - `str(x)`: i32 `%d`, i64 `%lld`, f64 `%g`, bool `"true"`/`"false"`, str unchanged.
 - String functions: `upper(s)`, `lower(s)`, `trim(s)`, `reverse(s)` -> str; `repeat(s, n)` -> str; `contains(s, part)`, `starts_with(s, prefix)`, `ends_with(s, suffix)` -> bool; `index_of(s, part)` -> i32 (-1 if not found).
 
+### Libraries and modules (v3.0)
+```strix
+use math
+use base64
+use "helpers.st"
+
+print(math.gcd(48, 18))     // 6
+print(base64.encode("strix")) // c3RyaXg=
+print(helpers.double(5))    // 10
+```
+- `use` is a keyword and a top-level declaration (in a function/block: E0506). Forms: `use name` (bundled library, identifier not a keyword) or `use "file.st"` (path ending in `.st`; module name is the file's base name and must be a valid identifier, else E0507). Paths are tried relative to the file that has the `use`, then cwd, then library roots. Bundled names are looked up in `lib`, `lib/python`, `lib/cpp`, `lib/cs` under each base (dir of compiled file, cwd, cwd/.., `$STRIX_STD`, exe dir) first, then the base dirs themselves. `STRIX_STD` adds a library folder.
+- Calls: `mod.fn(args)` only (qualified). Inside a library, plain calls to its own functions work; main-file plain calls to library functions are E0501 (use `mod.fn`). Calling a fn on an unimported name `x.f()` is E0501. `mod.fn` as a value (not a call) or `mod.field` on a struct variable: struct field access still works because `.field` is not parsed as a module; only `ident.ident(` becomes `CallExpr.Module`; a module used without a call is E0501/E0502 style parser error.
+- Library files: top-level `fn`, `struct`, `use` only. Top-level statements are E0505 (functions are checked as normal functions, no implicit `main`). Library fn names cannot be built-in names (E0508). Library functions need explicit parameter/return types unless inference can resolve them from calls made inside the loaded program (calls through `mod.fn` are visible to inference; untyped uncalled exports give E0357/E0358, so all bundled libraries use explicit types).
+- Names: each library has its own namespace for functions (`strixm$<mod>$<fn>` in C); main-program functions keep plain names; two libraries may define the same fn name. Structs from libraries share one global type namespace (duplicate struct names across libraries are E0404/E0401).
+- Errors: E0500 missing library (help says where it looks: next to the using file, or a `lib` folder / `STRIX_STD`), E0501 not imported / unqualified library call (message names the library and the right `mod.fn(...)` spelling), E0502 no such function (help points at docs/LIBRARIES.md and the library's own functions), E0504 cycle (chain shown), E0505 top-level statement, E0506 `use` not top level, E0507 bad path/file name, E0508 built-in name, E0509 unreadable file. Errors inside a library show the library file path, its source line, and caret; call-site errors show the library function as `mod.fn` (via `FnDecl.Display` / `fnLabel`, e.g. `math.gcd`). One root error produces one diagnostic: a library that fails to load or parse becomes a quiet placeholder.
+- Search order detail: `libraryRoots` puts `lib`, `lib/python`, `lib/cpp`, `lib/cs` under every base before the plain base dirs, so `use math` finds the bundled `lib/python/math.st` even when cwd has a local `math.st`. Local libraries should be loaded by relative path (`use "lib/math.st"`) or by a name that is not a bundled library.
+- Bundled catalog: 160 libraries — 100 Python-inspired in `lib/python/` (plain names, e.g. `math`, `json`, `base64`, `datetime`, `re`, `numpy`, `pandas`, `requests`; Python's `struct` port is `pystruct`), 30 C++-inspired in `lib/cpp/` (`cpp_algorithm`, ..., all `cpp_*`), 30 C#-inspired in `lib/cs/` (`cs_math`, ..., all `cs_*`). All are compact pure-Strix subsets with 4-9 typed `fn` exports, no top-level statements, no printing, no `use` inside unless needed (`lib/python/statistics.st` uses `math`). `hashlib`, `hmac`, `secrets` and cipher-like modules are teaching subsets, not real cryptography. `strixc libs` lists them; `docs/LIBRARIES.md` is the catalog.
+
 ### Built-ins
 - Numbers: `abs(x)` → same type; `min(a, b)`, `max(a, b)` → same numeric type (literal adapts to i64); `sqrt(x)`, `floor(x)`, `ceil(x)`, `round(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `log(x)`, `log2(x)`, `log10(x)`, `exp(x)` → f64 (need f64); `pow(a, b)` → f64 (needs two f64).
 - Text: `len(x)` → i32 (arrays and str); `str(x)` → str; `upper`, `lower`, `trim`, `reverse`, `repeat`, `contains`, `starts_with`, `ends_with`, `index_of` (above).
+- Text tools (v3.0): `char_at(s, i)` → one-character str (`""` when i < 0 or i >= len; i is i32); `substr(s, start, count)` → str (clamped, `""` when count <= 0 or start out of range; both i32); `ord(s)` → i32 (first byte as unsigned char, 0 for `""`); `chr(n)` → str (one byte for 1..255; 0 or other numbers gives `""`; n is i32); `parse_int(s)` → i32 (optional spaces/sign, leading digits; 0 if none; clamps to i32 limits via `strtoll`); `parse_float(s)` → f64 (scans decimal syntax: optional spaces/sign, digits, one `.`, optional exponent; `0.0` if there are no digits; then `strtod`; so hex/inf/nan give 0.0). Implemented as C helpers in `helperDefs` + `checkBuiltin`/`infer`/`typeOf` cases.
 - Input: `read_line()` → str ("" at end of input), `read_int()` → i32 (0 at end of input or bad text), `read_f64()` → f64 (0.0). Each call reads one line.
 
 ### Example program (v1.1, Python style)
@@ -363,7 +405,10 @@ build.cmd
 "/c/Program Files/Go/bin/go.exe" build -o strixc.exe .
 
 # Version and help
-./strixc.exe --version          # strixc 1.1.2
+./strixc.exe --version          # strixc 3.0.0
+./strixc.exe libs               # list all 160 bundled libraries
+./strixc.exe libs python        # also: cpp, cs
+./strixc.exe examples/modules.st -o modules_demo && ./modules_demo.exe
 ./strixc.exe --help
 
 # Compile to hello.exe
@@ -382,8 +427,11 @@ printf '5\n7\n' | ./strixc.exe run examples/guess.st
 # Dump tokens
 ./strixc.exe examples/loop.st --tokens
 
-# All tests (unit + golden C + compiled output + CLI + prompt)
-"/c/Program Files/Go/bin/go.exe" test ./... -timeout 180s
+# All tests (unit + golden C + compiled output + CLI + prompt + 160 library compiles)
+"/c/Program Files/Go/bin/go.exe" test ./... -timeout 300s
+
+# Only the library tests (catalog, all libs compile+run, local libs, error cases)
+"/c/Program Files/Go/bin/go.exe" test ./tests -run 'TestLibrary|TestAllLibraries|TestLocalLibraries' -v
 
 # Rewrite golden files (tests/cases/*.c) after an intended codegen change
 STRIX_UPDATE=1 "/c/Program Files/Go/bin/go.exe" test ./tests/
@@ -400,11 +448,22 @@ STRIX_UPDATE=1 "/c/Program Files/Go/bin/go.exe" test ./tests/
 ## 5. Architecture & Coding Conventions
 
 ### Pipeline (`driver/driver.go`)
-`lexer.Lex` → `parser.Parse` → `check.Check` → (if `CanBuild`) `codegen.Generate`.
-Every stage appends to one `*diag.List`. No stage stops at the first error.
-`CanBuild` = no lex/parse errors AND at least one struct, function, or statement.
+`lexer.Lex` → `parser.Parse` → `loader.Resolve` → `check.Check` → (if `CanBuild`) `codegen.Generate`.
+Every stage appends to one `*diag.List`; `diag.Pos` has a `File` field and `diag.List.Sources` maps file → source text so errors in libraries show their own file, line and caret. `Add` fills an empty `Pos.File` with the main file; `AddSource` registers library source. `List.Format` sorts main-file errors first, then by file/line/col. No stage stops at the first error.
+`CanBuild` = no lex/parse errors (including parse errors inside libraries) AND at least one struct, function, or statement. `loader.Resolve` runs even when parse errors exist: it is skipped only for invalid main-file parse, and broken library modules add their parse errors to the same list without cascading E0502s.
 Checker errors only → C is generated → prompt `Build anyway? [y/N]`.
 Any lex/parse error → no C, no prompt, exit 1.
+`driver.LexParse` (used by `--tokens`) runs lexer + parser + loader parse of each library so parse errors in libraries show up there too.
+
+### Loader (`loader/loader.go`)
+`Resolve(mainFile string, prog *ast.Program, errs *diag.List) bool` runs before checking. Steps:
+1. `LibraryBases` = dir of compiled file, cwd, cwd/.., `$STRIX_STD` (if set), exe dir. `LibraryRoots` puts all `lib`, `lib/python`, `lib/cpp`, `lib/cs` roots first across all bases, then the plain base dirs (so bundled libraries win over a local `examples/math.st`; local libs still resolve by file name or `use "file.st"`).
+2. For each `UseDecl`: `findFile` (bundled name → roots; path → relative to using file, cwd, roots). Missing → E0500; unreadable → E0509.
+3. Parse library once (cache by absolute path); parse errors reported with the library file, module becomes a `broken` placeholder (its functions are not loaded; calls to it do not cascade). Cycles → E0504 with the chain `a -> b -> a`.
+4. Recursively resolve libraries' own `use` lines first.
+5. Validate library items: only `fn`/`struct`/`use` (top-level statement E0505); library fn names cannot equal a builtin (E0508; `check.IsBuiltin`), operator/non-call fields not allowed. Struct names must not clash across libraries (E0401 from checker after merge). `use` inside a function/block is E0506 in the parser; path module name rules (`.st` suffix, identifier name) E0507.
+6. Rename every library fn to `strixm$<mod>$<fn>` and set `Display = "<mod>.<fn>"`; rewrite all statements/expressions in the main program and in libraries: `mod.fn(...)` → renamed call (unknown module: E0501; unknown function: E0502; unqualified main call to an imported library function: E0501 with the `mod.fn` spelling), unqualified call inside a library → that library's own fn if any (else left for builtin/global lookup). Rewriter covers `StringLitExpr.Parts`, nested calls, assignments, returns, conditions, array/struct literals, switch cases, ranges, print args. Main program keeps plain calls for its own functions/builtins; a main-program call to a library function without `mod.` is E0501 ('not imported' hint: write `mod.fn`).
+7. Structs from all libraries are appended to `prog.Structs`; functions appended to `prog.Funcs`. Main top-level statements stay in `main`.
 
 ### Types (`ast/ast.go`)
 `Type{Kind, Elem *Type, Len int, Name string}` with `I32Type`, `I64Type`, `F64Type`, `BoolType`,
@@ -476,6 +535,15 @@ check each function → check top-level statements in `main` scope.
 | E0358 | cannot infer the return type of a `fn`: return values exist but their type is unknown |
 | E0250 | `def` was used for a function (also `let`/`mut` hints): write `fn name(...)` |
 | E0401–E0409 | duplicate function/builtin/struct clash, duplicate param, duplicate variable, duplicate struct, cycle, unknown struct, duplicate field, duplicate field in value, missing field |
+| E0500 | library named by `use` cannot be found (help says where it was looked up; for file paths it shows the folder it searched from) |
+| E0501 | module not imported: `x.f()` where `x` is not a loaded module, or unqualified call to a library function from the main file |
+| E0502 | library has no function with that name (help: similar name if close) |
+| E0504 | library cycle: `a -> b -> a` |
+| E0505 | top-level statement in a library file (only `fn`, `struct`, `use` allowed) |
+| E0506 | `use` is not at the top level of a file (inside function/block) |
+| E0507 | bad library path or file name: `use "file"` needs `.st`; module name must be an identifier, not a keyword |
+| E0508 | library function has a built-in name (loader check; builtins live in one global namespace) |
+| E0509 | library file exists but cannot be read |
 | E0410 | missing return on some path (switch with else counts if all arms return) |
 | E0412–E0414 | struct needs a field, field cannot be an array, no array params/returns |
 
@@ -483,17 +551,19 @@ Lexer: E0101–E0106 (bad char, empty hex, letter after number, unknown escape, 
 Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249), plus v1.1: E0220 (no `:`/`{` after `if`/`while`/`for`), E0255 (missing indented body after `:`), E0256 (unexpected indent: top level col > 1, or line more indented than the block), E0257 (`elif` without `if`), E0258 (`else`/`elif` not lined up with its `if`, or no matching `if`), E0221 for `fn` inside a block, E0250 `def` hint (also `let`/`mut`).
 
 ### Diagnostics (`diag/`)
-Deterministic output: errors sorted by line/col, exact duplicates removed, caret spans clamped to the line,
+Deterministic output: main-file errors first, then library errors by file and line/col, exact duplicates removed, caret spans clamped to the line; each error prints its own file (`--> file:line:col`) and source line from `Sources` (loader registers library source via `AddSource`),
 gutter width from the biggest line number. `Format(color)` prints `error[CODE]: msg`, `--> file:line:col`,
 source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the writer is a real terminal and
 `NO_COLOR` is unset.
 
 ### Codegen (`codegen/codegen.go`)
-- Header comment `// Generated by Strix v1.1 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdarg/stdio/string/stdlib/ctype/math.
+- Header comment `// Generated by Strix v3.0 from <file>. Do not edit by hand.`, includes stdint/stdbool/stdarg/stdio/string/stdlib/ctype/math.
 - Struct types emitted `typedef struct Name { ... } Name;` in dependency order.
-- Helpers are emitted only when used (`g.need("name")`; `helperOrder` + `helperDefs` map, `static`/`static inline`): `concat`, `fmt` (`strix_str_format`, vsnprintf into a malloc'd copy), `upper`, `lower`, `trim`, `reverse`, `repeat`, `starts_with`, `ends_with`, `index_of`, `in_i32/i64/f64/bool/str`, `read_line`, `read_int`, `read_f64`, `min_i32/i64/f64`, `max_i32/i64/f64`. Helpers use `fputs`/`exit` on out-of-memory via the shared `oomCheck` text.
+- Helpers are emitted only when used (`g.need("name")`; `helperOrder` + `helperDefs` map, `static`/`static inline`): `concat`, `char_at`, `substr`, `ord`, `chr`, `parse_int`, `parse_float`, `fmt` (`strix_str_format`, vsnprintf into a malloc'd copy), `upper`, `lower`, `trim`, `reverse`, `repeat`, `starts_with`, `ends_with`, `index_of`, `in_i32/i64/f64/bool/str`, `read_line`, `read_int`, `read_f64`, `min_i32/i64/f64`, `max_i32/i64/f64`. Helpers use `fputs`/`exit` on out-of-memory via the shared `oomCheck` text.
 - Function prototypes, then `int main(void)` with top-level statements and `return 0;`, then function bodies. 4-space indent.
-- `cName` renames anything in `reservedNames` (C keywords, libc names used, and ALL Strix built-in names) with `_st`.
+- Library functions (`FnDecl.Display != ""`, set by the loader) are emitted without `static` so unused library functions give no `-Wunused-function` warning. Main-program functions stay `static`.
+- Unused parameters: `usedNames(fn)` (in `codegen/names.go`) walks the body (all statements/expressions, including interpolation parts) and emits `(void)param;` for each declared parameter never read. This keeps every generated file warning-free under `-Wall -Wextra`.
+- `cName` renames anything in `reservedNames` (C keywords, libc names used including `strtoll`/`strtod`, and ALL Strix built-in names) with `_st`. Strix builtins are in one global namespace with main functions; library functions are named `strixm$<mod>$<fn>` so they never clash with C names.
 - `x = v` with a new name in codegen's own scope stack emits a declaration (mirrors the checker).
 - Struct literals `(Point){ .x = 1, .y = 2 }`; array literals `(int32_t[]){1, 2, 3}` (or `const char *[]` for str), `{...}` in declarations.
 - `for i in a..b`: ALWAYS wrapped in `{ ... }` with temps `__startN = a; __endN = b;` captured once. Without step: `for (int32_t i = __startN; i < __endN; i++)`. With `step`: temp `__stepN`, condition `(__stepN > 0 ? i < __endN : i > __endN)` (`<=`/`>=` for inclusive), update `i += __stepN`.
@@ -501,10 +571,13 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `switch`: zero cases → `(void)(expr);` then else block if any. Otherwise `{ T __swN = expr; if (...) { } else if (...) { } else { } }`; conditions `__swN == v` or `strcmp(__swN, v) == 0` joined with `||` for multi-value cases; each case body in its own C block and scope.
 - `print`: one `printf`; text parts escaped (C escapes, `%` doubled); expr parts: i32 `%d` (default), i64 `%lld` with `(long long)(x)`, f64 `%g`, bool `%s` with `(x ? "true" : "false")`, str `%s`. Always `\n`.
 - Strings with interpolation (`toStrExpr`/`interpString`): text → `quoteCString`; expr → `strix_str_format("%d"/"%lld"/"%g", ...)`, bool → ternary, str → as is; pieces joined left-to-right with `strix_str_concat` (helper flags set as needed).
+- `contains(a, b)` → `(strstr(a, b) != NULL)` (outer parens so `!contains(...)` and `contains(...) == false` work).
+- Children of a comparison (`== != < <= > >=`) that are themselves comparisons (for example `(3 < 5) != (5 < 3)`) are wrapped in parentheses: gcc `-Wparentheses` warns about comparison chains even though C precedence is correct.
 - `in`: `part in text` → `strstr(text, part) != NULL`; array → `strix_in_<kind>(item, arr, len)` with kind from the array's item type; `len` from `typeOf(right).Len`.
 - str `== != < <= > >=` → `strcmp(a, b) OP 0`.
 - Precedence constants `precOr 4 … precMul 13, precUnary 14, precAtom 15` mirror C. Unary operand gets `precUnary+1`. `&&` inside `||` gets wrapped. Mixed bitwise/shift children (`& | ^ << >>`) of a different op get wrapped (`l.Op != x.Op` → precAtom) to avoid gcc `-Wparentheses`.
-- Built-ins: `abs` → `abs`/`llabs`/`fabs`; f64 math → C function directly; `min/max` → helper with kind i64 if either arg is i64, else f64 if either is f64, else i32; `len` → constant for arrays, `(int32_t)strlen(x)` for str; `str` → `toStrExpr`; string funcs → helper or `strstr(...) != NULL` for `contains`; `read_*` → helpers.
+- Built-ins (v3.0 additions): `char_at`, `substr`, `ord`, `chr` → `strix_char_at`/`strix_substr`/`strix_ord`/`strix_chr`; `parse_int` → `strix_parse_int` (strtoll, clamped to i32); `parse_float` → `strix_parse_float` (strtod). `contains` keeps its parenthesized `strstr` form.
+- Built-ins (older): `abs` → `abs`/`llabs`/`fabs`; f64 math → C function directly; `min/max` → helper with kind i64 if either arg is i64, else f64 if either is f64, else i32; `len` → constant for arrays, `(int32_t)strlen(x)` for str; `str` → `toStrExpr`; string funcs → helper or `strstr(...) != NULL` for `contains`; `read_*` → helpers.
 - `typeOf` mirrors the checker on well-typed programs (declarations, printing, helpers, `.len`, built-ins): BinaryExpr boolean ops incl. `in`; StringLitExpr → str; unary `!` bool else operand type; new built-in return types.
 - gcc is called with `-Wall -Wextra -O2 <c> -o <out> -lm`.
 
@@ -512,15 +585,21 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `run(args, stdin, stdinTTY, stdout, stderr)` is testable in-process.
 - `strixc run` is only recognized as the first argument. In run mode: parse/check → prompt if checker errors and tty → `runBuilt` compiles in temp and runs with `exec.Command`, `Stdin = stdin`, returning `ExitError.ExitCode()`. On Windows the temp exe path gets `.exe`.
 - `buildC(..., keepC bool, ...)`: temp dir + gcc; if `keepC`, also writes `<out>.c` and prints `kept C in <out>.c`; success prints `compiled <in> -> <out>`.
+- `strixc libs [group]`: `runLibs` reads `lib/python`, `lib/cpp`, `lib/cs` under the repo/exe folder (uses `loader.LibraryBases`/`LibraryRoots`), prints groups (`Python-inspired (100)`, `C++-inspired (30)`, `C#-inspired (30)`), or one filtered group; counts come from the files; unknown group/extra args → error + exit 2. `strixc --version` → `strixc 3.0.0`; usage header `strixc - the Strix compiler (v3.0)`.
+- Exit codes: 0 ok, 1 compile/run failure or errors, 2 bad CLI use (unknown flag, missing file, bad `libs` group).
 
-### Known limitations (v1.1)
+### Known limitations (v3.0)
 - Strings made with `+`, interpolation, `str(x)`, string functions, and `read_line` are never freed (documented). No automatic memory management.
 - A string inside `{...}` interpolation cannot contain quote marks.
 - `print("..." + x)` is not allowed: use `{x}` or `str(x)`.
 - `flags & 1 != 0` needs parentheses: `(flags & 1) != 0` (C precedence).
 - Struct literals are not allowed directly in `if`/`while`/`for` headers.
 - No array parameters/returns, no whole-array copies, no arrays as struct fields, no nested arrays, no bounds checks, no `in` on arrays of structs.
-- No `u32`/`u64`/`f32`; no `switch` with ranges (`case 1..5`); no `not in`; no `++`/`--`; no maps, tuples, closures, generics, modules, or multiple files.
+- No `u32`/`u64`/`f32`; no `switch` with ranges (`case 1..5`); no `not in`; no `++`/`--`; no maps, tuples, closures, or generics.
+- Libraries (v3.0) are flat: `use name`/`use "file.st"` only, no aliases, no packages, no namespaces/nesting, no `pub`/private (every library `fn` is callable), no top-level variables in libraries, and a library cannot have top-level statements. Structs from all libraries share one global type namespace (duplicate struct names are an error). Library functions cannot take or return arrays (same E0414 limit as all functions).
+- Library function names cannot be built-in names (E0508). Untyped library functions need a call from the loaded program to infer types, or explicit type notes (all bundled libraries are fully typed). Internal library names use `strixm$<mod>$<fn>`: `$` cannot appear in a Strix identifier, so user functions can never collide with them (GCC accepts `$` in C identifiers). Two library files with the same base name give E0507 (a name always means one file). A library name used as a value (`print(math.sqrt)`) is a plain E0300 undefined-name error.
+- Bundled libraries are compact pure-Strix subsets (4-9 functions each), not full ports; no file, network, date-now, or system access. `hashlib`, `hmac`, `secrets`, and cipher-like modules are teaching subsets and must not be used for real security. Strings in libraries are byte-based (`char_at`/`ord` work on bytes).
+- Local library files are found relative to the file with `use`, the cwd, or library roots; there is no compiler flag for extra library folders yet (use `STRIX_STD`).
 - Loop variables and constants cannot be assigned; everything else (including params) can.
 - `while true { return 1 }` still needs a `return` after the loop.
 - A variable with the same name as a function hides the function in the C output.
@@ -554,8 +633,10 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
   or `name.err` (exact error text, colors off), plus optional `name.c` (exact generated C).
   `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (and `.err` for error cases) — then read the diff!
 - `main_test.go` / `main_prompt_test.go` test the CLI in-process: `run(args, stdin, stdinTTY, stdout, stderr)`.
-- Docs: `docs/GUIDE.md` and `docs/COMPILING.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language.
-- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug), DocsV1 (v1.0 docs, found the `-o` with `run` message bug), DocsV11 (v1.1 docs: Python-style functions/inference/indentation/colors), DocsFn (v1.1.1 docs: `fn` only, `def` hint E0250, version 1.1.1; verified every snippet with the real strixc.exe), DocsHide (v1.1.2 docs: removed every `f64` mention from README/GUIDE/COMPILING, version 1.1.2; verified every edited snippet with the real strixc.exe).
+- Docs: `docs/GUIDE.md`, `docs/COMPILING.md`, `README.md`, and `docs/LIBRARIES.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language. `f64` must not appear in README/GUIDE/COMPILING/LIBRARIES/CHANGELOG or `plan-v0.1.md` (grep after doc edits).
+- Library tests: `tests/modules_test.go` checks the catalog (100/30/30), compiles, links, and runs every library group with gcc warning-free (~11s), local library loading (same function names in two modules, nested `use`, struct sharing), and library error cases E0500/E0501/E0502/E0504/E0505/E0506/E0507/E0508/E0314-in-library/parse-error-in-library. `TestAllLibrariesLoad` writes a throwaway main file per group in `t.TempDir()` and calls `strixc` once per group.
+- Golden C updates in v3.0: `STRIX_UPDATE=1` would create `.c` files for clean cases that have none (`modules`, `text_tools`). Update only cases that already have a `.c`: `names=$(ls tests/cases/*.c | sed 's|tests/cases/||; s|\.c$||' | paste -sd'|' -); STRIX_UPDATE=1 go test ./tests -run "^TestCases/($names)$"`. The v3.0 diff was header v3.0 + `contains` parentheses only.
+- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug), DocsV1 (v1.0 docs, found the `-o` with `run` message bug), DocsV11 (v1.1 docs: Python-style functions/inference/indentation/colors), DocsFn (v1.1.1 docs: `fn` only, `def` hint E0250, version 1.1.1; verified every snippet with the real strixc.exe), DocsHide (v1.1.2 docs: removed every `f64` mention from README/GUIDE/COMPILING, version 1.1.2; verified every edited snippet with the real strixc.exe); v3.0.0: LibPy1, LibPy2, LibPy3, LibPy4 (100 Python-inspired libs in four batches of 25, each batch load-tested), LibCpp (30 `cpp_*` libs), LibCs (30 `cs_*` libs), DocsV3 (README/GUIDE/COMPILING v3.0, new LIBRARIES.md + CHANGELOG.md; found the two exported names containing the hidden type name, fixed by renaming `apply_decimal`/`cmp_decimal` in the libs and catalog).
 - Real console test (Windows): `go test -run TestConsoleColorsAndPrompt .` starts the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow`; the child (`TestConsoleChild`) opens `CONOUT$`, runs `run()` for `n` and `y`, and reads the screen buffer text and per-cell attributes.
 - Console test environment facts (2026-12-25, Git Bash + go test): `GetConsoleWindow()` is 0 in the test process and `AllocConsole()` fails with `Access is denied`; `winpty` 0.4.3 aborts with `Assertion failed ... cols > 0 && rows > 0` when stdio is piped; a child process started with `CREATE_NEW_CONSOLE` gets a real console. `ShowWindow` is in `user32.dll` (not kernel32). `syscall` has no `SetConsoleMode`; call the kernel32 proc.
 - `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (all clean cases) and `.err` (error cases), but it does NOT write `.out` files; a new clean case needs a `.out` file (start with an empty one) before the first update run, or the test treats it as an error case.
@@ -604,6 +685,21 @@ Format: date | what broke | root cause | rule to prevent it.
 | 2026-12-25 | User: "what is this f64 shit" then "remove the f64 shit... if we dont need it then it shouldnt be there too complicated" | Docs, examples, error hints and builtin messages taught the type name `f64` and `f64(x)` casts, but a normal program never needs to write them | Hide type names the user never needs: docs/examples show decimal literals (`2.5`, `sqrt(16.0)`) and whole-number type notes only; error hints say "decimal number" / "like `2.5`" instead of `f64(x)`. If a user calls a type name "too complicated", remove it from the user-facing surface before touching the language rules |
 | 2026-12-25 | `strixc` error colors were only tested with a simulated terminal; on an older Windows console ANSI codes would show as raw text | `printErrors` checked `isTerminal` but never turned on virtual terminal processing | `colorSupported(f)` enables `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING` via `SetConsoleMode`; real-console test checks rendered cell attributes and that no ESC codes are on the screen |
 | 2026-12-25 | Console test attempts: `winpty` aborted (`cols > 0 && rows > 0` assertion), `AllocConsole` in the test exe returned `Access is denied`, `syscall.SetConsoleMode` did not exist, `ShowWindow` proc not found | `go test` from Git Bash runs without a console; some Windows APIs live in other DLLs or are not wrapped by `syscall` | Start the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow` (hidden real console); use `kernel32.dll` for SetConsoleMode and `user32.dll` for ShowWindow; read the screen buffer with `ReadConsoleOutputCharacterW`/`ReadConsoleOutputAttribute` |
+| 2026-12-25 | v3.0: `use math` in a test program next to `examples/` loaded `examples/math.st` (a demo with top-level code) instead of the bundled library, failing with E0505 | Plain base folders (cwd, file dir) were searched before the `lib/python` roots, and the file dir contained `math.st` | `LibraryRoots` puts all `lib`, `lib/python`, `lib/cpp`, `lib/cs` roots first across every base, then the plain base dirs. Bundled names always find bundled libraries; local libraries use relative paths (`use "lib/math.st"`) or non-bundled names |
+| 2026-12-25 | v3.0: scripts loading a library printed gcc `defined but not used` warnings for unused library functions, and `-Wunused-parameter` warnings for library parameters the body never reads | Library functions were emitted `static` (unused ones warn), and Strix allows unused parameters | Library functions (`FnDecl.Display != ""`) are non-static; `codegen/names.go` `usedNames` walks the body and emits `(void)param;` for every unread parameter. All 160 libraries compile warning-free with `-Wall -Wextra` |
+| 2026-12-25 | v3.0: `!contains(s, part)` / `contains(s, part) == false` could not be used safely, and `(3 < 5) != (5 < 3)` made gcc warn `suggest parentheses around comparison in operand of '!='` | `contains` emitted `strstr(...) != NULL` without outer parens, and comparison operands that are comparisons were emitted bare (C precedence is right, but gcc warns) | Wrap `contains` as `(strstr(...) != NULL)`; wrap any comparison child of a comparison in parens. Covered by `tests/cases/text_tools.st` |
+| 2026-12-25 | v3.0: porting Python `struct` was impossible as `struct` is a Strix keyword; library agents also hit `step` and type names (`i32`, `i64`, `f64`, `str`) as function/parameter names | Strix keywords cannot be identifiers | Rename the module `pystruct` (`lib/python/pystruct.st`); library authors pick non-keyword parameter names (`start`, `cnt`, ...); bundled catalog checks reject keyword file names |
+| 2026-12-25 | v3.0: small integer literals in library code inferred as `i32` and overflowed large running totals (CRC32, hashes, powers) with i64 math mixed in | Integer literals start as `i32` unless adapted; an accumulator initialized from a small literal stays i32 | Library code uses `i64(...)` on accumulators/hashes and explicit typed parameters/returns. Rule: every bundled library is fully typed and compiled by `TestAllLibrariesLoad` |
+| 2026-12-25 | v3.0: the examples agent wrote JSON strings with bare `{` and got interpolation parse errors | In Strix `{expr}` inside any string is interpolation | Write `\{` and `\}` for literal braces in strings (see `examples/modules.st` JSON line) |
+| 2026-12-25 | v3.0 errors inside a library printed the file path with backslashes on Windows, so `--> C:/.../bad.st:2:14` could not be matched reliably | `filepath.Join` returns OS separators; `findFile` returned them unchanged while main-file paths use forward slashes | `findFile` returns `filepath.ToSlash(...)` so every diagnostic path is forward-slash on all systems (test `TestLibraryErrors`) |
+| 2026-12-25 | v3.0 docs could not list two exported library functions: their names contained the hidden type name; the docs agent had to write placeholders | Two ports copied Python/C++ names like `apply_<hidden>` and `cmp_<hidden>`; user docs must not contain the hidden type name | Rename public library names that expose hidden/awkward type names (`apply_decimal`, `cmp_decimal`) and grep the docs for the hidden name after every docs pass |
+| 2026-12-25 | Audit v3.0: `("a" in "abc") == ("b" in "abc")` and `("x" in "abc") != true` made gcc warn `suggest parentheses around comparison in operand of '=='` | The comparison-child wrapper in `codegen.binary` only checked `isCmp`, and string `in` emits the C comparison `strstr(...) != NULL` | `cmpChild` in `codegen.binary` treats `in` with a str right side as comparison-like and wraps it when it is a child of `==`/`!=`/`<` etc. Lines added to `tests/cases/text_tools.st` |
+| 2026-12-25 | Audit v3.0: `fn keep(x: i32, y: i32): x = 1; return y` produced gcc `unused-but-set-parameter` for `x` (`(void)x;` was missing) | `usedNames` marked a plain `AssignStmt` target `IdentExpr` as a read | In `codegen/names.go`, a plain `x = v` on a direct variable does not count as a use; compound assignments (`x += v`) and field/index targets do. Regression line `keep` in `text_tools.st` |
+| 2026-12-25 | Audit v3.0: two files named `shared.st` in different folders silently shared one module name, and `a/shared.st` won even when `use "b/shared.st"` was written | `resolver.loaded` is keyed by module name only; the loaded check ran before resolving the path | In `loadUse`, when the name is already loaded and the `use` is a path, resolve the path; if it points at a different file, add one E0507 (`two library files are named ...`) and return a broken placeholder. Test `two library files with the same base name` |
+| 2026-12-25 | Audit v3.0: a user function named like an internal symbol could collide (`strixm_m__x__y`), and the clash error leaked `strixm_...` | Library symbols were built as `strixm_<mod>__<fn>`, which a Strix identifier can spell | Internal symbols are `strixm$<mod>$<fn>`; `$` cannot appear in Strix identifiers, so no user function can collide. GCC accepts `$` (checked by compiling and running `use lib` + `fn strixm()`); tests check the new symbol form |
+| 2026-12-25 | Audit v3.0: unqualified `gcd(12, 8)` after `use math` gave only the generic E0350 `unknown function` help "declare it with fn gcd(...)" | The loader rewrote qualified calls but did not recognize plain calls to imported library functions | In main-file rewriting, a plain call that matches an exported function of an imported (non-broken) library and is not a main function or builtin adds E0501 naming the library and the right `mod.fn(...)` spelling, and becomes a quiet `BadExpr`. Test `unqualified call to a library function` |
+| 2026-12-25 | Audit v3.0: `use 123` / `use struct` reported E0501 (the imported-module code) instead of a `use` syntax code; duplicate struct in a library gave vague help and 3 cascade field errors; `chr(0)` / `parse_float("0x10")` / `parse_float("inf")` did not match the docs | `parseUse` used E0501 for `expect`; `collectStructs` did not name the other file and checked literals against the first struct; `chr`/`strtod` behavior was documented too loosely | `parseUse` uses E0507; duplicate struct help names the other file and `badStructs` suppresses E0409/E0327 cascades for that name; docs say `chr` is 1..255; `parse_float` scans decimal syntax first (hex/inf/nan give 0.0) and docs state it |
+| 2026-12-25 | v3.0: `STRIX_UPDATE=1 go test ./tests` would create new `.c` goldens for clean cases that intentionally have none (`modules`, `text_tools`), and after the codegen changes all 27 old `.c` goldens failed on the header | Update mode writes `.c` for every clean case; old goldens still said `Generated by Strix v1.1` (plus `contains` paren changes) | Update only existing `.c` cases: build a `|`-joined name list from `tests/cases/*.c` and run `STRIX_UPDATE=1 go test ./tests -run "^TestCases/($name1|...)$"`; inspect the non-header diff (only `contains` parens expected) |
 
 ---
 
@@ -635,7 +731,21 @@ v1.1 (done):
 - [x] User change: `def` removed, `fn` kept as the only function keyword (indented Python-style `fn` + inferred types + inferred return type); `def` gives E0250 hint
 - [x] v1.1.2 user change: `f64` hidden from README/GUIDE/COMPILING, examples, and error hints/messages; decimals still work and are written as literals (`2.5`); version 1.1.2
 
-Next (v1.2/v2 ideas, ask the user first):
+v3.0.0 (done, 2026-12-25; user request: improve Strix "over 100x", reach v3, libraries, polished release, port 100+ Python, 30 C++, 30 C# libraries):
+- [x] Module system: `use name` (bundled) and `use "file.st"` (local), `mod.fn(...)` calls, `use` keyword, top-level-only rule; new `loader/` package (resolve, parse, cache, cycle/placeholder errors, rewrite, merge, `Display = "mod.fn"`)
+- [x] Library error codes E0500-E0509 with friendly single diagnostics; errors inside libraries show the library file, source line and caret; call-site errors show `mod.fn`; multi-file `diag.Pos.File`/`List.Sources`
+- [x] 160 bundled libraries: 100 Python-inspired (`lib/python/`, Python `struct` → `pystruct`), 30 C++-inspired (`lib/cpp/cpp_*`), 30 C#-inspired (`lib/cs/cs_*`); all compact pure-Strix typed subsets, all compile+run warning-free
+- [x] New built-ins `char_at`, `substr`, `ord`, `chr`, `parse_int`, `parse_float` with checker/inference/codegen/help entries
+- [x] Codegen fixes: parenthesized `contains`, parenthesized comparison operands, `(void)` for unused params (`codegen/names.go`), non-static library functions
+- [x] CLI `strixc libs [python|cpp|cs]`, version 3.0.0, C header v3.0, usage v3.0
+- [x] Docs: README, GUIDE (section 21 + text tools + v3.0 limits/errors), COMPILING (libraries, `STRIX_STD`, `libs`, E0500-E0509), new docs/LIBRARIES.md catalog (160 modules), new CHANGELOG.md; zero `f64` in user docs and plan-v0.1
+- [x] Examples: `examples/modules.st` (16 total); cases: `modules`, `text_tools` (38 total: 29 clean + 9 error); tests: `tests/modules_test.go` (catalog, all libs compile+run, local libs, errors) + `TestCLILibs`
+- [x] No 100x speed claim (no benchmark measured); "100x" request answered with v3 library ecosystem and quality work
+
+Next (v3.x ideas, ask the user first):
+- [ ] Library polish: array parameters/returns, so libraries can work on lists; `split`/`join`; dynamic lists
+- [ ] Real crypto-grade hashing (document the teaching subsets clearly until then), time/date-now, file and network access
+- [ ] Library aliases (`use math as m`), private helpers, extra library folder flag, package manifest
 - [ ] Body-aware type inference (constraints from expressions) and a `--explain-types` or note that shows inferred types
 - [ ] Array parameters and returns (needed for `fn first(a): return a[0]`)
 - [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays; `split(s, sep)` / `join(items, sep)`
@@ -715,3 +825,29 @@ Next (v1.2/v2 ideas, ask the user first):
   and `examples/math.st` are cast-free; goldens `errors_more.err`, `errors_semantic.err`
   regenerated; version `1.1.2`. Full test suite, vet, gofmt, docs snippet checks and all 15
   examples clean.
+- 2026-12-25 — v3.0.0 (user request: improve Strix "over 100x", reach v3, libraries, polished
+  release, port 100+ Python, 30 C++, 30 C# libraries): new `use` keyword and module system
+  (`use name`, `use "file.st"`, `mod.fn(...)`), new `loader/` stage with function renaming
+  `strixm$<mod>$<fn>`, call rewriting, recursive loading, cycle detection, quiet placeholder
+  modules, E0500-E0509 with friendly single diagnostics; multi-file diagnostics (`Pos.File`,
+  `List.Sources`, library file/line/caret, `mod.fn` display names). 160 bundled libraries:
+  100 Python-inspired (`lib/python/`, `pystruct` for Python `struct`), 30 C++-inspired
+  (`lib/cpp/cpp_*`), 30 C#-inspired (`lib/cs/cs_*`), all compact typed pure-Strix subsets that
+  compile+run warning-free. New built-ins `char_at`, `substr`, `ord`, `chr`, `parse_int`,
+  `parse_float`. Codegen fixes: parenthesized `contains`, parenthesized comparisons inside
+  comparisons, `(void)param;` for unused parameters, non-static library functions. CLI
+  `strixc libs [python|cpp|cs]`; version `3.0.0`, header v3.0. New example `examples/modules.st`
+  (16 total); new cases `modules`, `text_tools` (38 total); new `tests/modules_test.go` and
+  `TestCLILibs`; 27 old `.c` goldens regenerated (header + `contains` parens). Docs: README,
+  GUIDE (section 21 Libraries and modules, text tools, v3.0 limits/errors), COMPILING (libraries,
+  `STRIX_STD`, `libs`, error codes), new `docs/LIBRARIES.md` (160-module catalog), new
+  `CHANGELOG.md`; `f64` hidden from all user docs and `plan-v0.1.md`. No 100x speed claim
+  (nothing was benchmarked). Full test suite (`go test ./... -timeout 300s`), vet, gofmt, all 16
+  examples, `strixc libs`, and the docs `f64` grep clean. Post-audit fixes (single AuditV3
+  pass): `in` inside comparisons wrapped (no gcc warning), write-only parameters get
+  `(void)x;`, library symbols changed to `strixm$<mod>$<fn>` (no user-function collisions),
+  same-base-name library files give E0507, unqualified library calls give E0501 with the right
+  `mod.fn` spelling, `use 123` gives E0507, duplicate structs name the other file and do not
+  cascade, `parse_float` accepts decimal syntax only, `chr` docs say 1..255, README/CHANGELOG
+  state plainly that v3.0 is a feature release with no speed claim and that `lib/` must sit
+  next to `strixc.exe` or under `STRIX_STD`.

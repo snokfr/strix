@@ -97,6 +97,16 @@ func (p *Parser) parsePostfix() ast.Expr {
 				return e
 			}
 			p.next()
+			if id, ok := e.(*ast.IdentExpr); ok && p.at(lexer.LPAREN) {
+				// Library call: `mod.fn(args)`.
+				call := p.parseCall(f)
+				if ce, ok := call.(*ast.CallExpr); ok {
+					ce.Module = id.Name
+					ce.ModulePos = id.Pos
+				}
+				e = call
+				continue
+			}
 			e = &ast.FieldExpr{Pos: dotTok.Pos, X: e, Field: f.Text, FieldPos: f.Pos}
 		case lexer.LBRACKET:
 			lb := p.next()
@@ -211,7 +221,7 @@ func (p *Parser) parsePrimary() ast.Expr {
 		p.bad = true
 		return p.badExpr(t)
 
-	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN, lexer.DEF, lexer.SWITCH, lexer.CASE, lexer.STEP, lexer.ELIF, lexer.ELSE:
+	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN, lexer.DEF, lexer.SWITCH, lexer.CASE, lexer.STEP, lexer.USE, lexer.ELIF, lexer.ELSE:
 		p.errorAt(t, "E0207", fmt.Sprintf("expected a value, found keyword `%s`", t.Text),
 			"this word cannot be used as a value; check the spelling or pick another name")
 		p.bad = true
@@ -430,7 +440,7 @@ func (p *Parser) parseStringParts(tok lexer.Token) ([]ast.PrintPart, bool) {
 		if r == '\\' && i+1 < len(runes) {
 			// Escaped character: literal text, never interpolation.
 			if text.Len() == 0 {
-				textPos = diag.Pos{Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
+				textPos = diag.Pos{File: tok.Pos.File, Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
 			}
 			switch runes[i+1] {
 			case 'n':
@@ -449,14 +459,14 @@ func (p *Parser) parseStringParts(tok lexer.Token) ([]ast.PrintPart, bool) {
 		if r != '{' {
 			if text.Len() == 0 {
 				// Column of the first rune of this text part.
-				textPos = diag.Pos{Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
+				textPos = diag.Pos{File: tok.Pos.File, Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
 			}
 			text.WriteRune(r)
 			i++
 			continue
 		}
 		flushText()
-		openPos := diag.Pos{Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
+		openPos := diag.Pos{File: tok.Pos.File, Line: tok.Pos.Line, Col: tok.Pos.Col + 1 + i}
 		j := -1
 		for k := i + 1; k < len(runes); k++ {
 			if runes[k] == '}' {
@@ -500,7 +510,7 @@ func (p *Parser) parseStringParts(tok lexer.Token) ([]ast.PrintPart, bool) {
 // parseInterpolation parses the code inside `{...}` of a print string.
 // offset is the rune offset of the code inside the raw string.
 func (p *Parser) parseInterpolation(code string, strTok lexer.Token, offset int) ast.Expr {
-	start := diag.Pos{Line: strTok.Pos.Line, Col: strTok.Pos.Col + 1 + offset}
+	start := diag.Pos{File: strTok.Pos.File, Line: strTok.Pos.Line, Col: strTok.Pos.Col + 1 + offset}
 	before := p.errs.Len()
 	toks := lexer.LexAt(p.file, code, start, p.errs)
 	if p.errs.Len() > before {
