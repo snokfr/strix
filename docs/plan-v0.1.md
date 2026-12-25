@@ -1,112 +1,58 @@
-# Strix v0.1 — Plan
+# Strix v0.1 — Plan (approved 2026-12-25)
 
-Status: **draft, waiting for approval.** No compiler code will be written before approval.
+Status: **approved and starting.** Each step ends with a test, a commit, and a push.
 
 ## Goal
 
-One working vertical slice: a `.st` file with `i32`/`f64`/`bool`/`str` variables,
-`let` + `mut` reassignment, math, comparisons, `if`/`else`, `while`, and `print`
+A `.st` file with `i32`/`f64`/`bool` variables, `let` + `mut` reassignment, functions,
+math, comparisons, `if`/`else if`/`else`, `while`, `for i in start..end`, and `print`
 transpiles to clean C, compiles with `gcc -Wall -Wextra -O2`, and runs.
-Errors are collected across all stages and shown together, with source lines.
+All errors are collected and shown together with source lines.
 
-## Scope
+## Scope (v0.1)
 
-In scope:
-- Types: `i32`, `f64`, `bool`, `str` (string literals only).
+- Types: `i32`, `f64`, `bool`. `str` literals only, inside `print`.
 - `let name: type = expr` and `let mut name: type = expr`. A type is always required.
 - Reassignment `name = expr` on `mut` variables only.
-- Operators: `+ - * / %`, unary `-`, comparisons `== != < <= > >=`.
-- Blocks `{ }`, `if` / `else`, `while`.
-- `print("text {expr} ...")` with interpolation, one line per call.
+- Operators: `+ - * / %`, unary `-`, comparisons `== != < <= > >=`, logic `&& || !`.
+- Casts: `f64(x)`, `i32(x)`. No implicit casts between `i32` and `f64`.
+- Literals: decimal ints, hex ints (`0xFF`), floats, `true`/`false`.
+- Blocks `{ }`, `if` / `else if` / `else`, `while`, `for i in 0..10` (`i` is `i32`,
+  read-only, end exclusive).
+- Functions: `fn name(a: i32) -> i32 { ... }` with `return`. No `-> type` means void.
+  Top-level statements run in `main`.
+- `print("text {expr} ...")`, one line per call.
 - `//` line comments.
-- CLI: `strixc file.st -o out`, `--emit-c`, `--tokens`, `--yes`.
+- CLI: `strixc file.st -o out`, `--emit-c`, `--tokens`.
 
-Out of scope for v0.1 (planned later):
-- Functions, structs, arrays, `for`, type inference, `str` variables and concatenation,
-  multiple files, headers, optimizer.
+Out of scope for v0.1: structs, arrays, `str` variables, `i64`/`u32`, `break`/`continue`,
+multiple files/headers, optimizer, `--help` text polish, `--yes` flag.
 
 ## Error reporting (confirmed)
 
-- The compiler never stops at the first error. It collects all errors in one list.
-- Lexer, parser, and checker all keep going after an error.
-  - Parser recovers at the next newline or `}`.
-  - Checker keeps checking every statement.
-- After all stages, print all errors in source order:
-  ```
-  error[E0301]: cannot reassign `limit`: it is not declared `mut`
-   --> examples/loop.st:7:5
-    |
-  7 |     limit = 10
-    |     ^^^^^ help: declare it as `let mut limit: i32 = 5`
-  ```
-  and a summary: `error: found 3 errors in examples/loop.st`.
+- Collect all errors in one list. Never stop at the first error.
+- Lexer keeps scanning. Parser recovers at the next newline or `}`. Checker keeps checking.
+- Print each error with `--> file:line:col`, the source line, `^` marks, a `help:` note,
+  then a summary: `error: found 3 errors in examples/loop.st`.
 - Colors only when the output is a terminal.
 - If C can still be generated, ask `Errors were found. Build anyway? [y/N]`.
-  - `--yes` skips the prompt for scripts and tests.
-  - If C cannot be generated, do not ask. Exit with code 1.
+  Default is N. No `--yes` flag. If stdin is not a terminal, do not ask: exit 1.
 
-## Steps (each step ends with a test, and a commit)
+## Steps (each step ends with a test, a commit, and a push)
 
-1. **Repo skeleton** — `go.mod` (`module strix`), `main.go` with CLI flags.
-   Test: `go build` works; `strixc --help` prints usage.
-2. **Diagnostics** (`diag/`) — error list, pretty printer with source lines,
-   carets, help notes, colors, summary, build-anyway prompt.
-   Test: printer output for a sample error list.
-3. **Lexer** (`lexer/lexer.go`, `lexer/token.go`) — scan text to tokens with
-   `Line`/`Column`. Newlines end statements. Bad characters produce an error and
-   scanning continues. Test: token dump table test + bad character test.
-4. **AST** (`ast/ast.go`, `ast/expr.go`, `ast/stmt.go`) — node types from `AGENT.md`,
-   every node has `Pos{Line, Column}`.
-5. **Parser** (`parser/parser.go`, `parser/expr.go`) — recursive descent for statements,
-   Pratt for expressions. Recovery at newline or `}`. Test: parse the example program;
-   a file with 3 different errors reports all 3.
-6. **Checker** (`check/check.go`) — undefined names, type rules, `mut` rule. Collects
-   all errors. Test: file with multiple semantic errors reports all.
-7. **C codegen** (`codegen/codegen.go`) — emit indented C with `int main(void)`,
-   `printf` calls, `bool` printing helper. Test: golden compare `.c` text.
-8. **End-to-end tests** (`tests/e2e_test.go`) — for each case: lex, parse, check, emit C,
-   compile with `gcc -Wall -Wextra -O2`, run, compare stdout with `name.out`.
-   Skip the compile step with a clear message if `gcc` is missing.
-9. **Examples** (`examples/`) — `hello.st`, `loop.st`, `math.st`; all covered by tests.
-10. **Docs** — update `AGENT.md` (status, lessons learned, roadmap ticks).
-
-## Decisions confirmed
-
-1. `let` requires a type: `let x: i32 = 1`. No inference.
-2. `mut` keyword for reassignment: `let mut x: i32 = 0`. No `mut` -> error.
-3. No semicolons. A newline ends a statement. `{ }` is a block.
-4. `print` takes one string, replaces `{expr}` with the value, always adds a newline.
-5. All errors are listed with source lines. Ask before building anyway.
-6. `gcc` is installed and used for the end-to-end tests.
-
-## Open questions
-
-See section "Open questions" in `AGENT.md` (Q1–Q13). Answers change the scope above.
-
-## Files to create
-
-```
-go.mod
-main.go
-diag/diag.go
-diag/printer.go
-lexer/token.go
-lexer/lexer.go
-lexer/lexer_test.go
-ast/ast.go
-ast/expr.go
-ast/stmt.go
-parser/parser.go
-parser/expr.go
-parser/parser_test.go
-check/check.go
-check/check_test.go
-codegen/codegen.go
-codegen/codegen_test.go
-tests/e2e_test.go
-tests/cases/*.st  (with expected .c, .out, or .err)
-examples/*.st
-```
+1. **Install Go** and verify `go version`.
+2. **Repo skeleton** — `go.mod` (`module strix`), `main.go` with CLI flags.
+3. **Diagnostics** (`diag/`) — error list, pretty printer, summary, prompt.
+4. **Lexer** (`lexer/`) — tokens with line/column; newlines end statements; bad characters
+   produce errors and scanning continues.
+5. **AST** (`ast/`) — node types from `AGENT.md`.
+6. **Parser** (`parser/`) — recursive descent + Pratt; recovery at newline or `}`.
+7. **Checker** (`check/`) — names, types, `mut`, `return`, calls; collects all errors.
+8. **C codegen** (`codegen/`) — indented C, function prototypes, `int main(void)`.
+9. **End-to-end tests** (`tests/e2e_test.go`) — lex, parse, check, emit C, compile with
+   `gcc -Wall -Wextra -O2`, run, compare output. Error cases compare `.err` text.
+10. **Examples** (`examples/`) — `hello.st`, `loop.st`, `fib.st`, `math.st`.
+11. **Docs** — update `AGENT.md`.
 
 ## Verification
 
