@@ -419,6 +419,9 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 	case "exit":
 		return ast.VoidType, true
 	}
+	if cb, ok := capBuiltins[name]; ok {
+		return cb.ret, true
+	}
 	if _, ok := builtins[name]; ok {
 		return ast.InvalidType, false
 	}

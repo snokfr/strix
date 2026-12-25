@@ -4,6 +4,85 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v8.0.0 (2026-12-25)
+
+v8.0 is a capabilities release for practical programs. It adds files,
+command-line arguments, environment variables, internet calls, and a small
+window kit. Existing Strix programs keep working; there is no new syntax or
+keyword, and the 260 bundled libraries are unchanged.
+
+**Files, arguments, and environment**
+
+- New built-ins: `arg_count() -> i32` and `arg_at(i) -> str` read the program's
+  arguments (0-based, without the program name; `""` out of range).
+  `env(name) -> str` reads an environment variable (`""` when missing).
+- File built-ins: `read_file(path) -> str` (whole file text; `""` when missing
+  or empty), `write_file(path, text) -> bool`,
+  `append_file(path, text) -> bool`, `file_exists(path) -> bool` (files, not
+  folders), `remove_file(path) -> bool`, and `make_dir(path) -> bool`.
+  Files are read and written as bytes. String memory is still not freed.
+
+**Internet calls (Windows)**
+
+- New built-ins: `http_get(url) -> str`, `http_post(url, body, content_type) -> str`,
+  `http_status() -> i32`, and `http_error() -> str`. They use WinHTTP for
+  `http://` and `https://` URLs, with timeouts (5s connect/send, 10s receive,
+  20s total) and response bodies of any size. `http_status()` is `0` when the
+  request failed; a 404 or other error status still returns its body.
+- On other systems these four calls are stubs: requests return `""`, status is
+  `0`, and `http_error()` explains that HTTP needs Windows.
+- Read `http_status()` or `http_error()` in a separate statement after the
+  request. Strix keeps C's right-to-left order for values inside one `print`.
+
+**Window kit (Windows)**
+
+- New built-ins: `gui_open(title, width, height) -> bool`,
+  `gui_label(x, y, text) -> i32`, `gui_button(x, y, w, h, text) -> i32`,
+  `gui_entry(x, y, w, initial_text) -> i32`, `gui_set_text(id, text) -> bool`,
+  `gui_text(id) -> str`, `gui_wait() -> i32`, and `gui_close()`.
+  Widget calls return an id (100 or more). `gui_wait()` blocks and returns the
+  clicked button's id, `0` when the window is closed, or `-1` when no window is
+  open. A console window stays open next to the window; there is no `-mwindows`
+  flag.
+- On other systems the window calls are stubs (`gui_open` gives `false`,
+  `gui_wait()` gives `-1`). The compiler checks and the safe fallback calls
+  were run-tested, but window clicks and typing were not visually tested yet.
+
+**Compiler, build, tests, and docs**
+
+- On Windows, gcc now links `-lm -lwinhttp -luser32 -lgdi32`; other systems
+  still link only `-lm`. Generated `main` is now
+  `int main(int argc, char **argv)` with `strix_args_init(argc, argv);`, and a
+  small argument helper is emitted in every C file.
+- Helper functions for the new groups are marked
+  `__attribute__((unused))`, so unused helpers do not cause gcc warnings.
+- 19 examples now: new `examples/files.st`, `examples/web.st`, and
+  `examples/gui.st`. Golden C files are regenerated for the v8.0 header and
+  `main` signature.
+- New `capabilities_test.go` tests file/argument/environment calls, real HTTP
+  GET and POST (with content type and query string), 404 and failure handling
+  through a local Go test server, safe GUI fallbacks, warning-free compilation
+  of every `gui_*` call, new built-in type errors, and type inference of the
+  new built-ins.
+- The fidelity tool now defaults to 100 rounds. Its runtime fixture also
+  checks files, arguments, environment, local HTTP calls on Windows, and safe
+  GUI fallbacks. See [docs/FIDELITY.md](docs/FIDELITY.md).
+- New `tools/polish` quality tool: 100 rounds check gofmt, docs/version markers,
+  hidden type-name absence, all 260 catalog entries, all 19 examples
+  (type-check and C header), and guide coverage of every v8.0 built-in. Result:
+  100 rounds, 37,100 checks, 0 failures; see [docs/POLISH.md](docs/POLISH.md).
+- Audit fixes: `arg_at(2147483647)` could crash from a signed overflow (guard
+  and regression test fixed); the GUI event loop no longer posts a stale quit
+  message after a click or close (removed `PostQuitMessage`; next `gui_wait()`
+  works); `file_exists` now uses `stat` and accepts regular files only, so
+  folders give `false` on every system as documented; a check-table test keeps
+  new built-in arity and type tables in step.
+- Docs: README, GUIDE (new section 20), COMPILING, and LIBRARIES are updated
+  for v8.0. Limitations kept in view: HTTP and the window kit are Windows-only
+  in this release, window interaction is not visually verified, strings are
+  never freed, arrays still cannot be passed or returned, and there are no
+  dynamic lists or maps yet.
+
 ## v7.0.0 (2026-12-25)
 
 v7.0 is a feature and performance release. Existing Strix programs keep

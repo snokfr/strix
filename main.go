@@ -22,9 +22,9 @@ import (
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "7.0.0"
+const version = "8.0.0"
 
-const usage = `strixc - the Strix compiler (v7.0)
+const usage = `strixc - the Strix compiler (v8.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -269,7 +269,12 @@ func gccArgs(o buildOpts, cPath, out string) []string {
 	if o.debug {
 		args = append(args, "-g")
 	}
-	return append(args, cPath, "-o", out, "-lm")
+	args = append(args, cPath, "-o", out, "-lm")
+	if runtime.GOOS == "windows" {
+		// WinHTTP for http_get/http_post, and Win32 user/gdi for the gui_* kit.
+		args = append(args, "-lwinhttp", "-luser32", "-lgdi32")
+	}
+	return args
 }
 
 // libraryGroups maps a group name to its folder and display label.

@@ -4,11 +4,14 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v7.0.0** (`strixc --version` prints `strixc 7.0.0`).
+Current version: **v8.0.0** (`strixc --version` prints `strixc 8.0.0`).
 
-v7.0 is a feature and performance release. It adds 100 more Python-inspired
-libraries (260 bundled libraries in total), the `exit(code)` built-in, the
-`strixc check` command, and build flags (`--opt`, `--native`, `--debug`).
+v8.0 adds the built-ins a practical program needs: command-line arguments,
+environment variables, file read/write, HTTP/HTTPS requests (Windows), and a
+small window kit with labels, buttons, and text boxes (Windows). It keeps the
+260 bundled libraries and all earlier language features. v7.0 added 100 more
+libraries, the `exit(code)` built-in, the `strixc check` command, and the build
+flags (`--opt`, `--native`, `--debug`).
 Programs build with gcc `-O3` by default. Benchmarks against C and Python are
 in [docs/BENCHMARKS.md](docs/BENCHMARKS.md): Strix runs at C speed on scalar
 loops and about 14x to 61x faster than CPython on them in the v7 run (12x to 76x in the older run); the array benchmark is
@@ -63,6 +66,27 @@ so the bundled libraries are found.
 - **Built-in math:** `abs`, `min`, `max`, `sqrt`, `pow`, `floor`, `ceil`,
   `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`.
 - **Keyboard input:** `read_line()`, `read_int()`.
+- **Files, arguments, and environment (v8.0):** `arg_count()` and
+  `arg_at(i)` read command-line arguments; `env(name)` reads an environment
+  variable; `read_file(path)`, `write_file(path, text)`,
+  `append_file(path, text)`, `file_exists(path)`, `remove_file(path)`, and
+  `make_dir(path)` work with files and folders. `read_file` gives `""` when a
+  file is missing. Strings made by these calls are not freed, like other
+  Strix strings.
+- **Internet calls (v8.0, Windows):** `http_get(url)` and
+  `http_post(url, body, content_type)` return the response text over HTTP or
+  HTTPS. `http_status()` gives the last status code (0 on failure) and
+  `http_error()` gives the last error text. Read `http_status()` or
+  `http_error()` in their own statements after the request, not inside the
+  same `print`, because Strix keeps C's right-to-left argument order. On other
+  systems these calls are stubs that return `""`.
+- **Windows and buttons (v8.0, Windows):** `gui_open`, `gui_label`,
+  `gui_button`, `gui_entry`, `gui_set_text`, `gui_text`, `gui_wait`, and
+  `gui_close` make a small window app. `gui_wait()` blocks and returns the
+  clicked button's id, `0` when the window is closed, or `-1` when no window is
+  open. A console window stays open next to the window. The GUI is
+  compile-tested and its safe fallback behavior is tested, but window clicks
+  and typing were not visually tested yet. Other systems get stubs.
 - **Early exit:** `exit(code)` stops the program at once with a whole-number
   exit code (`exit(0)` means success). `strixc run` returns that code.
 - **`print`:** `print("x = {x}")`, `print(value)`, and `print(a, b, ...)` with
@@ -145,6 +169,24 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v8.0 additions
+
+Files and environment:
+
+```strix
+ok = write_file("strix_demo.txt", "hello")
+print(ok)
+text = read_file("strix_demo.txt")
+print(text)
+print(remove_file("strix_demo.txt"))
+```
+
+Run `strixc run files_demo.st`. It prints `true`, `hello`, and `true`.
+On Windows, `http_get("https://example.com")` fetches a page, and the `gui_*`
+calls make a window. Full examples are in `examples/files.st`,
+`examples/web.st`, and `examples/gui.st`. The guide's section 20 covers all of
+the new calls.
+
 ## Learn more
 
 - **[docs/LIBRARIES.md](docs/LIBRARIES.md)** - all 260 libraries: how to use
@@ -152,13 +194,17 @@ so the bundled libraries are found.
 - **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** - Strix against equivalent C
   and Python programs, measured before/after numbers, and the string-building
   limitation.
-- **[docs/FIDELITY.md](docs/FIDELITY.md)** - the 35-round library fidelity
-  report (`go run ./tools/fidelity -rounds 35`).
+- **[docs/FIDELITY.md](docs/FIDELITY.md)** - the 100-round library fidelity
+  report (`go run ./tools/fidelity -rounds 100`).
+- **[docs/POLISH.md](docs/POLISH.md)** - the 100-round polish report
+  (`go run ./tools/polish -rounds 100`): Go formatting, version markers,
+  docs, all 260 catalog entries, and all 19 examples.
 - **[docs/GUIDE.md](docs/GUIDE.md)** - the full guide: every part of the syntax
   with small examples. It starts with "Reading `fn fib(n: i32) -> i32 {`",
   which explains the function line and the letters and numbers in type names,
-  section 10 shows the shorter Python-style `fn fib(n):`, and section 21
-  explains libraries and modules.
+  section 10 shows the shorter Python-style `fn fib(n):`, section 20 covers
+  files, the internet, and windows, and section 22 explains libraries and
+  modules.
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
   `strixc check`, `strixc libs`, where libraries are found, `--keep-c`,
@@ -167,7 +213,8 @@ so the bundled libraries are found.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (16 in v7.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (19 in v8.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
-  libraries), and a number guessing game (`guess.st`).
+  libraries), a number guessing game (`guess.st`), and the v8.0 examples
+  `files.st`, `web.st`, and `gui.st`.

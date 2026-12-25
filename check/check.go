@@ -90,6 +90,65 @@ var builtins = map[string]builtin{
 
 	// Stop the program with an exit code (v7.0).
 	"exit": {name: "exit", minArgs: 1, maxArgs: 1},
+
+	// Files, command-line arguments, environment, HTTP, and windows (v8.0).
+	"arg_count":   {name: "arg_count", minArgs: 0, maxArgs: 0},
+	"arg_at":      {name: "arg_at", minArgs: 1, maxArgs: 1},
+	"read_file":   {name: "read_file", minArgs: 1, maxArgs: 1},
+	"write_file":  {name: "write_file", minArgs: 2, maxArgs: 2},
+	"append_file": {name: "append_file", minArgs: 2, maxArgs: 2},
+	"file_exists": {name: "file_exists", minArgs: 1, maxArgs: 1},
+	"remove_file": {name: "remove_file", minArgs: 1, maxArgs: 1},
+	"make_dir":    {name: "make_dir", minArgs: 1, maxArgs: 1},
+	"env":         {name: "env", minArgs: 1, maxArgs: 1},
+
+	"http_get":    {name: "http_get", minArgs: 1, maxArgs: 1},
+	"http_post":   {name: "http_post", minArgs: 3, maxArgs: 3},
+	"http_status": {name: "http_status", minArgs: 0, maxArgs: 0},
+	"http_error":  {name: "http_error", minArgs: 0, maxArgs: 0},
+
+	"gui_open":     {name: "gui_open", minArgs: 3, maxArgs: 3},
+	"gui_label":    {name: "gui_label", minArgs: 3, maxArgs: 3},
+	"gui_button":   {name: "gui_button", minArgs: 5, maxArgs: 5},
+	"gui_entry":    {name: "gui_entry", minArgs: 4, maxArgs: 4},
+	"gui_set_text": {name: "gui_set_text", minArgs: 2, maxArgs: 2},
+	"gui_text":     {name: "gui_text", minArgs: 1, maxArgs: 1},
+	"gui_wait":     {name: "gui_wait", minArgs: 0, maxArgs: 0},
+	"gui_close":    {name: "gui_close", minArgs: 0, maxArgs: 0},
+}
+
+// capBuiltin describes a v8.0 built-in with fixed argument types (only `str`
+// and `i32` in the current set). The normal checker reports every bad type.
+type capBuiltin struct {
+	args  []ast.TypeKind
+	ret   ast.Type
+	usage string
+}
+
+var capBuiltins = map[string]capBuiltin{
+	"arg_count":   {ret: ast.I32Type, usage: "arg_count()"},
+	"arg_at":      {args: []ast.TypeKind{ast.TypeI32}, ret: ast.StrType, usage: "arg_at(0)"},
+	"read_file":   {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "read_file(path)"},
+	"write_file":  {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.BoolType, usage: "write_file(path, text)"},
+	"append_file": {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.BoolType, usage: "append_file(path, text)"},
+	"file_exists": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.BoolType, usage: "file_exists(path)"},
+	"remove_file": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.BoolType, usage: "remove_file(path)"},
+	"make_dir":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.BoolType, usage: "make_dir(path)"},
+	"env":         {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `env("NAME")`},
+
+	"http_get":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `http_get("https://example.com")`},
+	"http_post":   {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr, ast.TypeStr}, ret: ast.StrType, usage: `http_post(url, body, "application/json")`},
+	"http_status": {ret: ast.I32Type, usage: "http_status()"},
+	"http_error":  {ret: ast.StrType, usage: "http_error()"},
+
+	"gui_open":     {args: []ast.TypeKind{ast.TypeStr, ast.TypeI32, ast.TypeI32}, ret: ast.BoolType, usage: `gui_open("Title", 400, 300)`},
+	"gui_label":    {args: []ast.TypeKind{ast.TypeI32, ast.TypeI32, ast.TypeStr}, ret: ast.I32Type, usage: `gui_label(20, 20, "Text")`},
+	"gui_button":   {args: []ast.TypeKind{ast.TypeI32, ast.TypeI32, ast.TypeI32, ast.TypeI32, ast.TypeStr}, ret: ast.I32Type, usage: `gui_button(20, 60, 100, 30, "OK")`},
+	"gui_entry":    {args: []ast.TypeKind{ast.TypeI32, ast.TypeI32, ast.TypeI32, ast.TypeStr}, ret: ast.I32Type, usage: `gui_entry(20, 60, 200, "")`},
+	"gui_set_text": {args: []ast.TypeKind{ast.TypeI32, ast.TypeStr}, ret: ast.BoolType, usage: `gui_set_text(widget, "New text")`},
+	"gui_text":     {args: []ast.TypeKind{ast.TypeI32}, ret: ast.StrType, usage: "gui_text(widget)"},
+	"gui_wait":     {ret: ast.I32Type, usage: "gui_wait()"},
+	"gui_close":    {ret: ast.VoidType, usage: "gui_close()"},
 }
 
 // IsBuiltin reports whether name is a built-in function. Library modules may
@@ -1301,6 +1360,18 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 				argTypes[1] = ast.I64Type
 			}
 		}
+	}
+	if cb, ok := capBuiltins[b.name]; ok {
+		for i, wantKind := range cb.args {
+			if argTypes[i].Kind != wantKind {
+				want := ast.Type{Kind: wantKind}
+				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
+					fmt.Sprintf("argument %d of `%s` must be `%s`, found `%s`", i+1, b.name, want, argTypes[i]),
+					fmt.Sprintf("write `%s`", cb.usage))
+				return ast.InvalidType, false
+			}
+		}
+		return cb.ret, true
 	}
 	switch b.name {
 	case "abs":

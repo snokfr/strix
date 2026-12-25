@@ -1,6 +1,6 @@
-# Strix Libraries (v7.0.0)
+# Strix Libraries (v8.0.0)
 
-Strix v7.0 comes with **260 ready-made libraries**:
+Strix v8.0 comes with **260 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -14,7 +14,7 @@ hashing and cipher modules (`hashlib`, `hmac`, `secrets`, `cs_crypto`) are
 teaching subsets and are **not** safe for real security work. `zxcvbn` is a
 simple password-strength heuristic, not a security check.
 
-Some v7.0 modules have real limits worth knowing:
+Some modules added in v7.0 have real limits worth knowing:
 
 - `zlib` gives CRC32, Adler32, and Fletcher checksums only. It does not
   compress or decompress (no deflate).
@@ -77,16 +77,20 @@ Other ways to load code:
 - Library functions cannot take or return arrays, and structs from libraries
   share one global type name space (use unique struct names).
 - More about the rules and the error codes (E0500 to E0509) is in
-  [GUIDE.md](GUIDE.md), section 21.
+  [GUIDE.md](GUIDE.md), section 22.
 
 The rest of this page lists every library, its origin, and its functions.
 Functions whose names start with `_` are helpers inside the library and are
 not shown as part of the public list.
 
-A 35-round fidelity pass (catalog, file rules, loading every library alone,
+A 100-round fidelity pass (catalog, file rules, loading every library alone,
 this catalog, generated symbols, and a runtime fixture) is recorded in
 [FIDELITY.md](FIDELITY.md). The tool that runs it is `go run ./tools/fidelity
--rounds 35`; it lives in `tools/fidelity/`.
+-rounds 100`; it lives in `tools/fidelity/`.
+
+The v8.0 file, command-line, environment, HTTP, and window calls are built in
+to the compiler. They do not add or change library modules, so the counts
+above stay the same. See [GUIDE.md](GUIDE.md), section 20, for those calls.
 
 
 ## Python-inspired (200)

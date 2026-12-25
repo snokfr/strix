@@ -8,14 +8,17 @@
 //   - the runtime fixture (tools/fidelity/fixture.st) builds and prints
 //     FIDELITY OK with the expected library results
 //
-// The checks run in a different order each round. Use -rounds 35 (or more) for
+// The checks run in a different order each round. Use -rounds 100 (or more) for
 // a full fidelity pass, and -report docs/FIDELITY.md to save a report.
 package main
 
 import (
 	"flag"
 	"fmt"
+	"io"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,7 +72,7 @@ type report struct {
 
 func main() {
 	rootFlag := flag.String("root", ".", "Strix project root")
-	roundsFlag := flag.Int("rounds", 35, "number of fidelity rounds (use 31 or more for a full pass)")
+	roundsFlag := flag.Int("rounds", 100, "number of fidelity rounds (100 for a full pass)")
 	reportPath := flag.String("report", "", "write a Markdown report to this file")
 	flag.Parse()
 
@@ -111,6 +114,28 @@ func main() {
 		fail("fixture build: %v", err)
 	}
 	defer os.RemoveAll(filepath.Dir(fixtureExe))
+
+	// Local HTTP server for the runtime fixture. The compiler's http_get and
+	// http_post use WinHTTP, which is only wired up on Windows; other systems
+	// skip the network checks through an empty STRIX_TEST_URL.
+	testURL := ""
+	if runtime.GOOS == "windows" {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/":
+				fmt.Fprint(w, "hello from server")
+			case "/echo":
+				body, _ := io.ReadAll(r.Body)
+				w.Header().Set("Content-Type", "text/plain")
+				fmt.Fprintf(w, "ct=%s|body=%s", r.Header.Get("Content-Type"), body)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+				fmt.Fprint(w, "missing page")
+			}
+		}))
+		defer srv.Close()
+		testURL = srv.URL
+	}
 
 	rep := &report{rounds: *roundsFlag, libs: len(libs), fixtureCalls: fixtureCalls}
 	startAll := time.Now()
@@ -186,9 +211,21 @@ func main() {
 			}
 		}
 
-		// Runtime fixture.
+		// Runtime fixture, with a fresh data folder every round.
 		rep.checks++
-		out, err := exec.Command(fixtureExe).CombinedOutput()
+		fixtureDir, dirErr := os.MkdirTemp("", "strix-fidelity-data-*")
+		if dirErr != nil {
+			rep.add("round %d: fixture data folder: %v", round, dirErr)
+			continue
+		}
+		cmd := exec.Command(fixtureExe)
+		cmd.Env = append(os.Environ(),
+			"STRIX_FIDELITY_DIR="+fixtureDir,
+			"STRIX_TEST_URL="+testURL,
+			"STRIX_FIDELITY_NOPE=",
+		)
+		out, err := cmd.CombinedOutput()
+		os.RemoveAll(fixtureDir)
 		got := strings.ReplaceAll(string(out), "\r\n", "\n")
 		if err != nil || strings.TrimSpace(got) != "FIDELITY OK" {
 			rep.add("round %d: fixture failed: %v output=%q", round, err, got)
@@ -236,10 +273,10 @@ func (r *report) markdown(total time.Duration) string {
 	sb.WriteString("3. Every library imports alone through the real compiler (lex, parse, load, check, C codegen).\n")
 	sb.WriteString("4. Every library appears exactly once in `docs/LIBRARIES.md`.\n")
 	sb.WriteString("5. Every library emits the new `strixm$name$fn` symbols and no old `strixm_` symbols.\n")
-	sb.WriteString("6. The runtime fixture compiles once with gcc and runs every round; it checks real results from old and new libraries and must print `FIDELITY OK`.\n\n")
+	sb.WriteString("6. The runtime fixture compiles once with gcc and runs every round; it checks real results from old and new libraries plus v8.0 file, argument, environment, HTTP (local test server), and safe GUI fallback behavior, and must print `FIDELITY OK`.\n\n")
 	sb.WriteString("The order of libraries is shuffled with a new deterministic seed each round, so ordering bugs show up.\n\n")
 	sb.WriteString("## Fixture assertions\n\n")
-	sb.WriteString("The fixture is `tools/fidelity/fixture.st`. It covers: math, base64, roman, json, validators, pystruct, cpp_algorithm, cpp_numeric, cpp_bitset, cs_linq, stringcase, semver, webcolors, mimetypes, pathvalidate, textdistance, soundex, anytree, networkx, base58, zlib, geopy, mibian, convertdate, babel, periodictable, jellyfish, humanfriendly, and croniter.\n\n")
+	sb.WriteString("The fixture is `tools/fidelity/fixture.st`. It covers: math, base64, roman, json, validators, pystruct, cpp_algorithm, cpp_numeric, cpp_bitset, cs_linq, stringcase, semver, webcolors, mimetypes, pathvalidate, textdistance, soundex, anytree, networkx, base58, zlib, geopy, mibian, convertdate, babel, periodictable, jellyfish, humanfriendly, croniter, inflection, isodate, xmltodict, quopri, filetype, base62, shortuuid, bitmath, iso4217, pycountry, pytimeparse, aniso8601, fuzzywuzzy, rapidfuzz, pytrie, bidict, frozendict, plus v8.0 command-line arguments, files, environment, HTTP, and safe GUI fallbacks.\n\n")
 	sb.WriteString("## Round times\n\n| Round | Time |\n|------:|-----:|\n")
 	for i, d := range r.roundTimes {
 		fmt.Fprintf(&sb, "| %d | %s |\n", i+1, d.Round(time.Millisecond))
@@ -320,7 +357,11 @@ func buildFixture(root, src string) (string, error) {
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	cmd := exec.Command(gcc, "-Wall", "-Wextra", "-O2", cPath, "-o", exe, "-lm")
+	gccArgs := []string{"-Wall", "-Wextra", "-O2", cPath, "-o", exe, "-lm"}
+	if runtime.GOOS == "windows" {
+		gccArgs = append(gccArgs, "-lwinhttp", "-luser32", "-lgdi32")
+	}
+	cmd := exec.Command(gcc, gccArgs...)
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
 		os.RemoveAll(tmp)

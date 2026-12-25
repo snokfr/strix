@@ -65,10 +65,20 @@ var reservedNames = map[string]bool{
 	"char_at": true, "substr": true, "ord": true, "chr": true,
 	"parse_int": true, "parse_float": true, "strtoll": true,
 	"read_line": true, "read_int": true, "read_f64": true,
+	// v8.0 built-ins and the C functions their helpers call.
+	"arg_count": true, "arg_at": true, "read_file": true, "write_file": true,
+	"append_file": true, "file_exists": true, "remove_file": true, "make_dir": true,
+	"env": true, "http_get": true, "http_post": true, "http_status": true,
+	"http_error": true, "gui_open": true, "gui_label": true, "gui_button": true,
+	"gui_entry": true, "gui_set_text": true, "gui_text": true, "gui_wait": true,
+	"gui_close": true,
+	"fopen":     true, "fclose": true, "fread": true, "fwrite": true, "fseek": true,
+	"ftell": true, "rewind": true, "remove": true, "getenv": true, "realloc": true,
+	"mkdir": true, "_mkdir": true, "stat": true,
 }
 
 // Version is written into the generated C header comment.
-const Version = "7.0"
+const Version = "8.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -115,8 +125,10 @@ func Generate(prog *ast.Program) string {
 	}
 
 	// Body first: it marks which helpers are needed.
-	g.line("int main(void) {")
+	g.line("int main(int argc, char **argv) {")
 	g.indent++
+	g.need("args")
+	g.line("strix_args_init(argc, argv);")
 	g.pushScope()
 	for _, st := range prog.Stmts {
 		g.stmt(st)
@@ -148,6 +160,11 @@ func Generate(prog *ast.Program) string {
 		g.blank()
 	}
 
+	helpers := g.helperText()
+	usesFiles := g.used["files"]
+	usesHttp := g.used["http"]
+	usesGui := g.used["gui"]
+
 	var out bytes.Buffer
 	file := prog.File
 	if file == "" {
@@ -162,6 +179,15 @@ func Generate(prog *ast.Program) string {
 	out.WriteString("#include <stdlib.h>\n")
 	out.WriteString("#include <ctype.h>\n")
 	out.WriteString("#include <math.h>\n")
+	if usesFiles {
+		out.WriteString("#ifdef _WIN32\n#include <direct.h>\n#endif\n#include <sys/stat.h>\n")
+	}
+	if usesHttp || usesGui {
+		out.WriteString("#ifdef _WIN32\n#define WIN32_LEAN_AND_MEAN\n#define NOMINMAX\n#include <windows.h>\n#endif\n")
+	}
+	if usesHttp {
+		out.WriteString("#ifdef _WIN32\n#include <winhttp.h>\n#include <wchar.h>\n#endif\n")
+	}
 	out.WriteString("\n")
 
 	for _, si := range g.sortedStructs() {
@@ -172,7 +198,6 @@ func Generate(prog *ast.Program) string {
 		fmt.Fprintf(&out, "} %s;\n\n", cName(si.name))
 	}
 
-	helpers := g.helperText()
 	if helpers != "" {
 		out.WriteString(helpers)
 		out.WriteString("\n")
@@ -223,6 +248,7 @@ func (g *Generator) need(name string) { g.used[name] = true }
 
 // helperOrder is the order helper functions appear in the C file.
 var helperOrder = []string{
+	"args", "files", "http", "gui",
 	"concat", "fmt",
 	"upper", "lower", "trim", "reverse", "repeat",
 	"starts_with", "ends_with", "index_of",
@@ -443,6 +469,400 @@ static const char *strix_read_line(void) {
     buf[n] = '\0';
     return strtod(buf, NULL);
 }`,
+
+	"args": `// Command-line arguments (v8.0): arg_count() and arg_at(i), 0-based.
+static int strix_argc_value = 0;
+static char **strix_argv_value = NULL;
+static void strix_args_init(int argc, char **argv) {
+    strix_argc_value = argc;
+    strix_argv_value = argv;
+}
+static inline int32_t strix_arg_count(void) {
+    return strix_argc_value > 1 ? (int32_t)(strix_argc_value - 1) : 0;
+}
+static inline const char *strix_arg_at(int32_t i) {
+    if (strix_argv_value == NULL || strix_argc_value < 2 || i < 0 || i >= strix_argc_value - 1) return "";
+    return strix_argv_value[i + 1];
+}`,
+
+	"files": `// Files and environment (v8.0). A missing file reads as ""; memory is not freed.
+static __attribute__((unused)) const char *strix_read_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return "";
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return ""; }
+    long n = ftell(f);
+    if (n < 0) { fclose(f); return ""; }
+    rewind(f);
+    char *out = (char *)malloc((size_t)n + 1);
+    if (out == NULL) { fclose(f); fputs("error: out of memory\n", stderr); exit(1); }
+    size_t got = fread(out, 1, (size_t)n, f);
+    out[got] = '\0';
+    fclose(f);
+    return (const char *)out;
+}
+static __attribute__((unused)) bool strix_write_file_mode(const char *path, const char *text, const char *mode) {
+    FILE *f = fopen(path, mode);
+    if (f == NULL) return false;
+    size_t n = strlen(text);
+    bool ok = fwrite(text, 1, n, f) == n;
+    if (fclose(f) != 0) ok = false;
+    return ok;
+}
+static __attribute__((unused)) bool strix_write_file(const char *path, const char *text) {
+    return strix_write_file_mode(path, text, "wb");
+}
+static __attribute__((unused)) bool strix_append_file(const char *path, const char *text) {
+    return strix_write_file_mode(path, text, "ab");
+}
+static __attribute__((unused)) bool strix_file_exists(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return false;
+    return (st.st_mode & S_IFMT) == S_IFREG;
+}
+static __attribute__((unused)) bool strix_remove_file(const char *path) {
+    return remove(path) == 0;
+}
+static __attribute__((unused)) bool strix_make_dir(const char *path) {
+#ifdef _WIN32
+    return _mkdir(path) == 0;
+#else
+    return mkdir(path, 0755) == 0;
+#endif
+}
+static __attribute__((unused)) const char *strix_env(const char *name) {
+    const char *v = getenv(name);
+    return v == NULL ? "" : v;
+}`,
+
+	"http": `// HTTP and HTTPS client (v8.0). Uses WinHTTP on Windows; other systems get a stub.
+static int32_t strix_http_status_value = 0;
+static char strix_http_error_text[256] = "";
+#ifdef _WIN32
+static __attribute__((unused)) void strix_http_fail(const char *what) {
+    snprintf(strix_http_error_text, sizeof strix_http_error_text, "%s failed (Windows error %lu)", what, (unsigned long)GetLastError());
+}
+static __attribute__((unused)) wchar_t *strix_http_wide(const char *s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    if (n <= 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)n * sizeof(wchar_t));
+    if (w == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    if (MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n) <= 0) { free(w); return NULL; }
+    return w;
+}
+static __attribute__((unused)) const char *strix_http_request(const char *method, const char *url, const char *body, const char *content_type) {
+    strix_http_status_value = 0;
+    strix_http_error_text[0] = '\0';
+    wchar_t *wurl = strix_http_wide(url);
+    if (wurl == NULL) {
+        snprintf(strix_http_error_text, sizeof strix_http_error_text, "bad URL");
+        return "";
+    }
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof uc);
+    uc.dwStructSize = sizeof uc;
+    uc.dwSchemeLength = (DWORD)-1;
+    uc.dwHostNameLength = (DWORD)-1;
+    uc.dwUrlPathLength = (DWORD)-1;
+    uc.dwExtraInfoLength = (DWORD)-1;
+    if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) {
+        free(wurl);
+        strix_http_fail("URL parse");
+        return "";
+    }
+    if (uc.nScheme != INTERNET_SCHEME_HTTP && uc.nScheme != INTERNET_SCHEME_HTTPS) {
+        free(wurl);
+        snprintf(strix_http_error_text, sizeof strix_http_error_text, "only http:// and https:// URLs are supported");
+        return "";
+    }
+    if (uc.dwHostNameLength == 0 || uc.dwHostNameLength >= 256) {
+        free(wurl);
+        snprintf(strix_http_error_text, sizeof strix_http_error_text, "host name is missing or too long");
+        return "";
+    }
+    wchar_t host[256];
+    memcpy(host, uc.lpszHostName, (size_t)uc.dwHostNameLength * sizeof(wchar_t));
+    host[uc.dwHostNameLength] = L'\0';
+    wchar_t path[2048];
+    size_t plen = 0;
+    if (uc.dwUrlPathLength == 0) path[plen++] = L'/';
+    if ((size_t)uc.dwUrlPathLength + (size_t)uc.dwExtraInfoLength + plen >= 2048) {
+        free(wurl);
+        snprintf(strix_http_error_text, sizeof strix_http_error_text, "URL path is too long");
+        return "";
+    }
+    if (uc.dwUrlPathLength > 0) {
+        memcpy(path + plen, uc.lpszUrlPath, (size_t)uc.dwUrlPathLength * sizeof(wchar_t));
+        plen += (size_t)uc.dwUrlPathLength;
+    }
+    if (uc.dwExtraInfoLength > 0) {
+        memcpy(path + plen, uc.lpszExtraInfo, (size_t)uc.dwExtraInfoLength * sizeof(wchar_t));
+        plen += (size_t)uc.dwExtraInfoLength;
+    }
+    path[plen] = L'\0';
+    wchar_t *wmethod = strix_http_wide(method);
+    if (wmethod == NULL) {
+        free(wurl);
+        snprintf(strix_http_error_text, sizeof strix_http_error_text, "bad HTTP method");
+        return "";
+    }
+    HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
+    char *out = NULL;
+    const char *result = "";
+    hSession = WinHttpOpen(L"Strix/8.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
+    WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
+    hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
+    if (hConnect == NULL) { strix_http_fail("WinHttpConnect"); goto done; }
+    DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+    hRequest = WinHttpOpenRequest(hConnect, wmethod, path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (hRequest == NULL) { strix_http_fail("WinHttpOpenRequest"); goto done; }
+    wchar_t wheaders[512];
+    wheaders[0] = L'\0';
+    if (content_type != NULL && content_type[0] != '\0') {
+        wchar_t *wct = strix_http_wide(content_type);
+        if (wct != NULL) {
+            if (wcslen(wct) < 480) {
+                wcscpy(wheaders, L"Content-Type: ");
+                wcscat(wheaders, wct);
+                wcscat(wheaders, L"\r\n");
+            }
+            free(wct);
+        }
+    }
+    DWORD bodyLen = (body != NULL) ? (DWORD)strlen(body) : 0;
+    LPVOID bodyPtr = (bodyLen > 0) ? (LPVOID)body : WINHTTP_NO_REQUEST_DATA;
+    BOOL ok = WinHttpSendRequest(hRequest,
+        wheaders[0] != L'\0' ? wheaders : WINHTTP_NO_ADDITIONAL_HEADERS,
+        wheaders[0] != L'\0' ? (DWORD)-1L : 0,
+        bodyPtr, bodyLen, bodyLen, 0);
+    if (!ok) { strix_http_fail("WinHttpSendRequest"); goto done; }
+    if (!WinHttpReceiveResponse(hRequest, NULL)) { strix_http_fail("WinHttpReceiveResponse"); goto done; }
+    DWORD status = 0;
+    DWORD statusSize = (DWORD)sizeof status;
+    if (!WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX)) {
+        strix_http_fail("WinHttpQueryHeaders");
+        goto done;
+    }
+    size_t cap = 4096, len = 0;
+    out = (char *)malloc(cap);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    for (;;) {
+        DWORD avail = 0;
+        if (!WinHttpQueryDataAvailable(hRequest, &avail)) {
+            strix_http_fail("WinHttpQueryDataAvailable");
+            free(out);
+            out = NULL;
+            goto done;
+        }
+        if (avail == 0) break;
+        if (len + (size_t)avail + 1 > cap) {
+            size_t ncap = cap * 2;
+            while (ncap < len + (size_t)avail + 1) ncap *= 2;
+            char *grown = (char *)realloc(out, ncap);
+            if (grown == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+            out = grown;
+            cap = ncap;
+        }
+        DWORD got = 0;
+        if (!WinHttpReadData(hRequest, out + len, avail, &got)) {
+            strix_http_fail("WinHttpReadData");
+            free(out);
+            out = NULL;
+            goto done;
+        }
+        len += (size_t)got;
+        if (got == 0) break;
+    }
+    out[len] = '\0';
+    strix_http_status_value = (int32_t)status;
+    result = out;
+done:
+    if (hRequest != NULL) WinHttpCloseHandle(hRequest);
+    if (hConnect != NULL) WinHttpCloseHandle(hConnect);
+    if (hSession != NULL) WinHttpCloseHandle(hSession);
+    free(wmethod);
+    free(wurl);
+    return result;
+}
+#else
+static __attribute__((unused)) const char *strix_http_request(const char *method, const char *url, const char *body, const char *content_type) {
+    (void)method;
+    (void)url;
+    (void)body;
+    (void)content_type;
+    strix_http_status_value = 0;
+    snprintf(strix_http_error_text, sizeof strix_http_error_text, "HTTP is only supported on Windows in this build");
+    return "";
+}
+#endif
+static __attribute__((unused)) const char *strix_http_get(const char *url) {
+    return strix_http_request("GET", url, NULL, NULL);
+}
+static __attribute__((unused)) const char *strix_http_post(const char *url, const char *body, const char *content_type) {
+    return strix_http_request("POST", url, body, content_type);
+}
+static inline int32_t strix_http_status(void) { return strix_http_status_value; }
+static inline const char *strix_http_error(void) { return strix_http_error_text; }`,
+
+	"gui": `// Small window kit (v8.0). Uses Win32 on Windows; other systems get stubs.
+#ifdef _WIN32
+#define STRIX_GUI_MAX 256
+static HWND strix_gui_window = NULL;
+static HWND strix_gui_widgets[256];
+static int32_t strix_gui_ids[256];
+static int strix_gui_count = 0;
+static int32_t strix_gui_next_id = 100;
+static int32_t strix_gui_result = -1;
+static int strix_gui_done = 0;
+static __attribute__((unused)) LRESULT CALLBACK strix_gui_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    switch (msg) {
+    case WM_COMMAND:
+        if (HIWORD(wparam) == BN_CLICKED) {
+            strix_gui_result = (int32_t)LOWORD(wparam);
+            strix_gui_done = 1;
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        strix_gui_result = 0;
+        strix_gui_done = 1;
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        strix_gui_window = NULL;
+        strix_gui_done = 1;
+        return 0;
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+static __attribute__((unused)) bool strix_gui_open(const char *title, int32_t width, int32_t height) {
+    if (strix_gui_window != NULL) return true;
+    HINSTANCE inst = GetModuleHandleA(NULL);
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSA wc;
+        memset(&wc, 0, sizeof wc);
+        wc.lpfnWndProc = strix_gui_proc;
+        wc.hInstance = inst;
+        wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+        wc.lpszClassName = "StrixWindow";
+        if (!RegisterClassA(&wc)) return false;
+        registered = true;
+    }
+    if (width < 160) width = 160;
+    if (height < 100) height = 100;
+    strix_gui_count = 0;
+    strix_gui_next_id = 100;
+    strix_gui_window = CreateWindowExA(0, "StrixWindow", title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width + 16, height + 39, NULL, NULL, inst, NULL);
+    if (strix_gui_window == NULL) return false;
+    ShowWindow(strix_gui_window, SW_SHOW);
+    UpdateWindow(strix_gui_window);
+    return true;
+}
+static __attribute__((unused)) int32_t strix_gui_add(const char *cls, const char *text, DWORD style, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (strix_gui_window == NULL || strix_gui_count >= STRIX_GUI_MAX) return 0;
+    int32_t id = strix_gui_next_id++;
+    HWND hw = CreateWindowExA(0, cls, text, WS_CHILD | WS_VISIBLE | style, x, y, w, h, strix_gui_window, (HMENU)(intptr_t)id, GetModuleHandleA(NULL), NULL);
+    if (hw == NULL) return 0;
+    SendMessageA(hw, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    strix_gui_ids[strix_gui_count] = id;
+    strix_gui_widgets[strix_gui_count] = hw;
+    strix_gui_count++;
+    return id;
+}
+static __attribute__((unused)) HWND strix_gui_find(int32_t id) {
+    for (int i = 0; i < strix_gui_count; i++) {
+        if (strix_gui_ids[i] == id) return strix_gui_widgets[i];
+    }
+    return NULL;
+}
+static __attribute__((unused)) int32_t strix_gui_label(int32_t x, int32_t y, const char *text) {
+    return strix_gui_add("STATIC", text, SS_LEFT, x, y, 320, 22);
+}
+static __attribute__((unused)) int32_t strix_gui_button(int32_t x, int32_t y, int32_t w, int32_t h, const char *text) {
+    return strix_gui_add("BUTTON", text, BS_PUSHBUTTON | WS_TABSTOP, x, y, w, h);
+}
+static __attribute__((unused)) int32_t strix_gui_entry(int32_t x, int32_t y, int32_t w, const char *text) {
+    return strix_gui_add("EDIT", text, WS_BORDER | ES_LEFT | ES_AUTOHSCROLL, x, y, w, 24);
+}
+static __attribute__((unused)) bool strix_gui_set_text(int32_t id, const char *text) {
+    HWND hw = strix_gui_find(id);
+    if (hw == NULL) return false;
+    return SetWindowTextA(hw, text) != 0;
+}
+static __attribute__((unused)) const char *strix_gui_text(int32_t id) {
+    HWND hw = strix_gui_find(id);
+    if (hw == NULL) return "";
+    int n = GetWindowTextLengthA(hw);
+    if (n < 0) n = 0;
+    char *out = (char *)malloc((size_t)n + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    GetWindowTextA(hw, out, n + 1);
+    out[n] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) int32_t strix_gui_wait(void) {
+    if (strix_gui_window == NULL) return -1;
+    strix_gui_result = -1;
+    strix_gui_done = 0;
+    MSG msg;
+    while (!strix_gui_done) {
+        BOOL got = GetMessageA(&msg, NULL, 0, 0);
+        if (got <= 0) break;
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+    return strix_gui_result;
+}
+static __attribute__((unused)) void strix_gui_close(void) {
+    if (strix_gui_window != NULL) DestroyWindow(strix_gui_window);
+    strix_gui_window = NULL;
+    strix_gui_count = 0;
+    /* Discard any leftover message (for example an outside WM_QUIT) so a later window starts clean. */
+    MSG msg;
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { }
+}
+#else
+static __attribute__((unused)) bool strix_gui_open(const char *title, int32_t width, int32_t height) {
+    (void)title;
+    (void)width;
+    (void)height;
+    return false;
+}
+static __attribute__((unused)) int32_t strix_gui_label(int32_t x, int32_t y, const char *text) {
+    (void)x;
+    (void)y;
+    (void)text;
+    return 0;
+}
+static __attribute__((unused)) int32_t strix_gui_button(int32_t x, int32_t y, int32_t w, int32_t h, const char *text) {
+    (void)x;
+    (void)y;
+    (void)w;
+    (void)h;
+    (void)text;
+    return 0;
+}
+static __attribute__((unused)) int32_t strix_gui_entry(int32_t x, int32_t y, int32_t w, const char *text) {
+    (void)x;
+    (void)y;
+    (void)w;
+    (void)text;
+    return 0;
+}
+static __attribute__((unused)) bool strix_gui_set_text(int32_t id, const char *text) {
+    (void)id;
+    (void)text;
+    return false;
+}
+static __attribute__((unused)) const char *strix_gui_text(int32_t id) {
+    (void)id;
+    return "";
+}
+static __attribute__((unused)) int32_t strix_gui_wait(void) { return -1; }
+static __attribute__((unused)) void strix_gui_close(void) {}
+#endif`,
 
 	"min_i32": `static inline int32_t strix_min_i32(int32_t a, int32_t b) { return a < b ? a : b; }`,
 	"min_i64": `static inline int64_t strix_min_i64(int64_t a, int64_t b) { return a < b ? a : b; }`,
@@ -999,6 +1419,14 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.F64Type
 		case "exit":
 			return ast.VoidType
+		case "arg_at", "read_file", "env", "http_get", "http_post", "http_error", "gui_text":
+			return ast.StrType
+		case "arg_count", "http_status", "gui_label", "gui_button", "gui_entry", "gui_wait":
+			return ast.I32Type
+		case "write_file", "append_file", "file_exists", "remove_file", "make_dir", "gui_open", "gui_set_text":
+			return ast.BoolType
+		case "gui_close":
+			return ast.VoidType
 		}
 	}
 	return ast.InvalidType
@@ -1364,6 +1792,81 @@ func (g *Generator) call(x *ast.CallExpr) string {
 	case "exit":
 		if len(x.Args) == 1 {
 			return "exit((int)(" + g.expr(x.Args[0], 0) + "))"
+		}
+	case "arg_count", "http_status", "http_error", "gui_wait":
+		if len(x.Args) == 0 {
+			switch x.Name {
+			case "arg_count":
+				g.need("args")
+				return "strix_arg_count()"
+			case "http_status":
+				g.need("http")
+				return "strix_http_status()"
+			case "http_error":
+				g.need("http")
+				return "strix_http_error()"
+			case "gui_wait":
+				g.need("gui")
+				return "strix_gui_wait()"
+			}
+		}
+	case "gui_close":
+		if len(x.Args) == 0 {
+			g.need("gui")
+			return "strix_gui_close()"
+		}
+	case "arg_at":
+		if len(x.Args) == 1 {
+			g.need("args")
+			return "strix_arg_at(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "read_file", "env", "file_exists", "remove_file", "make_dir", "gui_text":
+		if len(x.Args) == 1 {
+			if x.Name == "gui_text" {
+				g.need("gui")
+			} else {
+				g.need("files")
+			}
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "write_file", "append_file", "gui_set_text":
+		if len(x.Args) == 2 {
+			if x.Name == "gui_set_text" {
+				g.need("gui")
+			} else {
+				g.need("files")
+			}
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "http_get":
+		if len(x.Args) == 1 {
+			g.need("http")
+			return "strix_http_get(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "http_post":
+		if len(x.Args) == 3 {
+			g.need("http")
+			return "strix_http_post(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "gui_open":
+		if len(x.Args) == 3 {
+			g.need("gui")
+			return "strix_gui_open(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "gui_label":
+		if len(x.Args) == 3 {
+			g.need("gui")
+			return "strix_gui_label(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "gui_button":
+		if len(x.Args) == 5 {
+			g.need("gui")
+			return "strix_gui_button(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ", " + g.expr(x.Args[3], 0) + ", " + g.expr(x.Args[4], 0) + ")"
+		}
+	case "gui_entry":
+		if len(x.Args) == 4 {
+			g.need("gui")
+			return "strix_gui_entry(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ", " + g.expr(x.Args[3], 0) + ")"
 		}
 	}
 	var args []string

@@ -1,4 +1,4 @@
-# The Strix Guide (v7.0)
+# The Strix Guide (v8.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,8 +11,20 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v7.0, and the
-output shown is the real output.
+Every example in this guide was compiled and run with `strixc` v8.0, and the
+output shown is the real output. The window program in section 20 is the one
+exception: it was compiled, but its window was not opened or clicked. The exception is the window interaction:
+gui programs were compile-tested and their safe fallback behavior was run, but
+no window was clicked or typed into during the v8.0 checks.
+
+**New in v8.0:** built-ins for practical programs: command-line arguments
+(`arg_count`, `arg_at`), `env`, files (`read_file`, `write_file`,
+`append_file`, `file_exists`, `remove_file`, `make_dir`), HTTP/HTTPS requests
+(`http_get`, `http_post`, `http_status`, `http_error`), and a small window kit
+(`gui_open`, `gui_label`, `gui_button`, `gui_entry`, `gui_set_text`,
+`gui_text`, `gui_wait`, `gui_close`). HTTP and the window kit work on Windows
+builds; other systems get stubs. On Windows, gcc now also links `-lwinhttp`,
+`-luser32`, and `-lgdi32`. See section 20.
 
 **New in v7.0:** 100 more Python-inspired libraries (260 bundled libraries in
 total: 200 inspired by Python, 30 by the C++ standard library, and 30 by
@@ -23,7 +35,7 @@ Use `strixc libs` and see [LIBRARIES.md](LIBRARIES.md) for the full catalog.
 
 **Libraries since v3.0:** write `use math` at the top of a file, then call
 `math.gcd(48, 18)`. You can also load your own library file with
-`use "helpers.st"`. Section 21 explains libraries, modules, and the library
+`use "helpers.st"`. Section 22 explains libraries, modules, and the library
 error codes E0500 to E0509. Text tools (`char_at`, `substr`, `ord`, `chr`,
 `parse_int`, `parse_float`) are in section 13.
 
@@ -1566,7 +1578,7 @@ before
 ```
 
 `exit` is a built-in name, so a library cannot export a function named
-`exit` (see section 21).
+`exit` (see section 22).
 
 ### Input from the keyboard: `read_line`, `read_int`
 
@@ -2031,7 +2043,7 @@ error: found 1 error in main.st
 ```
 
 The code is in `badlib.st`, so the error points there. The last line names the
-program you asked `strixc` to compile. Section 21 shows more library errors.
+program you asked `strixc` to compile. Section 22 shows more library errors.
 
 Exit codes: `0` means success, `1` means compile errors or C compile failed,
 `2` means wrong command line usage. With `strixc run`, the exit code is the
@@ -2088,7 +2100,174 @@ big order
 
 ---
 
-## 20. Things Strix v7.0 does not do yet
+## 20. Files, the internet, and windows (v8.0)
+
+These calls are built in. They need no `use` line and no library. They work
+with `strixc run` and with built `.exe` files. On Windows, `strixc` links the
+needed system libraries for you (`-lwinhttp`, `-luser32`, `-lgdi32`).
+
+### Command-line arguments and environment
+
+`arg_count()` gives the number of arguments after the program name.
+`arg_at(i)` gives argument `i`, starting at 0, or `""` when `i` is outside the
+list. `env(name)` gives the value of an environment variable, or `""` when it
+is not set.
+
+```strix
+print("args:", arg_count())
+for i in 0..arg_count():
+    print(i, arg_at(i))
+```
+
+Build it and run `args.exe alpha beta`:
+
+```text
+args: 2
+0 alpha
+1 beta
+```
+
+`strixc run args.st` does not pass extra words to the program, so with `run`
+the count is 0. Build an `.exe` when you want to pass arguments.
+
+```strix
+print(env("STRIX_NOT_SET") == "")
+```
+
+Output:
+
+```text
+true
+```
+
+### Files and folders
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `read_file(path)` | `str` | the whole file as text; `""` when missing or empty. The memory is not freed |
+| `write_file(path, text)` | `bool` | makes or replaces the file; `true` on success |
+| `append_file(path, text)` | `bool` | adds to the end of the file; `true` on success |
+| `file_exists(path)` | `bool` | `true` for a file; folders give `false` |
+| `remove_file(path)` | `bool` | deletes a file; `true` on success |
+| `make_dir(path)` | `bool` | makes a folder; `false` if it already exists or fails |
+
+Text is stored as UTF-8 bytes, and files are read and written as binary. A
+missing file reads as `""`, the same as an empty file; use `file_exists` when
+you need to tell them apart. `write_file`, `append_file`, and `remove_file` use
+the same `bool` result as other functions.
+
+```strix
+ok = write_file("strix_demo.txt", "hello")
+print(ok)
+ok = append_file("strix_demo.txt", " world")
+print(ok)
+text = read_file("strix_demo.txt")
+print(text)
+print(file_exists("strix_demo.txt"))
+print(remove_file("strix_demo.txt"))
+print(file_exists("strix_demo.txt"))
+```
+
+Output:
+
+```text
+true
+true
+hello world
+true
+true
+false
+```
+
+Put a call with a side effect (`write_file`, `append_file`, `remove_file`) in
+its own statement before you read the result. One `print(a, b)` computes its
+values from right to left, as C does. For example, `print(write_file(p, "x"), read_file(p))` reads the file first.
+
+### Internet calls: `http_get` and `http_post` (Windows)
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `http_get(url)` | `str` | response body as text; `""` when the request fails |
+| `http_post(url, body, content_type)` | `str` | sends `body` with that `Content-Type`; returns the response body |
+| `http_status()` | `i32` | HTTP status of the last request; `0` when it failed (or before any request) |
+| `http_error()` | `str` | text for the last error; `""` after a request starts cleanly |
+
+These calls use Windows HTTP Services (WinHTTP). They support `http://` and
+`https://` URLs, with timeouts of 5 seconds to connect or send, 10 seconds to
+receive, and 20 seconds total. A response body can be any size. A 404 or other
+error status still returns its body; check `http_status()`. On other systems
+these four calls are stubs: requests return `""`, the status is `0`, and
+`http_error()` explains that HTTP needs Windows.
+
+```strix
+body = http_get("https://example.com")
+code = http_status()
+print(code, body.len > 0)
+if code == 0:
+    print(http_error())
+```
+
+Output (with a working internet connection):
+
+```text
+200 true
+```
+
+Read `http_status()` or `http_error()` in a separate statement after the
+request, as shown. In `print(http_get(u), http_status())`, C can compute the
+status before the request runs. For a POST request, use a full URL and give
+the content type as text, for example
+`http_post(url, "name=Ada", "application/x-www-form-urlencoded")`.
+
+### Windows and buttons: the `gui_*` calls (Windows)
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `gui_open(title, width, height)` | `bool` | opens a window; `true` on success |
+| `gui_label(x, y, text)` | `i32` | adds a text label; returns its id |
+| `gui_button(x, y, w, h, text)` | `i32` | adds a button; returns its id |
+| `gui_entry(x, y, w, initial_text)` | `i32` | adds a text box; returns its id |
+| `gui_set_text(id, text)` | `bool` | changes the text of a label or text box |
+| `gui_text(id)` | `str` | reads the text of a text box (or label) |
+| `gui_wait()` | `i32` | waits for an event; returns the clicked button's id, `0` when the window is closed, or `-1` when no window is open |
+| `gui_close()` | nothing | closes the window |
+
+Widget calls return an id of 100 or more. Use that id for `gui_set_text`,
+`gui_text`, and the value from `gui_wait()`. An unknown id gives `false` or
+`""`. The window is a normal Windows window; a console window also stays open
+(the compiler does not pass `-mwindows`). On other systems these calls are
+stubs: `gui_open` gives `false`, `gui_wait()` gives `-1`, and the rest give
+`0`, `false`, or `""`.
+
+```strix
+opened = gui_open("Strix says hello", 420, 220)
+if !opened:
+    print("could not open a window")
+    exit(1)
+gui_label(20, 20, "Your name:")
+name_box = gui_entry(20, 48, 360, "")
+greet_button = gui_button(20, 90, 110, 32, "Greet")
+result = gui_label(20, 140, "Type a name and click Greet.")
+while true:
+    event = gui_wait()
+    if event == 0:
+        break
+    if event == greet_button:
+        name = gui_text(name_box)
+        if name == "":
+            name = "world"
+        gui_set_text(result, "Hello, {name}!")
+gui_close()
+```
+
+This is the program in `examples/gui.st`. It compiles without warnings. The
+window itself was not opened, clicked, or typed into during the automated
+v8.0 checks, so its visual behavior is not verified yet. The safe fallback
+calls (an unknown id and `gui_wait()` with no window) were run-tested.
+
+---
+
+## 21. Things Strix v8.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2107,7 +2286,7 @@ big order
 | Quote marks inside `{...}` in a string | Store the text in a variable first |
 | `not in`, `case 1..5`, `++`, `--` | Write `!(x in items)`, an `if` chain, and `x += 1` |
 | `/* block comments */` | Use `//` on each line |
-| Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, ...) | Fine for small programs |
+| Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, `read_file`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |
 | Two libraries with the same struct name | Rename one struct. Library structs share one global type name space |
@@ -2116,12 +2295,13 @@ big order
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 260 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| Network, file, or folder access in a program | The bundled libraries are pure computation and text helpers. `read_line` and `read_int` read the keyboard |
-| A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results |
+| HTTP calls or a window on Linux or macOS | In v8.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 |
+| A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 21. Libraries and modules (since v3.0, catalog v7.0)
+## 22. Libraries and modules (since v3.0, catalog v8.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2175,7 +2355,8 @@ a simplified grid index, `convertdate` covers Gregorian dates and Julian day
 numbers only, `jinja2`/`chevron` only substitute simple variables, and
 `geopy`/`geographiclib` use a spherical Earth model. [LIBRARIES.md](LIBRARIES.md)
 lists the limits in one place, and [FIDELITY.md](FIDELITY.md) records the
-35-round fidelity pass that checks every library.
+100-round fidelity pass that checks every library. The v8.0 file, HTTP, and
+window calls are built in and do not change the number of libraries.
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
@@ -2272,7 +2453,7 @@ strixc libs
 Shortened output (the real list has all 260 names):
 
 ```text
-Strix libraries (v7.0.0)
+Strix libraries (v8.0.0)
 
 Python-inspired (200):
 aniso8601  anytree  argparse  array  arrow
@@ -2358,7 +2539,7 @@ LAYER 2: Compile a Strix program (do this for each program)
   hello.st   --->   strixc.exe   --->   C code in a temp folder
                                          (generated, then deleted)
                                            |
-                                           |  gcc -Wall -Wextra -O3 out.c -o hello -lm
+                                           |  gcc -Wall -Wextra -O3 out.c -o hello -lm -lwinhttp -luser32 -lgdi32
                                            v
                                         hello.exe   (your program)
 ```
@@ -2509,7 +2690,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v7.0)
+strixc - the Strix compiler (v8.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -2544,7 +2725,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 7.0.0` |
+| `--version` | print `strixc 8.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2557,7 +2738,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v7.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v8.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -2567,7 +2748,23 @@ usage (unknown flag, missing file, file does not end with `.st`).
 #include <ctype.h>
 #include <math.h>
 
-int main(void) {
+// Command-line arguments (v8.0): arg_count() and arg_at(i), 0-based.
+static int strix_argc_value = 0;
+static char **strix_argv_value = NULL;
+static void strix_args_init(int argc, char **argv) {
+    strix_argc_value = argc;
+    strix_argv_value = argv;
+}
+static inline int32_t strix_arg_count(void) {
+    return strix_argc_value > 1 ? (int32_t)(strix_argc_value - 1) : 0;
+}
+static inline const char *strix_arg_at(int32_t i) {
+    if (strix_argv_value == NULL || i < 0 || i + 1 >= strix_argc_value) return "";
+    return strix_argv_value[i + 1];
+}
+
+int main(int argc, char **argv) {
+    strix_args_init(argc, argv);
     printf("hello, world\n");
     return 0;
 }
@@ -2578,8 +2775,11 @@ it yourself:
 
 ```bash
 ./strixc.exe examples/hello.st --emit-c > hello.c
-gcc -Wall -Wextra -O3 hello.c -o hello -lm
+gcc -Wall -Wextra -O3 hello.c -o hello -lm -lwinhttp -luser32 -lgdi32
 ```
+
+On Windows, `strixc` adds `-lwinhttp -luser32 -lgdi32` for HTTP and window
+programs. Other systems use only `-lm`.
 
 Do you want `strixc` to keep the C file for you while it builds the `.exe`?
 Use `--keep-c`:
@@ -2621,6 +2821,9 @@ libraries), and `text_tools` (the new text built-ins); the error files include
 `tests/modules_test.go` checks the library catalog (200 Python-inspired,
 30 C++-inspired, and 30 C#-inspired libraries), loads and compiles every
 library, and checks local libraries and the library error messages.
+`capabilities_test.go` tests the v8.0 file, argument, and environment calls, real
+HTTP GET and POST through a local Go test server, safe GUI fallbacks, warning-free
+compilation of every `gui_*` call, new built-in type errors, and type inference.
 
 What is where:
 
@@ -2630,9 +2833,9 @@ What is where:
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
 | `tests/infer_test.go` | generates a 320-deep chain of `fn` functions and checks that type inference reaches the top |
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 260 libraries, checks local library files and library errors |
-| `tools/fidelity/` | 35-round library fidelity pass (`go run ./tools/fidelity -rounds 35`); report in [FIDELITY.md](FIDELITY.md) |
+| `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, and `strixc libs` |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, and the v8.0 built-ins |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 
