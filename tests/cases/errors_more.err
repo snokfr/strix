@@ -22,112 +22,118 @@ error[E0345]: the `step` of the `for` range cannot be 0
 17 | for i in 0..10 step 0 { print(i) }
    |                     ^ help: use a positive step like `step 2`, or a negative step like `step -1`
    |
-error[E0344]: the `step` of the `for` range must be `i32`, found `f64`
+error[E0345]: the `step` of the `for` range cannot be 0
   --> cases/errors_more.st:18:21
    |
-18 | for i in 0..10 step 2.0 { print(i) }
+18 | for i in 0..10 step -0 { print(i) }
+   |                     ^ help: use a positive step like `step 2`, or a negative step like `step -1`
+   |
+error[E0344]: the `step` of the `for` range must be `i32`, found `f64`
+  --> cases/errors_more.st:19:21
+   |
+19 | for i in 0..10 step 2.0 { print(i) }
    |                     ^ help: write an `i32` step, for example `step 2` or `step -1`
    |
 error[E0314]: cannot use `in` with `i32` and `str`
-  --> cases/errors_more.st:19:9
+  --> cases/errors_more.st:20:9
    |
-19 | print(1 in "abc")
+20 | print(1 in "abc")
    |         ^ help: `part in text` needs `part` to be `str`
    |
 error[E0314]: cannot use `in` with `str` and `[i32; 2]`
-  --> cases/errors_more.st:20:11
+  --> cases/errors_more.st:21:11
    |
-20 | print("a" in [1, 2])
+21 | print("a" in [1, 2])
    |           ^ help: the value must have type `i32`
    |
 error[E0315]: the right side of `in` must be an array or `str`, found `i32`
-  --> cases/errors_more.st:21:9
+  --> cases/errors_more.st:22:9
    |
-21 | print(1 in 5)
+22 | print(1 in 5)
    |         ^ help: write `x in items` or `part in text`
    |
 error[E0324]: cannot use `&` with `f64`: it works on `i32` and `i64`
-  --> cases/errors_more.st:22:11
+  --> cases/errors_more.st:23:11
    |
-22 | print(1.5 & 2.5)
+23 | print(1.5 & 2.5)
    |           ^ help: convert to an integer first, for example `i32(x)`
    |
 error[E0324]: cannot use `&` with `f64`: it works on `i32` and `i64`
-  --> cases/errors_more.st:23:9
+  --> cases/errors_more.st:24:9
    |
-23 | print(1 & 2.0)
+24 | print(1 & 2.0)
    |         ^ help: convert to an integer first, for example `i32(x)`
    |
 error[E0324]: cannot use `~` on a value of type `f64`
-  --> cases/errors_more.st:25:7
+  --> cases/errors_more.st:26:7
    |
-25 | print(~z)
+26 | print(~z)
    |       ^ help: `~` flips the bits of `i32` and `i64` values
    |
 error[E0353]: `upper` needs a `str` value, found `i32`
-  --> cases/errors_more.st:26:13
+  --> cases/errors_more.st:27:13
    |
-26 | print(upper(5))
+27 | print(upper(5))
    |             ^ help: `upper(s)` works on text
    |
 error[E0353]: `repeat` needs a `str` and an `i32` count, found `str` and `str`
-  --> cases/errors_more.st:27:7
+  --> cases/errors_more.st:28:7
    |
-27 | print(repeat("a", "b"))
+28 | print(repeat("a", "b"))
    |       ^^^^^^ help: write `repeat("ab", 3)`
    |
 error[E0353]: `pow` needs `f64` values, found `i32` for argument 1
-  --> cases/errors_more.st:28:11
+  --> cases/errors_more.st:29:11
    |
-28 | print(pow(1, 2.0))
+29 | print(pow(1, 2.0))
    |           ^ help: convert first: `pow(f64(a), f64(b))`
    |
 error[E0353]: `floor` needs an `f64` value, found `i32`
-  --> cases/errors_more.st:29:13
+  --> cases/errors_more.st:30:13
    |
-29 | print(floor(1))
+30 | print(floor(1))
    |             ^ help: convert it first: `floor(f64(x))`
    |
 error[E0353]: `str` turns numbers, `bool`, and `str` into text, found `[i32; 2]`
-  --> cases/errors_more.st:30:11
+  --> cases/errors_more.st:31:11
    |
-30 | print(str(arr))
+31 | print(str(arr))
    |           ^ help: convert one value at a time: `str(x)` works on a number, `bool`, or `str`
    |
 error[E0353]: `len` works on arrays and `str`, found `i32`
-  --> cases/errors_more.st:31:11
+  --> cases/errors_more.st:32:11
    |
-31 | print(len(x))
+32 | print(len(x))
    |           ^ help: write `len(items)` or `items.len`
    |
 error[E0353]: `contains` needs two `str` values, found `str` and `i32`
-  --> cases/errors_more.st:32:7
+  --> cases/errors_more.st:33:7
    |
-32 | print(contains("a", 1))
+33 | print(contains("a", 1))
    |       ^^^^^^^^ help: `contains(text, part)` works on text
    |
 error[E0351]: `read_line` expects 0 arguments, but 1 was given
-  --> cases/errors_more.st:33:7
+  --> cases/errors_more.st:34:7
    |
-33 | print(read_line(1))
+34 | print(read_line(1))
    |       ^^^^^^^^^
    |
 error[E0315]: `in` does not work on an array of structs yet
-  --> cases/errors_more.st:35:9
+  --> cases/errors_more.st:36:9
    |
-35 | print(1 in pts)
+36 | print(1 in pts)
    |         ^ help: compare a field of each item instead
    |
 error[E0314]: cannot use `+` between `str` and `i32`
-  --> cases/errors_more.st:37:24
+  --> cases/errors_more.st:38:24
    |
-37 | bad = "number: {picked + 1}"
+38 | bad = "number: {picked + 1}"
    |                        ^ help: `+` joins two `str` values; to mix text and numbers, write a string with `{...}`, like `"x = {x}"`, or use `str(x)`
    |
 error[E0340]: cannot put a value of type `[i32; 2]` inside `{...}`
-  --> cases/errors_more.st:39:16
+  --> cases/errors_more.st:40:16
    |
-39 | msg = "items: {items}"
+40 | msg = "items: {items}"
    |                ^ help: only numbers, `bool`, and `str` can go inside a string
    |
-error: found 22 errors in cases/errors_more.st
+error: found 23 errors in cases/errors_more.st

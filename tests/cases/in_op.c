@@ -47,8 +47,12 @@ int main(void) {
     printf("%lld %s %lld\n", (long long)(mixed[1]), (strix_in_i64(-1, mixed, 2) ? "true" : "false"), (long long)(mixed[0] + -2));
     double floats[2] = {1.5, 2.5};
     printf("%s %s\n", (strix_in_f64(2.5, floats, 2) ? "true" : "false"), (strix_in_f64(2.0, floats, 2) ? "true" : "false"));
-    for (int32_t i = 0; i < 4; i++) {
-        printf("%d %s\n", i, (strix_in_i32(i, (int32_t[]){1, 2, 3}, 3) ? "true" : "false"));
+    {
+        int32_t __start0 = 0;
+        int32_t __end0 = 4;
+        for (int32_t i = __start0; i < __end0; i++) {
+            printf("%d %s\n", i, (strix_in_i32(i, (int32_t[]){1, 2, 3}, 3) ? "true" : "false"));
+        }
     }
     const char * name = "Ada";
     printf("%s\n", (strstr("Ada Lovelace", name) != NULL ? "true" : "false"));

@@ -12,8 +12,12 @@ int main(void) {
     int32_t LIMIT = 3;
     const char * NAME = "strix";
     double PI = 3.14;
-    for (int32_t i = 0; i < LIMIT; i++) {
-        printf("%s %d\n", NAME, i);
+    {
+        int32_t __start0 = 0;
+        int32_t __end0 = LIMIT;
+        for (int32_t i = __start0; i < __end0; i++) {
+            printf("%s %d\n", NAME, i);
+        }
     }
     printf("pi is %g\n", PI);
     return 0;

@@ -38,7 +38,7 @@ Source files use the `.st` extension.
   - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal. Build-anyway prompt `[y/N]` for checker-only errors.
   - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `--version`, `--help`.
   - `strixc` always writes the C to a temp folder, calls gcc (`-Wall -Wextra -O2 <temp>/out.c -o out -lm`), and deletes the temp folder. `--keep-c` saves a copy; `--emit-c` prints C only.
-  - Tests: 27 golden cases (22 clean compiled+run warning-free, 5 error files), CLI tests (incl. `run`, `--keep-c`), prompt tests, lexer and diag tests.
+  - Tests: 30 golden cases (24 clean compiled+run warning-free, 6 error files), CLI tests (incl. `run`, `--keep-c`), prompt tests, lexer and diag tests.
 - **Next step:** see Roadmap. Nothing is in progress.
 
 ### Confirmed decisions
@@ -79,6 +79,9 @@ v1.0 decisions (user request, 2026-12-25):
 | 42 | Input built-ins: `read_line()` reads one line with `fgets` into a 4096-byte buffer, removes `\n`/`\r`, returns a new string; at EOF or error returns `""`. `read_int()` / `read_f64()` read one line and parse with `strtol`/`strtod`; return 0 / 0.0 when there is no number or at EOF. All take 0 arguments. |
 | 43 | Codegen `reservedNames` now also lists all built-in names (`pow`, `log`, `min`, `len`, `str`, `read_line`, ...) and libc functions used by helpers (`fgets`, `strstr`, `strtol`, `exit`, ...), so a user variable named `pow` becomes `pow_st` in C and does not hide the C function. |
 | 44 | Docs: new `docs/COMPILING.md`; `docs/GUIDE.md` starts with a line-by-line reading of `fn fib(n: i32) -> i32 {` and a table of type-name letters and numbers; `README.md` updated. |
+| 45 | `for` range start and end (and step, when present) are ALWAYS stored once in temp variables before the loop starts, with or without `step`. Changing a bound variable inside the loop does not change the bounds. |
+| 46 | The checker's scope stack is strict: `pop()` always sets `scope = scope.parent` (nil after a top-level pop). Functions and top-level code never share a scope. |
+| 47 | Argument evaluation order inside one `print(a, b)` or one `{a} {b}` string is C's order (gcc evaluates right to left in practice). Documented as a limitation; write calls in separate statements when the order matters. A real fix (temps in source order) is on the roadmap. |
 
 ### Open questions (asked 2026-12-25, waiting for answers)
 - **Q1. Functions in v0.1?** Addressed: functions exist.
@@ -141,10 +144,11 @@ strix/
 │                          # break_continue, switch, step, bitwise, word_tools, guess (interactive)
 └── tests/
     ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run (-lm), or golden errors
-    └── cases/             # 27 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
+    └── cases/             # 30 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
                            # arrays, structs, strings, strings2, builtins, math2, numbers64, compound,
-                           # constants, shadow, switch, step, bitwise, in_op, input + error files:
-                           # errors_semantic, errors_parse, errors_break, errors_structs, errors_more
+                           # constants, shadow, switch, step, bitwise, in_op, input, scope_fn, range_eval
+                           # + error files: errors_semantic, errors_parse, errors_break, errors_structs,
+                           # errors_more, errors_scope
 ```
 
 ---
@@ -423,7 +427,7 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `cName` renames anything in `reservedNames` (C keywords, libc names used, and ALL Strix built-in names) with `_st`.
 - `x = v` with a new name in codegen's own scope stack emits a declaration (mirrors the checker).
 - Struct literals `(Point){ .x = 1, .y = 2 }`; array literals `(int32_t[]){1, 2, 3}` (or `const char *[]` for str), `{...}` in declarations.
-- `for i in a..b`: simple loop `for (int32_t i = a; i < b; i++)`. With `step`: wrapped in `{ ... }`, temps `__startN`, `__endN`, `__stepN`, condition `(__stepN > 0 ? i < __endN : i > __endN)` (`<=`/`>=` for inclusive), update `i += __stepN`.
+- `for i in a..b`: ALWAYS wrapped in `{ ... }` with temps `__startN = a; __endN = b;` captured once. Without step: `for (int32_t i = __startN; i < __endN; i++)`. With `step`: temp `__stepN`, condition `(__stepN > 0 ? i < __endN : i > __endN)` (`<=`/`>=` for inclusive), update `i += __stepN`.
 - `for x in arr`: index loop with temp `__iN`.
 - `switch`: zero cases → `(void)(expr);` then else block if any. Otherwise `{ T __swN = expr; if (...) { } else if (...) { } else { } }`; conditions `__swN == v` or `strcmp(__swN, v) == 0` joined with `||` for multi-value cases; each case body in its own C block and scope.
 - `print`: one `printf`; text parts escaped (C escapes, `%` doubled); expr parts: i32 `%d` (default), i64 `%lld` with `(long long)(x)`, f64 `%g`, bool `%s` with `(x ? "true" : "false")`, str `%s`. Always `\n`.
@@ -456,6 +460,9 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - Colors and the build prompt need a real console on Windows: cmd, PowerShell, or Windows Terminal. Git Bash pipes count as non-terminals.
 - `switch` does not check for duplicate case values. `f64` cases compare with `==`.
 - Loop/internal temp names (`__i0`, `__sw0`, `__start0`) live in the same C namespace; a user variable with exactly such a name inside the loop may clash (not guarded).
+- Inside ONE `print(a, b, ...)` or ONE string with several `{...}` parts, values are computed in C's order (gcc does right to left in practice), not left to right. If function calls have side effects (for example `read_line()`), do them in separate statements first.
+- `for` range start/end/step are computed ONE time, before the loop starts; changing a bound variable inside the loop does not change the count.
+- No `exit(code)` built-in yet, so `strixc run` only passes back a non-zero exit code when the program crashes.
 - In `switch`, `case` values can be any expression (not only constants); a matched arm is chosen by the first matching `case` in source order.
 
 ---
@@ -501,6 +508,10 @@ Format: date | what broke | root cause | rule to prevent it.
 | 2026-12-25 | `strixc run file.st -o myapp` said "`-o` needs a file name, and it cannot be used with `run`" | One message covered two different mistakes | Report each mistake with its own message (separate `runMode` check from the missing-name check) |
 | 2026-12-25 | `go vet` failed: "self-assignment of v" in `switchStmt` | Leftover `v = v; _ = v` lines to silence an unused variable that was never unused | Remove dead workaround code; run `go vet ./...` after codegen edits |
 | 2026-12-25 | `examples/bitwise.st` compiled with `unused variable 'write'` | Example declared a variable it did not use (golden tests force warning-free C, examples were only checked by hand) | Run every example with gcc and check stderr for warnings after changing codegen or examples |
+| 2026-12-25 | Top-level code saw the last function's parameters: `fn helper(count: i64)` then `count = "text"` gave E0303, and `print(count)` at top level passed the checker but gcc failed with undeclared `count` | `Checker.pop()` kept the scope when `parent == nil`, so `Check` never left the last function's scope; the top-level `push()` became a child of it | `pop()` always sets `scope = scope.parent`; push/pop must be strictly paired. Test top-level names that match function parameters (`scope_fn`, `errors_scope`) |
+| 2026-12-25 | `for i in 0..end { end = 2 }` stopped early, but the same loop with `step 1` ran to the old end | No-step codegen put `g.expr(s.Start/s.End)` directly in the C `for` header (re-evaluated every round), while the step path used captured temps | Compute loop bounds into temps ONE time for every range loop, with or without step (`range_eval` test) |
+| 2026-12-25 | `step -0` was accepted and made an endless loop | The E0345 zero check looked only for a plain `*ast.IntLitExpr`; `-0` is a `UnaryExpr` | Use `isIntLitLike` + `intLitValue == 0` for every literal zero check |
+| 2026-12-25 | `docs/COMPILING.md` quoted the old merged `-o` error message after the CLI was split into two messages | Docs were written before the last message change and not re-grepped | After changing any user-facing message, search `docs/` and `README.md` for the old text and update it |
 
 ---
 
@@ -521,7 +532,10 @@ v1.0 (done):
 - [x] 5 new examples (switch, step, bitwise, word_tools, guess); tests: 27 golden cases (22 clean + 5 error), CLI tests for `run` and `--keep-c`
 
 Next (v1.1/v2 ideas, ask the user first):
-- [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays
+- [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays; `split(s, sep)` / `join(items, sep)`
+- [ ] Evaluate `print` / `{...}` arguments left to right into temporaries (source order)
+- [ ] `exit(code)` built-in so programs can return their own exit code
+- [ ] Put built-in metadata in one table (currently in `check.builtins` + `checkBuiltin` + `codegen.typeOf` + `codegen.call`)
 - [ ] Array parameters and returns; array copies; arrays as struct fields; nested arrays `[[i32]]`
 - [ ] String memory management (arena or free at end) and `split(s, sep)` / `join(items, sep)`
 - [ ] Maps / dictionaries
@@ -560,3 +574,7 @@ Next (v1.1/v2 ideas, ask the user first):
   `fn fib(n: i32) -> i32 {` explanation and type-name letters/numbers section; README v1.0.
   5 new examples, 8 new test cases (27 total), CLI tests for `run` and `--keep-c`.
   Fixed 7 more bugs (see Error Log). All tests, vet, and all 14 examples clean.
+  Pushed as commit `a5a0a78`. Post-audit fixes: checker scope leak between functions and top
+  level, `for` range bounds always captured once, `step -0` rejected, stale `-o` doc message,
+  evaluation-order and range notes in GUIDE/AGENT. Added tests `scope_fn`, `range_eval`,
+  `errors_scope` (30 cases total).

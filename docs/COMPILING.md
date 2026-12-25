@@ -503,7 +503,8 @@ strixc 1.0.0
 | `error: cannot read 'hello.st': ...` | file is missing, or wrong folder | Check the name and the folder you are in (`dir` in cmd, `ls` in Git Bash) |
 | `error: only one input file is allowed (got ...)` | you gave two files | Compile one file at a time |
 | `error: unknown option '--foo'` | wrong flag | Run `strixc --help` |
-| `error: '-o' needs a file name, and it cannot be used with 'run'` | `-o` has no name, or you used `-o` with `run` | Write `-o myapp` after the file. Do not use `-o` with `run` |
+| `error: '-o' needs a file name` | `-o` has no name after it | Write `-o myapp` after the file |
+| `error: '-o' cannot be used with 'run': 'run' makes no output file` | you used `-o` with `run` | Remove `-o` and its name. `strixc run` makes no output file |
 | `error: '--emit-c' cannot be used with 'run'` (also `--keep-c`, `--tokens`) | a flag that `run` does not take | Use the flag with `strixc hello.st` instead |
 | `error: C compilation failed` | gcc could not compile the C that Strix made | Read the gcc lines above the error. Keep the C with `--keep-c` and report the problem with both files |
 | No colors, and no "Build anyway?" question | Git Bash uses pipes, not a real Windows terminal | Run `strixc` in cmd, PowerShell, or Windows Terminal |

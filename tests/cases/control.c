@@ -14,13 +14,17 @@ int main(void) {
         printf("w %d\n", i);
         i = i + 1;
     }
-    for (int32_t j = 1; j < 4; j++) {
-        if (j == 2) {
-            printf("two\n");
-        } else if (j == 3) {
-            printf("three\n");
-        } else {
-            printf("one\n");
+    {
+        int32_t __start0 = 1;
+        int32_t __end0 = 4;
+        for (int32_t j = __start0; j < __end0; j++) {
+            if (j == 2) {
+                printf("two\n");
+            } else if (j == 3) {
+                printf("three\n");
+            } else {
+                printf("one\n");
+            }
         }
     }
     int32_t limit = 3;
@@ -28,8 +32,12 @@ int main(void) {
     if (flag && !(limit > 5)) {
         printf("flags ok: %s\n", (flag ? "true" : "false"));
     }
-    for (int32_t k = 3; k < 3; k++) {
-        printf("never\n");
+    {
+        int32_t __start1 = 3;
+        int32_t __end1 = 3;
+        for (int32_t k = __start1; k < __end1; k++) {
+            printf("never\n");
+        }
     }
     printf("end\n");
     return 0;

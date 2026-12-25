@@ -83,23 +83,27 @@ int main(void) {
         }
     }
     const char * text = "";
-    for (int32_t i = 0; i < 3; i++) {
-        {
-            int32_t __start5 = 0;
-            int32_t __end5 = 3;
-            int32_t __step5 = 2;
-            for (int32_t j = __start5; (__step5 > 0 ? j < __end5 : j > __end5); j += __step5) {
-                text = strix_str_concat(text, strix_str_concat(strix_str_concat(strix_str_format("%d", i), strix_str_format("%d", j)), " "));
+    {
+        int32_t __start5 = 0;
+        int32_t __end5 = 3;
+        for (int32_t i = __start5; i < __end5; i++) {
+            {
+                int32_t __start6 = 0;
+                int32_t __end6 = 3;
+                int32_t __step6 = 2;
+                for (int32_t j = __start6; (__step6 > 0 ? j < __end6 : j > __end6); j += __step6) {
+                    text = strix_str_concat(text, strix_str_concat(strix_str_concat(strix_str_format("%d", i), strix_str_format("%d", j)), " "));
+                }
             }
         }
     }
     printf("%s\n", text);
     int32_t count = 0;
     {
-        int32_t __start6 = 0;
-        int32_t __end6 = 100;
-        int32_t __step6 = 3;
-        for (int32_t i = __start6; (__step6 > 0 ? i < __end6 : i > __end6); i += __step6) {
+        int32_t __start7 = 0;
+        int32_t __end7 = 100;
+        int32_t __step7 = 3;
+        for (int32_t i = __start7; (__step7 > 0 ? i < __end7 : i > __end7); i += __step7) {
             if (i > 10) {
                 break;
             }
@@ -108,10 +112,10 @@ int main(void) {
     }
     printf("count %d\n", count);
     {
-        int32_t __start7 = 4;
-        int32_t __end7 = 0;
-        int32_t __step7 = -2;
-        for (int32_t i = __start7; (__step7 > 0 ? i <= __end7 : i >= __end7); i += __step7) {
+        int32_t __start8 = 4;
+        int32_t __end8 = 0;
+        int32_t __step8 = -2;
+        for (int32_t i = __start8; (__step8 > 0 ? i <= __end8 : i >= __end8); i += __step8) {
             if (i == 2) {
                 continue;
             }

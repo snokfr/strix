@@ -15,6 +15,7 @@ switch x {
     default { print("no") }
 }
 for i in 0..10 step 0 { print(i) }
+for i in 0..10 step -0 { print(i) }
 for i in 0..10 step 2.0 { print(i) }
 print(1 in "abc")
 print("a" in [1, 2])

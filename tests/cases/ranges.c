@@ -9,16 +9,28 @@
 #include <math.h>
 
 int main(void) {
-    for (int32_t i = 0; i <= 3; i++) {
-        printf("up %d\n", i);
+    {
+        int32_t __start0 = 0;
+        int32_t __end0 = 3;
+        for (int32_t i = __start0; i <= __end0; i++) {
+            printf("up %d\n", i);
+        }
     }
-    for (int32_t i = 3; i < 0; i++) {
-        printf("never %d\n", i);
+    {
+        int32_t __start1 = 3;
+        int32_t __end1 = 0;
+        for (int32_t i = __start1; i < __end1; i++) {
+            printf("never %d\n", i);
+        }
     }
     int32_t start = 2;
     int32_t stop = 5;
-    for (int32_t i = start; i < stop; i++) {
-        printf("r %d\n", i);
+    {
+        int32_t __start2 = start;
+        int32_t __end2 = stop;
+        for (int32_t i = __start2; i < __end2; i++) {
+            printf("r %d\n", i);
+        }
     }
     return 0;
 }

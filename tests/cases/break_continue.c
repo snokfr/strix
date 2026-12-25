@@ -10,14 +10,18 @@
 
 int main(void) {
     int32_t sum = 0;
-    for (int32_t i = 0; i < 10; i++) {
-        if (i == 3) {
-            continue;
+    {
+        int32_t __start0 = 0;
+        int32_t __end0 = 10;
+        for (int32_t i = __start0; i < __end0; i++) {
+            if (i == 3) {
+                continue;
+            }
+            if (i == 7) {
+                break;
+            }
+            sum += i;
         }
-        if (i == 7) {
-            break;
-        }
-        sum += i;
     }
     printf("sum = %d\n", sum);
     int32_t n = 0;

@@ -12,25 +12,29 @@ static const char * name_of(int32_t day);
 static const char * grade(int32_t score);
 
 int main(void) {
-    for (int32_t d = 1; d <= 7; d++) {
-        printf("%d %s\n", d, name_of(d));
+    {
+        int32_t __start0 = 1;
+        int32_t __end0 = 7;
+        for (int32_t d = __start0; d <= __end0; d++) {
+            printf("%d %s\n", d, name_of(d));
+        }
     }
     printf("%s %s %s %s\n", grade(10), grade(9), grade(6), grade(1));
     bool state = true;
     {
-        bool __sw0 = state;
-        if (__sw0 == true) {
+        bool __sw1 = state;
+        if (__sw1 == true) {
             printf("light on\n");
-        } else if (__sw0 == false) {
+        } else if (__sw1 == false) {
             printf("light off\n");
         }
     }
     const char * word = "blue";
     {
-        const char * __sw1 = word;
-        if (strcmp(__sw1, "red") == 0) {
+        const char * __sw2 = word;
+        if (strcmp(__sw2, "red") == 0) {
             printf("warm\n");
-        } else if (strcmp(__sw1, "blue") == 0 || strcmp(__sw1, "green") == 0) {
+        } else if (strcmp(__sw2, "blue") == 0 || strcmp(__sw2, "green") == 0) {
             printf("cool\n");
         } else {
             printf("other\n");
@@ -38,8 +42,8 @@ int main(void) {
     }
     int64_t big = 3000000000;
     {
-        int64_t __sw2 = big;
-        if (__sw2 == 3000000000) {
+        int64_t __sw3 = big;
+        if (__sw3 == 3000000000) {
             printf("big match\n");
         } else {
             printf("no match\n");
@@ -47,41 +51,49 @@ int main(void) {
     }
     double pi = 3.5;
     {
-        double __sw3 = pi;
-        if (__sw3 == 3.5) {
+        double __sw4 = pi;
+        if (__sw4 == 3.5) {
             printf("half\n");
         } else {
             printf("no\n");
         }
     }
-    for (int32_t i = 0; i < 6; i++) {
-        {
-            int32_t __sw4 = i;
-            if (__sw4 == 1) {
-                continue;
-            } else if (__sw4 == 5) {
-                break;
-            } else {
-                printf("kept %d\n", i);
+    {
+        int32_t __start5 = 0;
+        int32_t __end5 = 6;
+        for (int32_t i = __start5; i < __end5; i++) {
+            {
+                int32_t __sw6 = i;
+                if (__sw6 == 1) {
+                    continue;
+                } else if (__sw6 == 5) {
+                    break;
+                } else {
+                    printf("kept %d\n", i);
+                }
             }
         }
     }
     {
-        int32_t __sw5 = 42;
-        if (__sw5 == 1) {
+        int32_t __sw7 = 42;
+        if (__sw7 == 1) {
             printf("one\n");
         }
     }
     (void)(3);
-    for (int32_t n = 0; n < 5; n++) {
-        {
-            int32_t __sw6 = n * 2;
-            if (__sw6 == 0 || __sw6 == 2) {
-                printf("small %d\n", n);
-            } else if (__sw6 == 4) {
-                printf("four\n");
-            } else {
-                printf("large %d\n", n);
+    {
+        int32_t __start8 = 0;
+        int32_t __end8 = 5;
+        for (int32_t n = __start8; n < __end8; n++) {
+            {
+                int32_t __sw9 = n * 2;
+                if (__sw9 == 0 || __sw9 == 2) {
+                    printf("small %d\n", n);
+                } else if (__sw9 == 4) {
+                    printf("four\n");
+                } else {
+                    printf("large %d\n", n);
+                }
             }
         }
     }
@@ -90,12 +102,12 @@ int main(void) {
 
 static const char * name_of(int32_t day) {
     {
-        int32_t __sw7 = day;
-        if (__sw7 == 1) {
+        int32_t __sw10 = day;
+        if (__sw10 == 1) {
             return "Monday";
-        } else if (__sw7 == 2) {
+        } else if (__sw10 == 2) {
             return "Tuesday";
-        } else if (__sw7 == 6 || __sw7 == 7) {
+        } else if (__sw10 == 6 || __sw10 == 7) {
             return "Weekend";
         } else {
             return "Other day";
@@ -106,12 +118,12 @@ static const char * name_of(int32_t day) {
 static const char * grade(int32_t score) {
     const char * result = "";
     {
-        int32_t __sw8 = score;
-        if (__sw8 == 10) {
+        int32_t __sw11 = score;
+        if (__sw11 == 10) {
             result = "perfect";
-        } else if (__sw8 == 8 || __sw8 == 9) {
+        } else if (__sw11 == 8 || __sw11 == 9) {
             result = "great";
-        } else if (__sw8 == 5 || __sw8 == 6 || __sw8 == 7) {
+        } else if (__sw11 == 5 || __sw11 == 6 || __sw11 == 7) {
             result = "ok";
         } else {
             result = "try again";

@@ -12,8 +12,12 @@ static int32_t fib(int32_t n);
 static void describe(int32_t n);
 
 int main(void) {
-    for (int32_t i = 0; i < 6; i++) {
-        describe(i);
+    {
+        int32_t __start0 = 0;
+        int32_t __end0 = 6;
+        for (int32_t i = __start0; i < __end0; i++) {
+            describe(i);
+        }
     }
     double pi = 3.14159;
     bool ok = pi > 3.0 && (double)(6) == 6.0;

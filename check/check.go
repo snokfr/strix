@@ -123,9 +123,7 @@ func (c *Checker) push() {
 }
 
 func (c *Checker) pop() {
-	if c.scope.parent != nil {
-		c.scope = c.scope.parent
-	}
+	c.scope = c.scope.parent
 }
 
 // declare adds a variable to the current scope. It returns false when the
@@ -728,7 +726,7 @@ func (c *Checker) checkForRange(s *ast.ForRangeStmt) {
 				fmt.Sprintf("the `step` of the `for` range must be `i32`, found `%s`", svt),
 				"write an `i32` step, for example `step 2` or `step -1`")
 		}
-		if lit, isLit := s.Step.(*ast.IntLitExpr); isLit && lit.Value == 0 {
+		if isIntLitLike(s.Step) && intLitValue(s.Step) == 0 {
 			c.errAt(s.Step.ExprPos(), 1, "E0345",
 				"the `step` of the `for` range cannot be 0",
 				"use a positive step like `step 2`, or a negative step like `step -1`")

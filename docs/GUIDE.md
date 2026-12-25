@@ -844,10 +844,13 @@ Output:
 Good to know:
 
 - `0..10 step 2` stops **before** 10. `1..=10 step 3` **includes** 10.
+- The start and end values are computed one time, before the loop starts.
+  Changing those variables inside the loop does not move the bounds.
 - `continue` still moves the counter by one step.
 - `step` must be an `i32`. `step 2.0` is an error.
-- A written `step 0` is a compile error (the loop would never end). A step
-  that becomes 0 at run time (for example from a variable) loops forever.
+- A written `step 0` (or `step -0`) is a compile error (the loop would never
+  end). A step that becomes 0 at run time (for example from a variable) loops
+  forever.
 
 Also, the counter `i` cannot be changed inside the loop. The loop counts for
 you. If you need another value, make a new variable:
@@ -1686,6 +1689,7 @@ big order
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, ...) | Fine for small programs |
 | `u32`, `u64`, `f32` types | Use `i32`, `i64`, `f64` |
 | Several `.st` files in one program | Keep the program in one file |
+| A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results |
 
 ---
 

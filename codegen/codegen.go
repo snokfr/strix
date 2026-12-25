@@ -596,9 +596,11 @@ func (g *Generator) ifStmt(s *ast.IfStmt) {
 	g.line("}")
 }
 
-// forRangeStmt writes `for i in start..end { ... }`. With `step`, the start,
-// end, and step are stored once, and the condition follows the sign of the
-// step: a positive step counts up, a negative step counts down.
+// forRangeStmt writes `for i in start..end { ... }`. The start and end values
+// are stored once in temp variables, so changing a variable inside the loop
+// does not change the loop bounds. With `step`, the step is stored once too,
+// and the condition follows its sign: a positive step counts up, a negative
+// step counts down.
 func (g *Generator) forRangeStmt(s *ast.ForRangeStmt) {
 	name := cName(s.Var)
 	cmp, negCmp := "<", ">"
@@ -614,24 +616,22 @@ func (g *Generator) forRangeStmt(s *ast.ForRangeStmt) {
 		g.indent--
 		g.line("}")
 	}
-	if s.Step == nil {
-		g.line("for (int32_t %s = %s; %s %s %s; %s++) {",
-			name, g.expr(s.Start, 0), name, cmp, g.expr(s.End, 0), name)
-		body()
-		return
-	}
 	n := g.tmp
 	g.tmp++
 	start := fmt.Sprintf("__start%d", n)
 	end := fmt.Sprintf("__end%d", n)
-	step := fmt.Sprintf("__step%d", n)
 	g.line("{")
 	g.indent++
 	g.line("int32_t %s = %s;", start, g.expr(s.Start, 0))
 	g.line("int32_t %s = %s;", end, g.expr(s.End, 0))
-	g.line("int32_t %s = %s;", step, g.expr(s.Step, 0))
-	g.line("for (int32_t %s = %s; (%s > 0 ? %s %s %s : %s %s %s); %s += %s) {",
-		name, start, step, name, cmp, end, name, negCmp, end, name, step)
+	if s.Step == nil {
+		g.line("for (int32_t %s = %s; %s %s %s; %s++) {", name, start, name, cmp, end, name)
+	} else {
+		step := fmt.Sprintf("__step%d", n)
+		g.line("int32_t %s = %s;", step, g.expr(s.Step, 0))
+		g.line("for (int32_t %s = %s; (%s > 0 ? %s %s %s : %s %s %s); %s += %s) {",
+			name, start, step, name, cmp, end, name, negCmp, end, name, step)
+	}
 	body()
 	g.indent--
 	g.line("}")
