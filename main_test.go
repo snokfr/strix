@@ -43,8 +43,11 @@ func writeFile(t *testing.T, dir, name, content string) string {
 }
 
 func TestCLIUsage(t *testing.T) {
-	if code, out, _ := runCLI(t, "--help"); code != 0 || !strings.Contains(out, "usage:") {
+	if code, out, _ := runCLI(t, "--help"); code != 0 || !strings.Contains(out, "usage:") || !strings.Contains(out, "v0.9") {
 		t.Errorf("--help: code=%d out=%q", code, out)
+	}
+	if code, out, _ := runCLI(t, "--version"); code != 0 || strings.TrimSpace(out) != "strixc 0.9.0" {
+		t.Errorf("--version: code=%d out=%q", code, out)
 	}
 	if code, _, _ := runCLI(t); code != 2 {
 		t.Errorf("no args: code=%d, want 2", code)
@@ -59,14 +62,15 @@ func TestCLIUsage(t *testing.T) {
 
 func TestCLITokensAndEmitC(t *testing.T) {
 	dir := t.TempDir()
-	src := writeFile(t, dir, "p.st", "let x: i32 = 1\nprint(\"x = {x}\")\n")
+	src := writeFile(t, dir, "p.st", "x = 1\nprint(\"x = {x}\")\n")
 
 	code, out, errOut := runCLI(t, src, "--tokens")
-	if code != 0 || errOut != "" || !strings.Contains(out, "let") {
+	if code != 0 || errOut != "" || !strings.Contains(out, "x") {
 		t.Errorf("--tokens: code=%d out=%q stderr=%q", code, out, errOut)
 	}
 	code, out, errOut = runCLI(t, src, "--emit-c")
-	if code != 0 || errOut != "" || !strings.Contains(out, "int main(void)") || !strings.Contains(out, `printf("x = %d\n", x);`) {
+	if code != 0 || errOut != "" || !strings.Contains(out, "int main(void)") ||
+		!strings.Contains(out, "int32_t x = 1;") || !strings.Contains(out, `printf("x = %d\n", x);`) {
 		t.Errorf("--emit-c: code=%d stderr=%q out:\n%s", code, errOut, out)
 	}
 }
@@ -76,7 +80,7 @@ func TestCLICompileAndRun(t *testing.T) {
 		t.Skip("gcc not found")
 	}
 	dir := t.TempDir()
-	src := writeFile(t, dir, "p.st", "let mut n: i32 = 0\nwhile n < 3 {\n    print(\"n = {n}\")\n    n = n + 1\n}\n")
+	src := writeFile(t, dir, "p.st", "n = 0\nwhile n < 3 {\n    print(\"n = {n}\")\n    n += 1\n}\n")
 	exe := filepath.Join(dir, "prog")
 	code, out, errOut := runCLI(t, src, "-o", exe)
 	if code != 0 || errOut != "" {
@@ -100,7 +104,7 @@ func TestCLICompileAndRun(t *testing.T) {
 
 func TestCLIErrorsDoNotBuildWithoutTerminal(t *testing.T) {
 	dir := t.TempDir()
-	src := writeFile(t, dir, "bad.st", "let x: i32 = 1\nx = 2\n")
+	src := writeFile(t, dir, "bad.st", "x = 1\nconst y = 2\ny = 3\n")
 	exe := filepath.Join(dir, "badout")
 	code, out, errOut := runCLI(t, src, "-o", exe)
 	if code != 1 {
@@ -109,7 +113,7 @@ func TestCLIErrorsDoNotBuildWithoutTerminal(t *testing.T) {
 	if out != "" {
 		t.Errorf("stdout should be empty, got %q", out)
 	}
-	if !strings.Contains(errOut, "error[E0301]") || !strings.Contains(errOut, "x = 2") ||
+	if !strings.Contains(errOut, "error[E0301]") || !strings.Contains(errOut, "y = 3") ||
 		!strings.Contains(errOut, "found 1 error") {
 		t.Errorf("stderr missing error details:\n%s", errOut)
 	}
@@ -127,7 +131,7 @@ func TestCLIErrorsDoNotBuildWithoutTerminal(t *testing.T) {
 	}
 
 	// A parse error means no C at all.
-	bad := writeFile(t, dir, "parse.st", "let x: i32 =\n")
+	bad := writeFile(t, dir, "parse.st", "x =\n")
 	code, out, _ = runCLI(t, bad, "--emit-c")
 	if code != 1 || out != "" {
 		t.Errorf("--emit-c with parse error: code=%d out=%q", code, out)

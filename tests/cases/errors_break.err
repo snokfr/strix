@@ -1,0 +1,19 @@
+error[E0335]: `break` can only be used inside a `while` or `for` loop
+ --> cases/errors_break.st:1:1
+  |
+1 | break
+  | ^^^^^ help: remove it, or put it inside a loop
+  |
+error[E0301]: cannot assign to `i`: it is the loop variable in `for`
+ --> cases/errors_break.st:3:5
+  |
+3 |     i = 5
+  |     ^ help: use a separate variable for the value you change
+  |
+error[E0335]: `break` can only be used inside a `while` or `for` loop
+ --> cases/errors_break.st:7:5
+  |
+7 |     break
+  |     ^^^^^ help: remove it, or put it inside a loop
+  |
+error: found 3 errors in cases/errors_break.st

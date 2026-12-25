@@ -1,8 +1,8 @@
 error[E0207]: expected a value, found end of line
- --> cases/errors_parse.st:2:13
+ --> cases/errors_parse.st:2:4
   |
-2 | let b: i32 =
-  |             ^ help: a value is a number, `true`, `false`, a variable name, a call like `f(x)`, or `( ... )`
+2 | b =
+  |    ^ help: a value is a number, a string, `true`, `false`, a variable name, a call like `f(x)`, or `( ... )`
   |
 error[E0101]: unexpected character `@`
  --> cases/errors_parse.st:3:1
@@ -11,9 +11,9 @@ error[E0101]: unexpected character `@`
   | ^ help: remove it, or check the spelling
   |
 error[E0220]: expected `{` to start the body of `if`, found end of line
- --> cases/errors_parse.st:6:9
+ --> cases/errors_parse.st:5:9
   |
-6 | if c > 3
+5 | if c > 3
   |         ^ help: put the code of the body inside `{ }`
   |
 error: found 3 errors in cases/errors_parse.st

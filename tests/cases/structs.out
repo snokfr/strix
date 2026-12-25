@@ -1,0 +1,5 @@
+p = (1, 2)
+p = (10, 7), q = (99, 7)
+origin 0
+box: area 12, from (0, 0)
+new y 10

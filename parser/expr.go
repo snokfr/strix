@@ -31,7 +31,7 @@ func infixPrec(k lexer.Kind) int {
 }
 
 // parseExpr parses a full expression. On failure it reports an error, sets
-// p.bad, and returns a *ast.BadExpr.
+// p.bad, and returns a bad expression node.
 func (p *Parser) parseExpr() ast.Expr {
 	return p.parseBinary(1)
 }
@@ -67,7 +67,45 @@ func (p *Parser) parseUnary() ast.Expr {
 		}
 		return &ast.UnaryExpr{Pos: op.Pos, Op: op.Text, X: x}
 	}
-	return p.parsePrimary()
+	return p.parsePostfix()
+}
+
+// parsePostfix reads field access and indexing after a primary expression:
+// `point.x`, `items[0]`, `items[0].name`, `text.len`.
+func (p *Parser) parsePostfix() ast.Expr {
+	e := p.parsePrimary()
+	if p.bad {
+		return e
+	}
+	for {
+		switch p.cur().Kind {
+		case lexer.DOT:
+			dotTok := p.next()
+			f := p.cur()
+			if f.Kind != lexer.IDENT {
+				p.errorAt(f, "E0209", fmt.Sprintf("expected a field name after `.`, found %s", f.Describe()),
+					"write `point.x` or `items.len`")
+				p.bad = true
+				return e
+			}
+			p.next()
+			e = &ast.FieldExpr{Pos: dotTok.Pos, X: e, Field: f.Text, FieldPos: f.Pos}
+		case lexer.LBRACKET:
+			lb := p.next()
+			idx := p.parseExpr()
+			if p.bad {
+				return e
+			}
+			if _, ok := p.expect(lexer.RBRACKET, "E0213", "expected `]` after the index",
+				"write `items[0]`"); !ok {
+				p.bad = true
+				return e
+			}
+			e = &ast.IndexExpr{Pos: lb.Pos, X: e, Index: idx}
+		default:
+			return e
+		}
+	}
 }
 
 func (p *Parser) badExpr(tok lexer.Token) ast.Expr {
@@ -88,8 +126,8 @@ func (p *Parser) parsePrimary() ast.Expr {
 		}
 		v, err := strconv.ParseInt(digits, base, 64)
 		if err != nil {
-			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is too big for `i32`", raw),
-				"`i32` holds values from -2147483648 to 2147483647")
+			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is too big for `i64`", raw),
+				"`i64` holds values from -9223372036854775808 to 9223372036854775807")
 			p.bad = true
 			return p.badExpr(t)
 		}
@@ -110,6 +148,10 @@ func (p *Parser) parsePrimary() ast.Expr {
 		p.next()
 		return &ast.BoolLitExpr{Pos: t.Pos, Value: t.Kind == lexer.TRUE}
 
+	case lexer.STRING:
+		p.next()
+		return &ast.StringLitExpr{Pos: t.Pos, Value: decodeEscapes(t.Text)}
+
 	case lexer.BAD:
 		// The lexer already reported this character. Do not report it again.
 		p.bad = true
@@ -120,6 +162,9 @@ func (p *Parser) parsePrimary() ast.Expr {
 		p.next()
 		if p.at(lexer.LPAREN) {
 			return p.parseCall(t)
+		}
+		if p.at(lexer.LBRACE) && !p.noStructLit {
+			return p.parseStructLit(t)
 		}
 		return &ast.IdentExpr{Pos: t.Pos, Name: t.Text}
 
@@ -136,42 +181,133 @@ func (p *Parser) parsePrimary() ast.Expr {
 		}
 		return e
 
-	case lexer.F64, lexer.I32:
+	case lexer.LBRACKET:
+		return p.parseArrayLit()
+
+	case lexer.F64, lexer.I32, lexer.I64:
+		return p.parseCast()
+
+	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN:
+		p.errorAt(t, "E0207", fmt.Sprintf("expected a value, found keyword `%s`", t.Text),
+			"this word cannot be used as a value; check the spelling or pick another name")
+		p.bad = true
 		p.next()
-		typ := ast.TypeF64
-		if t.Kind == lexer.I32 {
-			typ = ast.TypeI32
-		}
-		if !p.at(lexer.LPAREN) {
-			p.errorAt(t, "E0231", fmt.Sprintf("`%s` is a type, not a value", t.Text),
-				fmt.Sprintf("use it as `%s(x)` to convert a value", t.Text))
-			p.bad = true
-			return p.badExpr(t)
-		}
-		p.next() // (
-		x := p.parseExpr()
-		if p.bad {
-			return x
-		}
-		if _, ok := p.expect(lexer.RPAREN, "E0205",
-			fmt.Sprintf("expected `)` after the value in `%s(...)`", t.Text),
-			fmt.Sprintf("write `%s(x)`", t.Text)); !ok {
-			p.bad = true
-			return p.badExpr(t)
-		}
-		return &ast.CastExpr{Pos: t.Pos, Type: typ, X: x}
+		return p.badExpr(t)
 	}
 
 	p.errorAt(t, "E0207", fmt.Sprintf("expected a value, found %s", t.Describe()),
-		"a value is a number, `true`, `false`, a variable name, a call like `f(x)`, or `( ... )`")
+		"a value is a number, a string, `true`, `false`, a variable name, a call like `f(x)`, or `( ... )`")
 	p.bad = true
 	switch t.Kind {
-	case lexer.EOF, lexer.NEWLINE, lexer.RBRACE, lexer.RPAREN:
+	case lexer.EOF, lexer.NEWLINE, lexer.RBRACE, lexer.RPAREN, lexer.RBRACKET:
 		// Do not consume: the caller needs these to recover.
 	default:
 		p.next()
 	}
 	return p.badExpr(t)
+}
+
+// parseArrayLit parses `[a, b, c]`. Newlines are allowed inside `[ ]`.
+func (p *Parser) parseArrayLit() ast.Expr {
+	t := p.next() // [
+	lit := &ast.ArrayLitExpr{Pos: t.Pos}
+	p.skipNewlines()
+	if !p.at(lexer.RBRACKET) {
+		for {
+			e := p.parseExpr()
+			if p.bad {
+				return e
+			}
+			lit.Elems = append(lit.Elems, e)
+			p.skipNewlines()
+			if p.accept(lexer.COMMA) {
+				p.skipNewlines()
+				if p.at(lexer.RBRACKET) {
+					break
+				}
+				continue
+			}
+			break
+		}
+	}
+	if _, ok := p.expect(lexer.RBRACKET, "E0213", "expected `]` to close the array",
+		"write an array like `[1, 2, 3]`"); !ok {
+		p.bad = true
+		return p.badExpr(t)
+	}
+	return lit
+}
+
+// parseStructLit parses `Point { x: 1, y: 2 }`.
+func (p *Parser) parseStructLit(name lexer.Token) ast.Expr {
+	p.next() // {
+	lit := &ast.StructLitExpr{Pos: name.Pos, TypeName: name.Text, TypePos: name.Pos}
+	p.skipNewlines()
+	for !p.at(lexer.RBRACE) && !p.at(lexer.EOF) {
+		fld, ok := p.expect(lexer.IDENT, "E0243", "expected a field name in the struct value",
+			fmt.Sprintf("write `%s { field: value }`", name.Text))
+		if !ok {
+			p.bad = true
+			return p.badExpr(name)
+		}
+		if _, ok := p.expect(lexer.COLON, "E0244",
+			fmt.Sprintf("expected `:` and a value after field `%s`", fld.Text),
+			fmt.Sprintf("write `%s { %s: value }`", name.Text, fld.Text)); !ok {
+			p.bad = true
+			return p.badExpr(name)
+		}
+		v := p.parseExpr()
+		if p.bad {
+			return v
+		}
+		lit.Fields = append(lit.Fields, ast.FieldInit{Name: fld.Text, NamePos: fld.Pos, Value: v})
+		p.skipNewlines()
+		if p.accept(lexer.COMMA) {
+			p.skipNewlines()
+			continue
+		}
+		break
+	}
+	if !p.at(lexer.RBRACE) {
+		p.errorAt(p.cur(), "E0245", fmt.Sprintf("expected `}` to close the `%s` value", name.Text),
+			fmt.Sprintf("separate fields with commas: `%s { field: value }`", name.Text))
+		p.bad = true
+		return p.badExpr(name)
+	}
+	lit.End = p.next().Pos
+	return lit
+}
+
+// parseCast parses `i32(x)`, `i64(x)`, or `f64(x)`.
+func (p *Parser) parseCast() ast.Expr {
+	t := p.next()
+	var typ ast.Type
+	switch t.Kind {
+	case lexer.I32:
+		typ = ast.I32Type
+	case lexer.I64:
+		typ = ast.I64Type
+	default:
+		typ = ast.F64Type
+	}
+	if !p.at(lexer.LPAREN) {
+		p.errorAt(t, "E0231", fmt.Sprintf("`%s` is a type, not a value", t.Text),
+			fmt.Sprintf("use it as `%s(x)` to convert a value", t.Text))
+		p.bad = true
+		return p.badExpr(t)
+	}
+	p.next() // (
+	x := p.parseExpr()
+	if p.bad {
+		return x
+	}
+	if _, ok := p.expect(lexer.RPAREN, "E0205",
+		fmt.Sprintf("expected `)` after the value in `%s(...)`", t.Text),
+		fmt.Sprintf("write `%s(x)`", t.Text)); !ok {
+		p.bad = true
+		return p.badExpr(t)
+	}
+	return &ast.CastExpr{Pos: t.Pos, Type: typ, X: x}
 }
 
 func (p *Parser) parseCall(name lexer.Token) ast.Expr {
@@ -197,6 +333,32 @@ func (p *Parser) parseCall(name lexer.Token) ast.Expr {
 		return p.badExpr(name)
 	}
 	return call
+}
+
+// decodeEscapes turns raw string text into its real value.
+func decodeEscapes(raw string) string {
+	runes := []rune(raw)
+	var sb strings.Builder
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		if r != '\\' || i+1 >= len(runes) {
+			sb.WriteRune(r)
+			continue
+		}
+		i++
+		switch runes[i] {
+		case 'n':
+			sb.WriteRune('\n')
+		case 't':
+			sb.WriteRune('\t')
+		case 'r':
+			sb.WriteRune('\r')
+		default:
+			// \", \', \\, \{, \}, and unknown escapes (already reported by the lexer).
+			sb.WriteRune(runes[i])
+		}
+	}
+	return sb.String()
 }
 
 // parseStringParts splits a print string into text parts and `{expr}` parts.
@@ -289,7 +451,7 @@ func (p *Parser) parseStringParts(tok lexer.Token) ([]ast.PrintPart, bool) {
 }
 
 // parseInterpolation parses the code inside `{...}` of a print string.
-// offset is the rune offset of the code inside the decoded string.
+// offset is the rune offset of the code inside the raw string.
 func (p *Parser) parseInterpolation(code string, strTok lexer.Token, offset int) ast.Expr {
 	start := diag.Pos{Line: strTok.Pos.Line, Col: strTok.Pos.Col + 1 + offset}
 	before := p.errs.Len()

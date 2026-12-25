@@ -1,6 +1,7 @@
 package ast
 
 // IntLitExpr is a decimal or hex integer literal. Value is the parsed number.
+// The checker makes it i32 when it fits, otherwise i64.
 type IntLitExpr struct {
 	Pos   Pos
 	Value int64
@@ -18,6 +19,12 @@ type FloatLitExpr struct {
 type BoolLitExpr struct {
 	Pos   Pos
 	Value bool
+}
+
+// StringLitExpr is a string value. Value is the decoded text.
+type StringLitExpr struct {
+	Pos   Pos
+	Value string
 }
 
 // IdentExpr is a variable name.
@@ -41,18 +48,55 @@ type BinaryExpr struct {
 	Right Expr
 }
 
-// CallExpr is a function call: name(a, b).
+// CallExpr is a function call or built-in call: name(a, b).
 type CallExpr struct {
 	Pos  Pos
 	Name string
 	Args []Expr
 }
 
-// CastExpr is an explicit conversion: f64(x) or i32(x).
+// CastExpr is an explicit conversion: i32(x), i64(x), or f64(x).
 type CastExpr struct {
 	Pos  Pos
 	Type Type
 	X    Expr
+}
+
+// IndexExpr is `items[index]`.
+type IndexExpr struct {
+	Pos   Pos // position of `[`
+	X     Expr
+	Index Expr
+}
+
+// FieldExpr is `x.field` or `x.len`.
+type FieldExpr struct {
+	Pos      Pos // position of `.`
+	X        Expr
+	Field    string
+	FieldPos Pos
+}
+
+// ArrayLitExpr is `[a, b, c]`.
+type ArrayLitExpr struct {
+	Pos   Pos
+	Elems []Expr
+}
+
+// FieldInit is one `name: value` pair in a struct value.
+type FieldInit struct {
+	Name    string
+	NamePos Pos
+	Value   Expr
+}
+
+// StructLitExpr is `Point { x: 1, y: 2 }`.
+type StructLitExpr struct {
+	Pos      Pos
+	TypeName string
+	TypePos  Pos
+	Fields   []FieldInit
+	End      Pos
 }
 
 // BadExpr replaces an expression that failed to parse. It lets the parser and
@@ -61,22 +105,32 @@ type BadExpr struct {
 	Pos Pos
 }
 
-func (e *IntLitExpr) ExprPos() Pos   { return e.Pos }
-func (e *FloatLitExpr) ExprPos() Pos { return e.Pos }
-func (e *BoolLitExpr) ExprPos() Pos  { return e.Pos }
-func (e *IdentExpr) ExprPos() Pos    { return e.Pos }
-func (e *UnaryExpr) ExprPos() Pos    { return e.Pos }
-func (e *BinaryExpr) ExprPos() Pos   { return e.Pos }
-func (e *CallExpr) ExprPos() Pos     { return e.Pos }
-func (e *CastExpr) ExprPos() Pos     { return e.Pos }
-func (e *BadExpr) ExprPos() Pos      { return e.Pos }
+func (e *IntLitExpr) ExprPos() Pos    { return e.Pos }
+func (e *FloatLitExpr) ExprPos() Pos  { return e.Pos }
+func (e *BoolLitExpr) ExprPos() Pos   { return e.Pos }
+func (e *StringLitExpr) ExprPos() Pos { return e.Pos }
+func (e *IdentExpr) ExprPos() Pos     { return e.Pos }
+func (e *UnaryExpr) ExprPos() Pos     { return e.Pos }
+func (e *BinaryExpr) ExprPos() Pos    { return e.Pos }
+func (e *CallExpr) ExprPos() Pos      { return e.Pos }
+func (e *CastExpr) ExprPos() Pos      { return e.Pos }
+func (e *IndexExpr) ExprPos() Pos     { return e.Pos }
+func (e *FieldExpr) ExprPos() Pos     { return e.Pos }
+func (e *ArrayLitExpr) ExprPos() Pos  { return e.Pos }
+func (e *StructLitExpr) ExprPos() Pos { return e.Pos }
+func (e *BadExpr) ExprPos() Pos       { return e.Pos }
 
-func (*IntLitExpr) exprNode()   {}
-func (*FloatLitExpr) exprNode() {}
-func (*BoolLitExpr) exprNode()  {}
-func (*IdentExpr) exprNode()    {}
-func (*UnaryExpr) exprNode()    {}
-func (*BinaryExpr) exprNode()   {}
-func (*CallExpr) exprNode()     {}
-func (*CastExpr) exprNode()     {}
-func (*BadExpr) exprNode()      {}
+func (*IntLitExpr) exprNode()    {}
+func (*FloatLitExpr) exprNode()  {}
+func (*BoolLitExpr) exprNode()   {}
+func (*StringLitExpr) exprNode() {}
+func (*IdentExpr) exprNode()     {}
+func (*UnaryExpr) exprNode()     {}
+func (*BinaryExpr) exprNode()    {}
+func (*CallExpr) exprNode()      {}
+func (*CastExpr) exprNode()      {}
+func (*IndexExpr) exprNode()     {}
+func (*FieldExpr) exprNode()     {}
+func (*ArrayLitExpr) exprNode()  {}
+func (*StructLitExpr) exprNode() {}
+func (*BadExpr) exprNode()       {}

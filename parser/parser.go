@@ -14,11 +14,12 @@ import (
 
 // Parser reads tokens and builds an AST.
 type Parser struct {
-	file string
-	toks []lexer.Token
-	i    int
-	errs *diag.List
-	bad  bool // an error was reported inside the current statement
+	file        string
+	toks        []lexer.Token
+	i           int
+	errs        *diag.List
+	bad         bool // an error was reported inside the current statement
+	noStructLit bool // true in if/while/for headers: `{` starts the block, not a struct value
 }
 
 // Parse builds a Program from tokens. toks must end with an EOF token.
@@ -119,16 +120,137 @@ func (p *Parser) parseProgram() *ast.Program {
 	prog := &ast.Program{File: p.file}
 	p.skipNewlines()
 	for !p.at(lexer.EOF) {
-		if p.at(lexer.FN) {
+		switch p.cur().Kind {
+		case lexer.FN:
 			if fn := p.parseFn(); fn != nil {
 				prog.Funcs = append(prog.Funcs, fn)
 			}
-		} else if st := p.parseStmt(); st != nil {
-			prog.Stmts = append(prog.Stmts, st)
+		case lexer.STRUCT:
+			if st := p.parseStruct(); st != nil {
+				prog.Structs = append(prog.Structs, st)
+			}
+		case lexer.RBRACE:
+			// A stray `}` at the top level. Report it and skip it so the loop
+			// always moves forward.
+			p.errorAt(p.cur(), "E0222", "unexpected `}`: there is no open block here",
+				"remove the `}`, or add the `{` that it closes")
+			p.next()
+		default:
+			before := p.i
+			if st := p.parseStmt(); st != nil {
+				prog.Stmts = append(prog.Stmts, st)
+			}
+			// Safety net: never loop without moving forward.
+			if p.i == before && !p.at(lexer.EOF) && !p.at(lexer.NEWLINE) {
+				p.next()
+			}
 		}
 		p.skipNewlines()
 	}
 	return prog
+}
+
+// parseType reads a type: i32, i64, f64, bool, str, [T], or a struct name.
+func (p *Parser) parseType() (ast.Type, bool) {
+	t := p.cur()
+	switch t.Kind {
+	case lexer.I32:
+		p.next()
+		return ast.I32Type, true
+	case lexer.I64:
+		p.next()
+		return ast.I64Type, true
+	case lexer.F64:
+		p.next()
+		return ast.F64Type, true
+	case lexer.BOOL:
+		p.next()
+		return ast.BoolType, true
+	case lexer.STR:
+		p.next()
+		return ast.StrType, true
+	case lexer.LBRACKET:
+		p.next()
+		elem, ok := p.parseType()
+		if !ok {
+			return ast.InvalidType, false
+		}
+		if _, ok := p.expect(lexer.RBRACKET, "E0206", "expected `]` after the array item type",
+			"write an array type like `[i32]`"); !ok {
+			return ast.InvalidType, false
+		}
+		return ast.ArrayOf(elem, 0), true
+	case lexer.IDENT:
+		p.next()
+		return ast.NamedType(t.Text), true
+	}
+	p.errorAt(t, "E0206", fmt.Sprintf("expected a type, found %s", t.Describe()),
+		"types are `i32`, `i64`, `f64`, `bool`, `str`, `[T]`, or a struct name")
+	return ast.InvalidType, false
+}
+
+func (p *Parser) parseStruct() *ast.StructDecl {
+	st := &ast.StructDecl{Pos: p.next().Pos} // struct
+	name, ok := p.expect(lexer.IDENT, "E0251", "expected a struct name after `struct`",
+		"write `struct Point { x: i32, y: i32 }`")
+	if !ok {
+		p.recover()
+		return nil
+	}
+	st.Name = name.Text
+	st.NamePos = name.Pos
+	if _, ok := p.expect(lexer.LBRACE, "E0251", fmt.Sprintf("expected `{` after the struct name `%s`", st.Name),
+		"write `struct Point { x: i32, y: i32 }`"); !ok {
+		p.recover()
+		return nil
+	}
+	p.skipNewlines()
+	for !p.at(lexer.RBRACE) && !p.at(lexer.EOF) {
+		fname, ok := p.expect(lexer.IDENT, "E0252", "expected a field name in the struct",
+			"write fields like `x: i32`")
+		if !ok {
+			p.recover()
+			p.skipNewlines()
+			continue
+		}
+		if _, ok := p.expect(lexer.COLON, "E0252", fmt.Sprintf("expected `:` and a type after field `%s`", fname.Text),
+			"write fields like `x: i32`"); !ok {
+			p.recover()
+			p.skipNewlines()
+			continue
+		}
+		typeTok := p.cur()
+		ftyp, ok := p.parseType()
+		if !ok {
+			p.recover()
+			p.skipNewlines()
+			continue
+		}
+		st.Fields = append(st.Fields, ast.StructField{Name: fname.Text, NamePos: fname.Pos, Type: ftyp, TypePos: typeTok.Pos})
+		if p.accept(lexer.COMMA) {
+			p.skipNewlines()
+			continue
+		}
+		if p.at(lexer.NEWLINE) {
+			p.skipNewlines()
+			continue
+		}
+		if p.at(lexer.RBRACE) || p.at(lexer.EOF) {
+			break
+		}
+		p.errorAt(p.cur(), "E0253", fmt.Sprintf("expected a newline or `,` after field `%s`", fname.Text),
+			"put each field on its own line, or separate fields with commas")
+		p.recover()
+		p.skipNewlines()
+	}
+	if p.at(lexer.RBRACE) {
+		st.End = p.next().Pos
+	} else {
+		p.errorAt(p.cur(), "E0254", fmt.Sprintf("unclosed struct `%s`: missing `}`", st.Name),
+			"add a `}` to close the struct")
+		st.End = p.cur().Pos
+	}
+	return st
 }
 
 func (p *Parser) parseFn() *ast.FnDecl {
@@ -139,7 +261,7 @@ func (p *Parser) parseFn() *ast.FnDecl {
 		p.recover()
 		return nil
 	}
-	fn := &ast.FnDecl{Pos: fnTok.Pos, Name: name.Text, NamePos: name.Pos, RetType: ast.TypeVoid}
+	fn := &ast.FnDecl{Pos: fnTok.Pos, Name: name.Text, NamePos: name.Pos, RetType: ast.VoidType}
 	if _, ok := p.expect(lexer.LPAREN, "E0203", fmt.Sprintf("expected `(` after the function name `%s`", fn.Name),
 		"write parameters like `fn add(a: i32, b: i32) -> i32 { ... }`"); !ok {
 		p.recover()
@@ -159,12 +281,13 @@ func (p *Parser) parseFn() *ast.FnDecl {
 				p.recover()
 				return nil
 			}
+			typeTok := p.cur()
 			typ, ok := p.parseType()
 			if !ok {
 				p.recover()
 				return nil
 			}
-			fn.Params = append(fn.Params, ast.Param{Name: nt.Text, NamePos: nt.Pos, Type: typ, TypePos: nt.Pos})
+			fn.Params = append(fn.Params, ast.Param{Name: nt.Text, NamePos: nt.Pos, Type: typ, TypePos: typeTok.Pos})
 			if p.accept(lexer.COMMA) {
 				continue
 			}
@@ -195,28 +318,6 @@ func (p *Parser) parseFn() *ast.FnDecl {
 	return fn
 }
 
-// parseType reads a type name.
-func (p *Parser) parseType() (ast.Type, bool) {
-	t := p.cur()
-	switch t.Kind {
-	case lexer.I32:
-		p.next()
-		return ast.TypeI32, true
-	case lexer.F64:
-		p.next()
-		return ast.TypeF64, true
-	case lexer.BOOL:
-		p.next()
-		return ast.TypeBool, true
-	case lexer.STR:
-		p.next()
-		return ast.TypeStr, true
-	}
-	p.errorAt(t, "E0206", fmt.Sprintf("expected a type, found %s", t.Describe()),
-		"types are `i32`, `f64`, `bool`, and `str`")
-	return ast.TypeInvalid, false
-}
-
 // parseBlockRequired parses `{ ... }` and reports a missing brace.
 func (p *Parser) parseBlockRequired(owner string) *ast.BlockStmt {
 	if !p.at(lexer.LBRACE) {
@@ -243,6 +344,14 @@ func (p *Parser) parseBlock() *ast.BlockStmt {
 			p.skipNewlines()
 			continue
 		}
+		if p.at(lexer.STRUCT) {
+			t := p.cur()
+			p.errorAt(t, "E0221", "structs must be declared at the top level",
+				"move this `struct` out of the block, to the top of the file")
+			p.recover()
+			p.skipNewlines()
+			continue
+		}
 		if st := p.parseStmt(); st != nil {
 			block.Stmts = append(block.Stmts, st)
 		}
@@ -257,13 +366,23 @@ func (p *Parser) parseBlock() *ast.BlockStmt {
 	return block
 }
 
+// parseCondExpr parses an expression in an if/while/for header. Struct values
+// like `Point { ... }` are not allowed there, because `{` starts the block.
+func (p *Parser) parseCondExpr() ast.Expr {
+	save := p.noStructLit
+	p.noStructLit = true
+	e := p.parseExpr()
+	p.noStructLit = save
+	return e
+}
+
 // parseStmt parses one statement. It returns nil when the whole statement
 // could not be parsed (the error is already reported).
 func (p *Parser) parseStmt() ast.Stmt {
 	t := p.cur()
 	switch t.Kind {
-	case lexer.LET:
-		return p.parseLet()
+	case lexer.CONST:
+		return p.parseConst()
 	case lexer.RETURN:
 		return p.parseReturn()
 	case lexer.IF:
@@ -277,64 +396,111 @@ func (p *Parser) parseStmt() ast.Stmt {
 		}
 		return nil
 	case lexer.FOR:
-		if s := p.parseFor(); s != nil {
-			return s
-		}
-		return nil
+		return p.parseFor()
+	case lexer.BREAK:
+		p.next()
+		st := &ast.BreakStmt{Pos: t.Pos}
+		p.endStmt()
+		return st
+	case lexer.CONTINUE:
+		p.next()
+		st := &ast.ContinueStmt{Pos: t.Pos}
+		p.endStmt()
+		return st
 	case lexer.PRINT:
 		return p.parsePrint()
 	case lexer.LBRACE:
 		return p.parseBlock()
+	case lexer.STRUCT:
+		p.errorAt(t, "E0221", "structs must be declared at the top level",
+			"move this `struct` out of the block, to the top of the file")
+		p.recover()
+		return nil
 	case lexer.BAD:
 		// The lexer already reported this character. Skip the line quietly.
 		p.recover()
 		return nil
 	case lexer.IDENT:
+		if t.Text == "let" && p.peek(1).Kind == lexer.IDENT {
+			p.errorAt(t, "E0250", "`let` is no longer needed",
+				"write `x = 1` to create a variable, or `x: i32 = 1` to set its type")
+			p.recover()
+			return nil
+		}
+		if t.Text == "mut" && (p.peek(1).Kind == lexer.IDENT || p.peek(1).Kind == lexer.COLON) {
+			p.errorAt(t, "E0250", "`mut` is no longer needed",
+				"write `x = 1`: variables can change without `mut`; use `const X = 1` for a value that cannot change")
+			p.recover()
+			return nil
+		}
+		if p.peek(1).Kind == lexer.COLON {
+			return p.parseTypedDecl()
+		}
 		return p.parseAssignOrExpr()
-	case lexer.I32, lexer.F64:
+	case lexer.I32, lexer.I64, lexer.F64:
 		if p.peek(1).Kind == lexer.LPAREN {
 			return p.parseAssignOrExpr()
 		}
-	}
-	if t.Kind == lexer.F64 || t.Kind == lexer.I32 {
 		p.errorAt(t, "E0231", fmt.Sprintf("`%s` is a type, not a statement", t.Text),
 			fmt.Sprintf("use it as `%s(x)` to convert a value", t.Text))
-	} else {
-		p.errorAt(t, "E0201", fmt.Sprintf("expected a statement, found %s", t.Describe()),
-			"statements start with `let`, `if`, `while`, `for`, `print`, `return`, `fn`, or a name")
+		p.recover()
+		return nil
 	}
+	p.errorAt(t, "E0201", fmt.Sprintf("expected a statement, found %s", t.Describe()),
+		"statements start with a name, `const`, `if`, `while`, `for`, `print`, `return`, `break`, or `continue`")
 	p.recover()
 	return nil
 }
 
-func (p *Parser) parseLet() ast.Stmt {
-	letTok := p.next() // let
-	st := &ast.LetStmt{Pos: letTok.Pos}
-	st.Mutable = p.accept(lexer.MUT)
-	name, ok := p.expect(lexer.IDENT, "E0211", "expected a variable name after `let`",
-		"write `let name: i32 = 1`")
-	if !ok {
-		p.recover()
-		return nil
-	}
-	st.Name = name.Text
-	st.NamePos = name.Pos
-	if _, ok := p.expect(lexer.COLON, "E0212",
-		fmt.Sprintf("expected `:` and a type after the variable name `%s`", st.Name),
-		"every `let` needs a type: write `let name: i32 = 1`"); !ok {
-		p.recover()
-		return nil
-	}
+// parseTypedDecl parses `name: type = value`.
+func (p *Parser) parseTypedDecl() ast.Stmt {
+	name := p.next() // IDENT
+	p.next()         // :
 	typeTok := p.cur()
 	typ, ok := p.parseType()
 	if !ok {
 		p.recover()
 		return nil
 	}
-	st.Type = typ
-	st.TypePos = typeTok.Pos
 	if _, ok := p.expect(lexer.ASSIGN, "E0213",
-		fmt.Sprintf("expected `=` and a value after the type `%s`", typ), "write `let name: i32 = 1`"); !ok {
+		fmt.Sprintf("expected `=` and a value after the type `%s`", typ),
+		fmt.Sprintf("write `%s: %s = ...`", name.Text, typ)); !ok {
+		p.recover()
+		return nil
+	}
+	val := p.parseExpr()
+	if p.bad {
+		p.endStmt()
+		return nil
+	}
+	st := &ast.DeclStmt{Pos: name.Pos, Name: name.Text, NamePos: name.Pos, Type: typ, TypePos: typeTok.Pos, Value: val}
+	p.endStmt()
+	return st
+}
+
+// parseConst parses `const NAME = value` and `const NAME: type = value`.
+func (p *Parser) parseConst() ast.Stmt {
+	cTok := p.next() // const
+	name, ok := p.expect(lexer.IDENT, "E0211", "expected a name after `const`",
+		"write `const PI = 3.14`")
+	if !ok {
+		p.recover()
+		return nil
+	}
+	st := &ast.DeclStmt{Pos: cTok.Pos, Name: name.Text, NamePos: name.Pos, Const: true}
+	if p.accept(lexer.COLON) {
+		typeTok := p.cur()
+		typ, ok := p.parseType()
+		if !ok {
+			p.recover()
+			return nil
+		}
+		st.Type = typ
+		st.TypePos = typeTok.Pos
+	}
+	if _, ok := p.expect(lexer.ASSIGN, "E0213",
+		fmt.Sprintf("expected `=` and a value for the constant `%s`", name.Text),
+		fmt.Sprintf("write `const %s = ...`", name.Text)); !ok {
 		p.recover()
 		return nil
 	}
@@ -367,7 +533,7 @@ func (p *Parser) parseReturn() ast.Stmt {
 func (p *Parser) parseIf() *ast.IfStmt {
 	ifTok := p.next() // if
 	st := &ast.IfStmt{Pos: ifTok.Pos}
-	cond := p.parseExpr()
+	cond := p.parseCondExpr()
 	if p.bad {
 		p.endStmt()
 		return nil
@@ -408,7 +574,7 @@ func (p *Parser) parseIf() *ast.IfStmt {
 func (p *Parser) parseWhile() *ast.WhileStmt {
 	whileTok := p.next() // while
 	st := &ast.WhileStmt{Pos: whileTok.Pos}
-	cond := p.parseExpr()
+	cond := p.parseCondExpr()
 	if p.bad {
 		p.endStmt()
 		return nil
@@ -423,47 +589,46 @@ func (p *Parser) parseWhile() *ast.WhileStmt {
 	return st
 }
 
-func (p *Parser) parseFor() *ast.ForStmt {
+func (p *Parser) parseFor() ast.Stmt {
 	forTok := p.next() // for
-	st := &ast.ForStmt{Pos: forTok.Pos}
 	name, ok := p.expect(lexer.IDENT, "E0232", "expected a loop variable name after `for`",
 		"write `for i in 0..10 { ... }`")
 	if !ok {
 		p.recover()
 		return nil
 	}
-	st.Var = name.Text
-	st.VarPos = name.Pos
 	if _, ok := p.expect(lexer.IN, "E0232",
-		fmt.Sprintf("expected `in` after the loop variable `%s`", st.Var),
+		fmt.Sprintf("expected `in` after the loop variable `%s`", name.Text),
 		"write `for i in 0..10 { ... }`"); !ok {
 		p.recover()
 		return nil
 	}
-	start := p.parseExpr()
+	first := p.parseCondExpr()
 	if p.bad {
 		p.endStmt()
 		return nil
 	}
-	st.Start = start
-	if _, ok := p.expect(lexer.DOTDOT, "E0233", "expected `..` in the `for` range",
-		"write the range as `start..end`, for example `for i in 0..10`"); !ok {
-		p.recover()
-		return nil
+	// `0..10` or `0..=10` is a number range; anything else is an array.
+	if p.at(lexer.DOTDOT) || p.at(lexer.DOTDOT_EQ) {
+		inclusive := p.next().Kind == lexer.DOTDOT_EQ
+		end := p.parseCondExpr()
+		if p.bad {
+			p.endStmt()
+			return nil
+		}
+		body := p.parseBlockRequired("`for`")
+		if body == nil {
+			p.recover()
+			return nil
+		}
+		return &ast.ForRangeStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Start: first, End: end, Inclusive: inclusive, Body: body}
 	}
-	end := p.parseExpr()
-	if p.bad {
-		p.endStmt()
-		return nil
-	}
-	st.End = end
 	body := p.parseBlockRequired("`for`")
 	if body == nil {
 		p.recover()
 		return nil
 	}
-	st.Body = body
-	return st
+	return &ast.ForEachStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Iter: first, Body: body}
 }
 
 func (p *Parser) parsePrint() ast.Stmt {
@@ -474,21 +639,36 @@ func (p *Parser) parsePrint() ast.Stmt {
 		p.recover()
 		return nil
 	}
-	if !p.at(lexer.STRING) {
-		t := p.cur()
-		p.errorAt(t, "E0235", fmt.Sprintf("expected a string inside `print(...)`, found %s", t.Describe()),
-			`write print("hello {x}")`)
+	if p.at(lexer.STRING) {
+		strTok := p.next()
+		parts, ok := p.parseStringParts(strTok)
+		if !ok {
+			p.recover()
+			return nil
+		}
+		st.Parts = parts
+		if _, ok := p.expect(lexer.RPAREN, "E0236", "expected `)` after the string in `print`",
+			""); !ok {
+			p.recover()
+			return nil
+		}
+		p.endStmt()
+		return st
+	}
+	if p.at(lexer.RPAREN) {
+		p.errorAt(p.cur(), "E0235", "`print(...)` needs a value",
+			`write print("hello") or print(x)`)
 		p.recover()
 		return nil
 	}
-	strTok := p.next()
-	parts, ok := p.parseStringParts(strTok)
-	if !ok {
-		p.recover()
+	// print(value): any value, for example print(greeting) or print(x + 1).
+	e := p.parseExpr()
+	if p.bad {
+		p.endStmt()
 		return nil
 	}
-	st.Parts = parts
-	if _, ok := p.expect(lexer.RPAREN, "E0236", "expected `)` after the string in `print`",
+	st.Parts = []ast.PrintPart{{Expr: e, Pos: ast.PosOf(e)}}
+	if _, ok := p.expect(lexer.RPAREN, "E0236", "expected `)` after the value in `print`",
 		""); !ok {
 		p.recover()
 		return nil
@@ -497,23 +677,44 @@ func (p *Parser) parsePrint() ast.Stmt {
 	return st
 }
 
+// assignOp returns the assignment operator for a token kind, or "".
+func assignOp(k lexer.Kind) string {
+	switch k {
+	case lexer.ASSIGN:
+		return "="
+	case lexer.PLUS_ASSIGN:
+		return "+="
+	case lexer.MINUS_ASSIGN:
+		return "-="
+	case lexer.STAR_ASSIGN:
+		return "*="
+	case lexer.SLASH_ASSIGN:
+		return "/="
+	case lexer.PERCENT_ASSIGN:
+		return "%="
+	}
+	return ""
+}
+
+// parseAssignOrExpr parses an expression statement, or an assignment when an
+// assignment operator follows the expression: `x = 1`, `x += 1`, `p.x = 2`,
+// `items[0] = 5`.
 func (p *Parser) parseAssignOrExpr() ast.Stmt {
-	if p.at(lexer.IDENT) && p.peek(1).Kind == lexer.ASSIGN {
-		name := p.next()
-		p.next() // =
+	x := p.parseExpr()
+	if p.bad {
+		p.endStmt()
+		return nil
+	}
+	if op := assignOp(p.cur().Kind); op != "" {
+		opTok := p.next()
 		val := p.parseExpr()
 		if p.bad {
 			p.endStmt()
 			return nil
 		}
-		st := &ast.AssignStmt{Pos: name.Pos, Name: name.Text, NamePos: name.Pos, Value: val}
+		st := &ast.AssignStmt{Pos: ast.PosOf(x), Target: x, Op: op, OpPos: opTok.Pos, Value: val}
 		p.endStmt()
 		return st
-	}
-	x := p.parseExpr()
-	if p.bad {
-		p.endStmt()
-		return nil
 	}
 	st := &ast.ExprStmt{Pos: ast.PosOf(x), X: x}
 	p.endStmt()

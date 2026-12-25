@@ -1,4 +1,4 @@
-let mut i: i32 = 0
+i = 0
 while i < 3 {
     print("w {i}")
     i = i + 1
@@ -14,8 +14,8 @@ for j in 1..4 {
     }
 }
 
-let limit: i32 = 3
-let flag: bool = limit > 2 && limit != 10 || false
+limit = 3
+flag = limit > 2 && limit != 10 || false
 if flag && !(limit > 5) {
     print("flags ok: {flag}")
 }

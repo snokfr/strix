@@ -1,0 +1,31 @@
+error[E0407]: field `x` is already defined in struct `Point`
+  --> cases/errors_structs.st:3:5
+   |
+ 3 |     x: i32
+   |     ^ help: give each field a different name
+   |
+error[E0405]: struct `Bad` cannot contain itself, directly or through another struct
+  --> cases/errors_structs.st:5:8
+   |
+ 5 | struct Bad {
+   |        ^^^ help: remove the field that points back to a struct that already contains it
+   |
+error[E0412]: struct `Empty` needs at least one field
+  --> cases/errors_structs.st:8:8
+   |
+ 8 | struct Empty {
+   |        ^^^^^ help: add fields like `struct Point { x: i32, y: i32 }`
+   |
+error[E0327]: struct `Point` has no field `z`
+  --> cases/errors_structs.st:10:19
+   |
+10 | p = Point { x: 1, z: 2 }
+   |                   ^ help: fields of `Point`: x
+   |
+error[E0340]: cannot print a value of type `Point`
+  --> cases/errors_structs.st:12:7
+   |
+12 | print(Point { x: 1 })
+   |       ^ help: print the fields one by one, like `{p.x}`
+   |
+error: found 5 errors in cases/errors_structs.st

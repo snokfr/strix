@@ -18,8 +18,6 @@ const (
 	STRING
 
 	// Keywords.
-	LET
-	MUT
 	FN
 	RETURN
 	IF
@@ -27,12 +25,17 @@ const (
 	WHILE
 	FOR
 	IN
+	BREAK
+	CONTINUE
 	PRINT
+	CONST
+	STRUCT
 	TRUE
 	FALSE
 
 	// Type keywords.
 	I32
+	I64
 	F64
 	BOOL
 	STR
@@ -46,11 +49,20 @@ const (
 	RPAREN
 	LBRACE
 	RBRACE
+	LBRACKET
+	RBRACKET
 	COMMA
 	COLON
-	ARROW
+	DOT
 	DOTDOT
+	DOTDOT_EQ
+	ARROW
 	ASSIGN
+	PLUS_ASSIGN
+	MINUS_ASSIGN
+	STAR_ASSIGN
+	SLASH_ASSIGN
+	PERCENT_ASSIGN
 	EQ
 	NE
 	LT
@@ -68,8 +80,8 @@ const (
 )
 
 // Token is one lexed item.
-// Text is the source text, except for STRING where it is the decoded value.
-// Len is the source length in runes.
+// Text is the source text. For STRING it is the raw text between the quotes
+// (escapes not decoded). Len is the source length in runes.
 type Token struct {
 	Kind Kind
 	Text string
@@ -78,23 +90,27 @@ type Token struct {
 }
 
 // keywords maps fixed words to their token kind.
+// `let` and `mut` are NOT keywords: variables are Python-style now.
 var keywords = map[string]Kind{
-	"let":    LET,
-	"mut":    MUT,
-	"fn":     FN,
-	"return": RETURN,
-	"if":     IF,
-	"else":   ELSE,
-	"while":  WHILE,
-	"for":    FOR,
-	"in":     IN,
-	"print":  PRINT,
-	"true":   TRUE,
-	"false":  FALSE,
-	"i32":    I32,
-	"f64":    F64,
-	"bool":   BOOL,
-	"str":    STR,
+	"fn":       FN,
+	"return":   RETURN,
+	"if":       IF,
+	"else":     ELSE,
+	"while":    WHILE,
+	"for":      FOR,
+	"in":       IN,
+	"break":    BREAK,
+	"continue": CONTINUE,
+	"print":    PRINT,
+	"const":    CONST,
+	"struct":   STRUCT,
+	"true":     TRUE,
+	"false":    FALSE,
+	"i32":      I32,
+	"i64":      I64,
+	"f64":      F64,
+	"bool":     BOOL,
+	"str":      STR,
 }
 
 // String returns a short name for error messages.
@@ -112,9 +128,9 @@ func (k Kind) String() string {
 		return "a string"
 	case BAD:
 		return "an invalid character"
-	case LET, MUT, FN, RETURN, IF, ELSE, WHILE, FOR, IN, PRINT, TRUE, FALSE:
+	case FN, RETURN, IF, ELSE, WHILE, FOR, IN, BREAK, CONTINUE, PRINT, CONST, STRUCT, TRUE, FALSE:
 		return "keyword"
-	case I32, F64, BOOL, STR:
+	case I32, I64, F64, BOOL, STR:
 		return "type name"
 	case LPAREN:
 		return "`(`"
@@ -124,16 +140,34 @@ func (k Kind) String() string {
 		return "`{`"
 	case RBRACE:
 		return "`}`"
+	case LBRACKET:
+		return "`[`"
+	case RBRACKET:
+		return "`]`"
 	case COMMA:
 		return "`,`"
 	case COLON:
 		return "`:`"
-	case ARROW:
-		return "`->`"
+	case DOT:
+		return "`.`"
 	case DOTDOT:
 		return "`..`"
+	case DOTDOT_EQ:
+		return "`..=`"
+	case ARROW:
+		return "`->`"
 	case ASSIGN:
 		return "`=`"
+	case PLUS_ASSIGN:
+		return "`+=`"
+	case MINUS_ASSIGN:
+		return "`-=`"
+	case STAR_ASSIGN:
+		return "`*=`"
+	case SLASH_ASSIGN:
+		return "`/=`"
+	case PERCENT_ASSIGN:
+		return "`%=`"
 	case EQ:
 		return "`==`"
 	case NE:
@@ -180,8 +214,6 @@ func (t Token) Describe() string {
 		return fmt.Sprintf("number `%s`", t.Text)
 	case STRING:
 		return "string"
-	case BAD:
-		return fmt.Sprintf("`%s`", t.Text)
 	}
 	return "`" + t.Text + "`"
 }

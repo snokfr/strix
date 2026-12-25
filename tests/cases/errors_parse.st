@@ -1,7 +1,6 @@
-let a: i32 = 1
-let b: i32 =
+a = 1
+b =
 @
-let mut c: i32 = 5
-c = 6
+c = 5
 if c > 3
     print("big")

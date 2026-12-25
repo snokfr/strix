@@ -28,14 +28,14 @@ func sameKinds(got, want []lexer.Kind) bool {
 }
 
 func TestLexTokens(t *testing.T) {
-	src := "let mut x: i32 = 0x1F + 3.5\n// a comment\nx = x - 1"
+	src := "x: i32 = 0x1F + 3.5\n// a comment\nx += 1"
 	errs := diag.NewList("t.st", src)
 	toks := lexer.Lex("t.st", src, errs)
 	want := []lexer.Kind{
-		lexer.LET, lexer.MUT, lexer.IDENT, lexer.COLON, lexer.I32, lexer.ASSIGN,
+		lexer.IDENT, lexer.COLON, lexer.I32, lexer.ASSIGN,
 		lexer.INT, lexer.PLUS, lexer.FLOAT, lexer.NEWLINE,
 		lexer.NEWLINE, // the comment line still ends with a newline
-		lexer.IDENT, lexer.ASSIGN, lexer.IDENT, lexer.MINUS, lexer.INT,
+		lexer.IDENT, lexer.PLUS_ASSIGN, lexer.INT,
 		lexer.EOF,
 	}
 	if !sameKinds(kinds(toks), want) {
@@ -44,14 +44,28 @@ func TestLexTokens(t *testing.T) {
 	if errs.Len() != 0 {
 		t.Fatalf("unexpected errors: %s", errs.Format(false))
 	}
-	if toks[6].Text != "0x1F" || toks[6].Pos.Line != 1 || toks[6].Pos.Col != 18 {
-		t.Errorf("hex token = %q at %d:%d, want 0x1F at 1:18", toks[6].Text, toks[6].Pos.Line, toks[6].Pos.Col)
+	if toks[4].Text != "0x1F" || toks[4].Pos.Line != 1 || toks[4].Pos.Col != 10 {
+		t.Errorf("hex token = %q at %d:%d, want 0x1F at 1:10", toks[4].Text, toks[4].Pos.Line, toks[4].Pos.Col)
 	}
-	if toks[8].Text != "3.5" || toks[8].Pos.Col != 25 {
-		t.Errorf("float token = %q at col %d, want 3.5 at col 25", toks[8].Text, toks[8].Pos.Col)
+	if toks[6].Text != "3.5" || toks[6].Pos.Col != 17 {
+		t.Errorf("float token = %q at col %d, want 3.5 at col 17", toks[6].Text, toks[6].Pos.Col)
 	}
-	if toks[11].Pos.Line != 3 || toks[11].Pos.Col != 1 {
-		t.Errorf("token after comment at %d:%d, want 3:1", toks[11].Pos.Line, toks[11].Pos.Col)
+	if toks[9].Pos.Line != 3 || toks[9].Pos.Col != 1 {
+		t.Errorf("token after comment at %d:%d, want 3:1", toks[9].Pos.Line, toks[9].Pos.Col)
+	}
+}
+
+func TestLexRangeAndNewOperators(t *testing.T) {
+	src := "for i in 0..=5 { a[0] += 1 }"
+	errs := diag.NewList("t.st", src)
+	toks := lexer.Lex("t.st", src, errs)
+	want := []lexer.Kind{
+		lexer.FOR, lexer.IDENT, lexer.IN, lexer.INT, lexer.DOTDOT_EQ, lexer.INT, lexer.LBRACE,
+		lexer.IDENT, lexer.LBRACKET, lexer.INT, lexer.RBRACKET, lexer.PLUS_ASSIGN, lexer.INT, lexer.RBRACE,
+		lexer.EOF,
+	}
+	if !sameKinds(kinds(toks), want) {
+		t.Fatalf("token kinds:\n got %v\nwant %v", kinds(toks), want)
 	}
 }
 
@@ -65,21 +79,35 @@ func TestLexRangeDotDot(t *testing.T) {
 	}
 }
 
+func TestLexKeywords(t *testing.T) {
+	src := "break continue const struct i64 let mut"
+	errs := diag.NewList("t.st", src)
+	toks := lexer.Lex("t.st", src, errs)
+	want := []lexer.Kind{
+		lexer.BREAK, lexer.CONTINUE, lexer.CONST, lexer.STRUCT, lexer.I64,
+		lexer.IDENT, lexer.IDENT, // `let` and `mut` are plain names now
+		lexer.EOF,
+	}
+	if !sameKinds(kinds(toks), want) {
+		t.Fatalf("token kinds = %v, want %v", kinds(toks), want)
+	}
+}
+
 func TestLexBadCharacterKeepsGoing(t *testing.T) {
-	src := "let x: i32 = @\nlet y: i32 = 1\n"
+	src := "x = @\ny = 1\n"
 	errs := diag.NewList("t.st", src)
 	toks := lexer.Lex("t.st", src, errs)
 	if errs.Len() != 1 {
 		t.Fatalf("got %d errors, want 1:\n%s", errs.Len(), errs.Format(false))
 	}
-	lets := 0
+	ints := 0
 	for _, tk := range toks {
-		if tk.Kind == lexer.LET {
-			lets++
+		if tk.Kind == lexer.INT {
+			ints++
 		}
 	}
-	if lets != 2 {
-		t.Errorf("lexer stopped after the bad character: found %d `let` tokens, want 2", lets)
+	if ints != 1 {
+		t.Errorf("lexer stopped after the bad character: found %d numbers, want 1", ints)
 	}
 }
 

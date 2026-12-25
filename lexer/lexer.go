@@ -249,7 +249,13 @@ func (l *Lexer) scanString() Token {
 func (l *Lexer) scanPunct() Token {
 	p := l.pos()
 	r := l.peek()
-	two := func(next rune, k Kind, text string) Token {
+	three := func(k Kind, text string) Token {
+		l.advance()
+		l.advance()
+		l.advance()
+		return Token{Kind: k, Text: text, Pos: p, Len: 3}
+	}
+	two := func(k Kind, text string) Token {
 		l.advance()
 		l.advance()
 		return Token{Kind: k, Text: text, Pos: p, Len: 2}
@@ -267,50 +273,73 @@ func (l *Lexer) scanPunct() Token {
 		return one(LBRACE, "{")
 	case '}':
 		return one(RBRACE, "}")
+	case '[':
+		return one(LBRACKET, "[")
+	case ']':
+		return one(RBRACKET, "]")
 	case ',':
 		return one(COMMA, ",")
 	case ':':
 		return one(COLON, ":")
-	case '+':
-		return one(PLUS, "+")
 	case '*':
+		if l.peekAt(1) == '=' {
+			return two(STAR_ASSIGN, "*=")
+		}
 		return one(STAR, "*")
 	case '/':
+		if l.peekAt(1) == '=' {
+			return two(SLASH_ASSIGN, "/=")
+		}
 		return one(SLASH, "/")
 	case '%':
+		if l.peekAt(1) == '=' {
+			return two(PERCENT_ASSIGN, "%=")
+		}
 		return one(PERCENT, "%")
+	case '+':
+		if l.peekAt(1) == '=' {
+			return two(PLUS_ASSIGN, "+=")
+		}
+		return one(PLUS, "+")
 	case '-':
 		if l.peekAt(1) == '>' {
-			return two('>', ARROW, "->")
+			return two(ARROW, "->")
+		}
+		if l.peekAt(1) == '=' {
+			return two(MINUS_ASSIGN, "-=")
 		}
 		return one(MINUS, "-")
 	case '.':
 		if l.peekAt(1) == '.' {
-			return two('.', DOTDOT, "..")
+			if l.peekAt(2) == '=' {
+				return three(DOTDOT_EQ, "..=")
+			}
+			return two(DOTDOT, "..")
 		}
+		return one(DOT, ".")
 	case '=':
 		if l.peekAt(1) == '=' {
-			return two('=', EQ, "==")
+			return two(EQ, "==")
 		}
 		return one(ASSIGN, "=")
 	case '!':
 		if l.peekAt(1) == '=' {
-			return two('=', NE, "!=")
+			return two(NE, "!=")
 		}
 		return one(BANG, "!")
 	case '<':
 		if l.peekAt(1) == '=' {
-			return two('=', LE, "<=")
+			return two(LE, "<=")
 		}
 		return one(LT, "<")
 	case '>':
 		if l.peekAt(1) == '=' {
-			return two('=', GE, ">=")
+			return two(GE, ">=")
 		}
 		return one(GT, ">")
 	case '&':
 		if l.peekAt(1) == '&' {
-			return two('&', AND, "&&")
+			return two(AND, "&&")
 		}
 		l.errorAt(p, 1, "E0102", "unexpected character `&`; did you mean `&&`?",
 			"logical AND is written `&&`")
@@ -318,7 +347,7 @@ func (l *Lexer) scanPunct() Token {
 		return Token{Kind: BAD, Text: "&", Pos: p, Len: 1}
 	case '|':
 		if l.peekAt(1) == '|' {
-			return two('|', OR, "||")
+			return two(OR, "||")
 		}
 		l.errorAt(p, 1, "E0102", "unexpected character `|`; did you mean `||`?",
 			"logical OR is written `||`")

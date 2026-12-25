@@ -13,7 +13,8 @@ import (
 // semantic errors: "n" and Enter do not build, "y" builds a debug binary.
 func TestCLIPromptBuildAnyway(t *testing.T) {
 	dir := t.TempDir()
-	src := writeFile(t, dir, "bad.st", "let x: i32 = 1\nx = 2\nprint(\"x = {x}\")\n")
+	// `x` is a constant, so `x = 2` is an error, but the code can still be built.
+	src := writeFile(t, dir, "bad.st", "const x = 1\nx = 2\nprint(\"x = {x}\")\n")
 
 	for _, answer := range []string{"n\n", "\n", "no\n", ""} {
 		exe := filepath.Join(dir, "out-"+strings.TrimSpace(answer))

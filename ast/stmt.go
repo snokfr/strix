@@ -1,22 +1,31 @@
 package ast
 
-// LetStmt is `let [mut] name: type = value`.
-type LetStmt struct {
+// DeclStmt is an explicit declaration:
+//
+//	const NAME = value
+//	const NAME: type = value
+//	name: type = value
+//
+// A plain `name = value` is an AssignStmt; it declares the variable when the
+// name is new, and reassigns it when it exists.
+type DeclStmt struct {
 	Pos     Pos
 	Name    string
 	NamePos Pos
-	Mutable bool
-	Type    Type
+	Const   bool
+	Type    Type // InvalidType when no `: type` was written
 	TypePos Pos
 	Value   Expr
 }
 
-// AssignStmt is `name = value`.
+// AssignStmt is `target = value` or a compound form like `target += value`.
+// Op is "=", "+=", "-=", "*=", "/=", or "%=".
 type AssignStmt struct {
-	Pos     Pos
-	Name    string
-	NamePos Pos
-	Value   Expr
+	Pos    Pos
+	Target Expr
+	Op     string
+	OpPos  Pos
+	Value  Expr
 }
 
 // IfStmt is `if cond { ... } else ...`. Else is nil, *BlockStmt, or *IfStmt.
@@ -34,14 +43,35 @@ type WhileStmt struct {
 	Body *BlockStmt
 }
 
-// ForStmt is `for name in start..end { ... }`.
-type ForStmt struct {
+// ForRangeStmt is `for i in start..end { ... }` or `for i in start..=end { ... }`.
+// Inclusive is true for `..=`; the plain `..` stops before end.
+type ForRangeStmt struct {
+	Pos       Pos
+	Var       string
+	VarPos    Pos
+	Start     Expr
+	End       Expr
+	Inclusive bool
+	Body      *BlockStmt
+}
+
+// ForEachStmt is `for item in items { ... }` where items is an array.
+type ForEachStmt struct {
 	Pos    Pos
 	Var    string
 	VarPos Pos
-	Start  Expr
-	End    Expr
+	Iter   Expr
 	Body   *BlockStmt
+}
+
+// BreakStmt is `break`.
+type BreakStmt struct {
+	Pos Pos
+}
+
+// ContinueStmt is `continue`.
+type ContinueStmt struct {
+	Pos Pos
 }
 
 // ReturnStmt is `return` or `return value`.
@@ -76,22 +106,28 @@ type ExprStmt struct {
 	X   Expr
 }
 
-func (s *LetStmt) StmtPos() Pos    { return s.Pos }
-func (s *AssignStmt) StmtPos() Pos { return s.Pos }
-func (s *IfStmt) StmtPos() Pos     { return s.Pos }
-func (s *WhileStmt) StmtPos() Pos  { return s.Pos }
-func (s *ForStmt) StmtPos() Pos    { return s.Pos }
-func (s *ReturnStmt) StmtPos() Pos { return s.Pos }
-func (s *PrintStmt) StmtPos() Pos  { return s.Pos }
-func (s *BlockStmt) StmtPos() Pos  { return s.Pos }
-func (s *ExprStmt) StmtPos() Pos   { return s.Pos }
+func (s *DeclStmt) StmtPos() Pos     { return s.Pos }
+func (s *AssignStmt) StmtPos() Pos   { return s.Pos }
+func (s *IfStmt) StmtPos() Pos       { return s.Pos }
+func (s *WhileStmt) StmtPos() Pos    { return s.Pos }
+func (s *ForRangeStmt) StmtPos() Pos { return s.Pos }
+func (s *ForEachStmt) StmtPos() Pos  { return s.Pos }
+func (s *BreakStmt) StmtPos() Pos    { return s.Pos }
+func (s *ContinueStmt) StmtPos() Pos { return s.Pos }
+func (s *ReturnStmt) StmtPos() Pos   { return s.Pos }
+func (s *PrintStmt) StmtPos() Pos    { return s.Pos }
+func (s *BlockStmt) StmtPos() Pos    { return s.Pos }
+func (s *ExprStmt) StmtPos() Pos     { return s.Pos }
 
-func (*LetStmt) stmtNode()    {}
-func (*AssignStmt) stmtNode() {}
-func (*IfStmt) stmtNode()     {}
-func (*WhileStmt) stmtNode()  {}
-func (*ForStmt) stmtNode()    {}
-func (*ReturnStmt) stmtNode() {}
-func (*PrintStmt) stmtNode()  {}
-func (*BlockStmt) stmtNode()  {}
-func (*ExprStmt) stmtNode()   {}
+func (*DeclStmt) stmtNode()     {}
+func (*AssignStmt) stmtNode()   {}
+func (*IfStmt) stmtNode()       {}
+func (*WhileStmt) stmtNode()    {}
+func (*ForRangeStmt) stmtNode() {}
+func (*ForEachStmt) stmtNode()  {}
+func (*BreakStmt) stmtNode()    {}
+func (*ContinueStmt) stmtNode() {}
+func (*ReturnStmt) stmtNode()   {}
+func (*PrintStmt) stmtNode()    {}
+func (*BlockStmt) stmtNode()    {}
+func (*ExprStmt) stmtNode()     {}

@@ -1,28 +1,70 @@
-// Package ast holds the Strix syntax tree: expressions, statements, functions.
+// Package ast holds the Strix syntax tree: types, expressions, statements,
+// functions, and structs.
 package ast
 
-import "strix/diag"
+import (
+	"fmt"
+
+	"strix/diag"
+)
 
 // Pos is a source position for a node.
 type Pos = diag.Pos
 
-// Type is a Strix type.
-type Type int
+// TypeKind says what kind of type a Type is.
+type TypeKind int
 
 const (
-	TypeInvalid Type = iota
+	TypeInvalid TypeKind = iota
+	TypeVoid
 	TypeI32
+	TypeI64
 	TypeF64
 	TypeBool
 	TypeStr
-	TypeVoid
+	TypeArray
+	TypeStruct
 )
+
+// Type is a Strix type value.
+// For arrays, Elem points at the item type and Len is the number of items
+// (0 in a type annotation means "length comes from the value").
+// For structs, Name is the struct name.
+type Type struct {
+	Kind TypeKind
+	Elem *Type
+	Len  int
+	Name string
+}
+
+// Common types.
+var (
+	InvalidType = Type{Kind: TypeInvalid}
+	VoidType    = Type{Kind: TypeVoid}
+	I32Type     = Type{Kind: TypeI32}
+	I64Type     = Type{Kind: TypeI64}
+	F64Type     = Type{Kind: TypeF64}
+	BoolType    = Type{Kind: TypeBool}
+	StrType     = Type{Kind: TypeStr}
+)
+
+// ArrayOf returns the array type with the given item type and length.
+func ArrayOf(elem Type, length int) Type {
+	return Type{Kind: TypeArray, Elem: &elem, Len: length}
+}
+
+// NamedType returns the type of a struct with the given name.
+func NamedType(name string) Type {
+	return Type{Kind: TypeStruct, Name: name}
+}
 
 // String returns the Strix name of a type.
 func (t Type) String() string {
-	switch t {
+	switch t.Kind {
 	case TypeI32:
 		return "i32"
+	case TypeI64:
+		return "i64"
 	case TypeF64:
 		return "f64"
 	case TypeBool:
@@ -31,12 +73,55 @@ func (t Type) String() string {
 		return "str"
 	case TypeVoid:
 		return "void"
+	case TypeArray:
+		elem := "?"
+		if t.Elem != nil {
+			elem = t.Elem.String()
+		}
+		if t.Len > 0 {
+			return fmt.Sprintf("[%s; %d]", elem, t.Len)
+		}
+		return "[" + elem + "]"
+	case TypeStruct:
+		return t.Name
 	}
 	return "invalid"
 }
 
-// IsNumber reports whether t is i32 or f64.
-func (t Type) IsNumber() bool { return t == TypeI32 || t == TypeF64 }
+// IsInt reports whether t is i32 or i64.
+func (t Type) IsInt() bool { return t.Kind == TypeI32 || t.Kind == TypeI64 }
+
+// IsFloat reports whether t is f64.
+func (t Type) IsFloat() bool { return t.Kind == TypeF64 }
+
+// IsNumber reports whether t is an integer or a float type.
+func (t Type) IsNumber() bool { return t.IsInt() || t.IsFloat() }
+
+// IsPrimitive reports whether t is a simple scalar type: i32, i64, f64, bool, str.
+func (t Type) IsPrimitive() bool {
+	switch t.Kind {
+	case TypeI32, TypeI64, TypeF64, TypeBool, TypeStr:
+		return true
+	}
+	return false
+}
+
+// Equal reports whether two types are exactly the same.
+func (t Type) Equal(o Type) bool {
+	if t.Kind != o.Kind {
+		return false
+	}
+	switch t.Kind {
+	case TypeArray:
+		if t.Len != o.Len || t.Elem == nil || o.Elem == nil {
+			return false
+		}
+		return t.Elem.Equal(*o.Elem)
+	case TypeStruct:
+		return t.Name == o.Name
+	}
+	return true
+}
 
 // Expr is any expression node.
 type Expr interface {
@@ -58,12 +143,13 @@ func PosOf(e Expr) Pos {
 	return e.ExprPos()
 }
 
-// Program is a whole .st file: functions plus top-level statements.
+// Program is a whole .st file: structs, functions, and top-level statements.
 // Top-level statements run inside C main.
 type Program struct {
-	File  string
-	Funcs []*FnDecl
-	Stmts []Stmt
+	File    string
+	Structs []*StructDecl
+	Funcs   []*FnDecl
+	Stmts   []Stmt
 }
 
 // Param is one function parameter.
@@ -80,7 +166,24 @@ type FnDecl struct {
 	Name    string
 	NamePos Pos
 	Params  []Param
-	RetType Type // TypeVoid when no `-> type` is written
+	RetType Type // VoidType when no `-> type` is written
 	RetPos  Pos
 	Body    *BlockStmt
+}
+
+// StructField is one field inside a struct declaration.
+type StructField struct {
+	Name    string
+	NamePos Pos
+	Type    Type
+	TypePos Pos
+}
+
+// StructDecl is a struct declaration: struct Point { x: i32, y: i32 }.
+type StructDecl struct {
+	Pos     Pos
+	Name    string
+	NamePos Pos
+	Fields  []StructField
+	End     Pos
 }

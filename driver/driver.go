@@ -38,8 +38,8 @@ func Run(file, src string) *Result {
 		LexParse: afterLex > 0 || afterParse > afterLex,
 	}
 	// C can be generated when there were no lex or parse errors and the file
-	// has something to run. Checker errors alone still allow a debug build.
-	res.CanBuild = !res.LexParse && (len(prog.Funcs) > 0 || len(prog.Stmts) > 0)
+	// has something to build. Checker errors alone still allow a debug build.
+	res.CanBuild = !res.LexParse && (len(prog.Structs) > 0 || len(prog.Funcs) > 0 || len(prog.Stmts) > 0)
 	if res.CanBuild {
 		res.C = codegen.Generate(prog)
 	}

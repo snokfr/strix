@@ -1,43 +1,43 @@
-error[E0301]: cannot reassign `x`: it is not declared `mut`
-  --> cases/errors_semantic.st:2:1
-   |
- 2 | x = 2
-   | ^ help: declare it as `let mut x: i32 = ...`
-   |
 error[E0302]: cannot give `ratio` a value of type `i32`; `ratio` has type `f64`
-  --> cases/errors_semantic.st:3:18
+  --> cases/errors_semantic.st:2:14
    |
- 3 | let ratio: f64 = x
-   |                  ^ help: convert the value with `f64(...)`
+ 2 | ratio: f64 = x
+   |              ^ help: convert the value with `f64(...)`
    |
 error[E0302]: cannot give `bad` a value of type `f64`; `bad` has type `i32`
-  --> cases/errors_semantic.st:4:16
+  --> cases/errors_semantic.st:3:12
    |
- 4 | let bad: i32 = 3.14
-   |                ^ help: convert the value with `i32(...)`
+ 3 | bad: i32 = 3.14
+   |            ^ help: convert the value with `i32(...)`
    |
 error[E0300]: undefined name `y`
-  --> cases/errors_semantic.st:5:16
+  --> cases/errors_semantic.st:4:16
    |
- 5 | print("value: {y}")
-   |                ^ help: declare it first: `let y: <type> = ...`
+ 4 | print("value: {y}")
+   |                ^ help: create it first with `y = ...`
    |
-error[E0303]: cannot give `total` a value of type `bool`; `total` has type `i32`
-  --> cases/errors_semantic.st:7:9
+error[E0303]: cannot store a value of type `bool` in `total`, which has type `i32`
+  --> cases/errors_semantic.st:6:9
    |
- 7 | total = true
+ 6 | total = true
    |         ^ help: the value must have type `i32`
    |
 error[E0320]: the condition of `if` must be `bool`, found `i32`
-  --> cases/errors_semantic.st:8:4
+  --> cases/errors_semantic.st:7:4
    |
- 8 | if total {
+ 7 | if total {
    |    ^ help: write a comparison, for example `x > 0`
    |
-error[E0235]: expected a string inside `print(...)`, found `greet`
-  --> cases/errors_semantic.st:11:7
+error[E0301]: cannot assign to `LIMIT`: it is a constant
+  --> cases/errors_semantic.st:11:1
    |
-11 | print(greet())
-   |       ^^^^^ help: write print("hello {x}")
+11 | LIMIT = 4
+   | ^^^^^ help: constants cannot change; use a new variable name, or declare it without `const`
+   |
+error[E0314]: cannot use `+` between `i32` and `f64`
+  --> cases/errors_semantic.st:13:8
+   |
+13 | points += 1.5
+   |        ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
    |
 error: found 7 errors in cases/errors_semantic.st

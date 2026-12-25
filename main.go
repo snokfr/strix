@@ -17,7 +17,10 @@ import (
 	"strix/driver"
 )
 
-const usage = `strixc - the Strix compiler (v0.1)
+// version is the Strix version. Keep it in step with codegen.Version.
+const version = "0.9.0"
+
+const usage = `strixc - the Strix compiler (v0.9)
 
 usage:
   strixc <file.st> [options]
@@ -26,6 +29,7 @@ options:
   -o <name>     name of the output binary (default: the file name without .st)
   --emit-c      print the generated C code and exit
   --tokens      print the token list and exit
+  --version     print the version and exit
   -h, --help    show this help
 `
 
@@ -38,13 +42,15 @@ func main() {
 // shown only when it is.
 func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer) int {
 	var input, out string
-	emitC, tokens, wantHelp := false, false, false
+	emitC, tokens, wantHelp, wantVersion := false, false, false, false
 
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-h" || a == "--help":
 			wantHelp = true
+		case a == "--version":
+			wantVersion = true
 		case a == "-o" || a == "--output":
 			if i+1 >= len(args) {
 				fmt.Fprintln(stderr, "error: `-o` needs a file name")
@@ -69,6 +75,10 @@ func run(args []string, stdin io.Reader, stdinTTY bool, stdout, stderr io.Writer
 		}
 	}
 
+	if wantVersion {
+		fmt.Fprintf(stdout, "strixc %s\n", version)
+		return 0
+	}
 	if wantHelp {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -175,7 +185,7 @@ func buildC(cCode, input, out string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	cmd := exec.Command(gcc, "-Wall", "-Wextra", "-O2", cPath, "-o", out)
+	cmd := exec.Command(gcc, "-Wall", "-Wextra", "-O2", cPath, "-o", out, "-lm")
 	var gccOut bytes.Buffer
 	cmd.Stdout = &gccOut
 	cmd.Stderr = &gccOut
