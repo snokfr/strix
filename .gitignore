@@ -1,0 +1,13 @@
+# Built compiler
+strixc
+strixc.exe
+
+# Generated output
+*.exe
+out/
+*.out.c
+a.out
+
+# Test and temp files
+*.tmp
+*.log
