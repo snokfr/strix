@@ -40,28 +40,40 @@ error[E0333]: cannot return a value of type `i32` from `badret`, which returns `
 24 |     return n
    |            ^ help: the value must have type `str`
    |
-error[E0257]: `elif` has no matching `if`
-  --> cases/errors_py.st:26:1
+error[E0258]: `else` is not lined up with its `if`
+  --> cases/errors_py.st:29:7
    |
-26 | elif flag:
+29 |       else:
+   |       ^^^^ help: line up `else` with column 5, or remove the spaces before it
+   |
+error[E0258]: `elif` is not lined up with its `if`
+  --> cases/errors_py.st:36:7
+   |
+36 |       elif a == 0:
+   |       ^^^^ help: line up `elif` with column 5, or remove the spaces before it
+   |
+error[E0257]: `elif` has no matching `if`
+  --> cases/errors_py.st:40:1
+   |
+40 | elif flag:
    | ^^^^ help: put `elif` right after the body of its `if`, lined up with `if`
    |
 error[E0256]: unexpected indent: a top-level statement must start at the first column
-  --> cases/errors_py.st:27:5
+  --> cases/errors_py.st:41:5
    |
-27 |     print("no if")
+41 |     print("no if")
    |     ^^^^^ help: remove the spaces before this line
    |
 error[E0256]: unexpected indent: a top-level statement must start at the first column
-  --> cases/errors_py.st:29:5
+  --> cases/errors_py.st:43:5
    |
-29 |     print("top level indent")
+43 |     print("top level indent")
    |     ^^^^^ help: remove the spaces before this line
    |
 error[E0352]: argument 1 of `conflict` has type `str`; expected `i32`
-  --> cases/errors_py.st:32:16
+  --> cases/errors_py.st:46:16
    |
-32 | print(conflict("two"))
+46 | print(conflict("two"))
    |                ^ help: the value must have type `i32`
    |
-error: found 11 errors in cases/errors_py.st
+error: found 13 errors in cases/errors_py.st

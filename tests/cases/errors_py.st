@@ -23,6 +23,20 @@ def badret(n):
         return "a"
     return n
 
+def misaligned(a: i32) -> i32:
+    if a > 0:
+        print("pos")
+      else:
+        print("neg")
+    return a
+
+def misaligned_elif(a: i32) -> i32:
+    if a > 0:
+        return 1
+      elif a == 0:
+        return 0
+    return 2
+
 elif flag:
     print("no if")
 
@@ -31,3 +45,4 @@ elif flag:
 print(conflict(1))
 print(conflict("two"))
 print(mixed_ret(1), badret(2))
+print(misaligned(3), misaligned_elif(0))

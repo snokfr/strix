@@ -51,6 +51,8 @@ static const char * pick(bool flag);
 static int32_t double_it(int32_t v);
 static int32_t quadratic(int32_t x);
 static int32_t biggest(int32_t a, int32_t b);
+static void show(int32_t a, int64_t b);
+static void show2(int64_t a, int32_t b);
 
 int main(void) {
     printf("%lld\n", (long long)(add(2, 3)));
@@ -64,6 +66,11 @@ int main(void) {
     nothing("done");
     printf("%s %s %s %s\n", (is_even(8) ? "true" : "false"), (is_odd(8) ? "true" : "false"), pick(true), pick(false));
     printf("%d %d %d\n", double_it(7), quadratic(3), biggest(9, 4));
+    int32_t n = 5;
+    show(1, big);
+    show(n, 2);
+    show2(big, 1);
+    show2(2, n);
     return 0;
 }
 
@@ -122,5 +129,13 @@ static int32_t quadratic(int32_t x) {
 
 static int32_t biggest(int32_t a, int32_t b) {
     return strix_max_i32(a, b);
+}
+
+static void show(int32_t a, int64_t b) {
+    printf("%d %lld\n", a, (long long)(b));
+}
+
+static void show2(int64_t a, int32_t b) {
+    printf("%lld %d\n", (long long)(a), b);
 }
 

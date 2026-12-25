@@ -382,9 +382,10 @@ error: found 3 errors in bad.st
 Nothing is built. The exit code is `1`. Fix the errors and compile again.
 
 Version 1.1 adds errors for the Python style: E0107 (tab in indentation),
-E0255/E0256/E0257 (missing or wrong indentation, `elif` without `if`), and
-E0355/E0357/E0358 (a function type that cannot be worked out). The full list
-with examples is in section 18 of [GUIDE.md](GUIDE.md).
+E0255/E0256/E0257/E0258 (missing or wrong indentation, `elif`/`else` without
+`if` or not lined up with it), and E0355/E0357/E0358 (a function type that
+cannot be worked out). The full list with examples is in section 18 of
+[GUIDE.md](GUIDE.md).
 
 ### Colors
 

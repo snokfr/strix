@@ -729,7 +729,8 @@ B
 ```
 
 - `elif cond:` means the same as `else if cond:`. An `elif` lines up with its
-  `if`.
+  `if`. An `else` or `elif` that is not lined up with its `if` is error E0258.
+  A nested `if` never takes the `else` of an `if` that is further left.
 - With `else if`, the body lines up with the `else` keyword, because the whole
   `else if` counts as one statement.
 - A body can be one line after the `:`: `if score >= 90: print("A")`.
@@ -745,7 +746,9 @@ Indentation rules:
 - A `:` must have a body below it, indented more than its keyword line (error
   E0255).
 - `if c > 3` with no `:` and no `{` is error E0220.
-- `elif` with no `if` before it is error E0257.
+- `elif` with no `if` before it is error E0257. A misplaced `else` that has
+  no `if` at its column is error E0258 ("`else` is not lined up with its
+  `if`").
 
 ---
 
@@ -1065,7 +1068,8 @@ Output:
   `def greet(name):` called as `greet("Ada")` makes `name` a `str`.
 - **Number literals** give `i32` by default. If a call passes an `i64` value,
   the parameter becomes `i64`; small integer literals in that same call fit
-  `i64` too, so `add(big, 1)` works when `big` is `i64`.
+  `i64` too, so `add(big, 1)` works when `big` is `i64`. A parameter that also
+  gets a real `i32` value in another call stays `i32`.
 - **The return type** of a `def` with no `-> type` comes from its `return`
   values. If the function has no `return` with a value, it returns nothing
   (void).
@@ -1858,6 +1862,8 @@ New error codes in v1.1 (Python style):
 | E0255 | a `:` has no indented body below it |
 | E0256 | unexpected indent: top-level code not at column 1, or a line that does not line up with its block |
 | E0257 | `elif` with no matching `if` |
+| E0258 | `else` or `elif` is not lined up with its `if`, or has no matching `if` |
+| E0258 | an `else` or `elif` is not lined up with its `if`, or has no matching `if` |
 | E0355 | a parameter gets two different types from its calls |
 | E0357 | a parameter type cannot be worked out (never called with a value) |
 | E0358 | the return type of a `def` cannot be worked out |
@@ -2218,9 +2224,11 @@ or, when `go` is on PATH:
 go test ./... -timeout 180s
 ```
 
-There are 34 golden cases: 26 clean programs and 8 error files. The clean cases
-include `py_def` (Python-style functions) and `infer` (type inference); the
-error files include `errors_py` and `errors_tab`.
+There are 35 golden cases: 27 clean programs and 8 error files. The clean cases
+include `py_def` (Python-style functions), `infer` (type inference), and
+`nested_if` (which `if` takes an `else` or `elif`); the error files include
+`errors_py` and `errors_tab`. `tests/infer_test.go` also checks a long chain of
+320 `def` functions.
 
 What is where:
 
@@ -2228,6 +2236,7 @@ What is where:
 |--------|---------------|
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
+| `tests/infer_test.go` | generates a 320-deep chain of `def` functions and checks that type inference reaches the top |
 | `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, and the build-anyway question |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |

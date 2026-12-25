@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -31,8 +33,13 @@ const (
 // TestConsoleColorsAndPrompt checks colors and the build-anyway prompt in a
 // real Windows console window (hidden while the test runs).
 func TestConsoleColorsAndPrompt(t *testing.T) {
+	if _, err := exec.LookPath("gcc"); err != nil {
+		t.Skip("gcc not found; the console test builds a debug binary")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
 	report := filepath.Join(t.TempDir(), "report.txt")
-	cmd := exec.Command(os.Args[0], "-test.run=^TestConsoleChild$", "-test.v")
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestConsoleChild$", "-test.v")
 	cmd.Env = append(os.Environ(),
 		consoleChildEnv+"=1",
 		consoleReportEnv+"="+report,
@@ -42,6 +49,9 @@ func TestConsoleColorsAndPrompt(t *testing.T) {
 	// 0x00000010 = CREATE_NEW_CONSOLE. HideWindow hides the new window.
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000010, HideWindow: true}
 	out, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		t.Fatalf("real-console child test did not finish in 90s (child process killed)\n%s", out)
+	}
 	if b, rerr := os.ReadFile(report); rerr == nil {
 		if txt := strings.TrimSpace(string(b)); strings.HasPrefix(txt, "SKIP:") {
 			t.Skip(txt)
@@ -97,10 +107,25 @@ func openConsoleScreen(f *os.File) (*consoleScreen, error) {
 	}, nil
 }
 
-// lines reads the visible rows of the console, trimming trailing spaces.
+// lines reads the rows of the console that hold the latest output (up to 40
+// rows above the cursor), trimming trailing spaces. Reading from the cursor
+// keeps the test working on a console window of any height.
 func (s *consoleScreen) lines() []screenLine {
 	var out []screenLine
-	for y := s.winTop; y <= s.winBottom; y++ {
+	first, last := s.winTop, s.winBottom
+	var info consoleScreenInfo
+	if r, _, _ := s.kernel.NewProc("GetConsoleScreenBufferInfo").Call(uintptr(s.h), uintptr(unsafe.Pointer(&info))); r != 0 {
+		s.width = int(info.size.X)
+		last = int(info.cursor.Y)
+		first = last - 40
+		if first < 0 {
+			first = 0
+		}
+		if first < int(info.window.Top) && last < int(info.window.Bottom) {
+			first = int(info.window.Top)
+		}
+	}
+	for y := first; y <= last; y++ {
 		buf := make([]uint16, s.width)
 		var n uint32
 		r, _, _ := s.kernel.NewProc("ReadConsoleOutputCharacterW").Call(

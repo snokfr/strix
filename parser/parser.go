@@ -390,9 +390,6 @@ func (p *Parser) parseSuite(owner string, headerCol int) *ast.BlockStmt {
 		if col > blockCol {
 			p.errorAt(p.cur(), "E0256", "unexpected indent: this line is more indented than the block",
 				fmt.Sprintf("line up this line with the start of the block (column %d)", blockCol))
-		} else if col < blockCol && col > headerCol {
-			p.errorAt(p.cur(), "E0256", "unexpected indent: this line does not line up with the block above",
-				fmt.Sprintf("line up this line with column %d, or remove the spaces to close the block", blockCol))
 		}
 		before := p.i
 		if st := p.parseStmt(); st != nil {
@@ -485,6 +482,11 @@ func (p *Parser) parseStmt() ast.Stmt {
 	case lexer.ELIF:
 		p.errorAt(t, "E0257", "`elif` has no matching `if`",
 			"put `elif` right after the body of its `if`, lined up with `if`")
+		p.recover()
+		return nil
+	case lexer.ELSE:
+		p.errorAt(t, "E0258", "`else` has no matching `if`",
+			"put `else` right after the body of its `if`, lined up with `if`")
 		p.recover()
 		return nil
 	case lexer.BREAK:
@@ -636,6 +638,10 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 		return nil
 	}
 	st.Cond = cond
+	// Remember which body style this `if` uses: a `{ ... }` body keeps the
+	// C rule (an `else` on the next line belongs to this `if`); an indented
+	// body uses the Python rule (the keyword must line up with the `if`).
+	braced := p.at(lexer.LBRACE)
 	then := p.parseSuite("`if`", headerCol)
 	if then == nil {
 		p.recover()
@@ -647,21 +653,41 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 	// so this is safe and lets `else` sit on its own line.
 	save := p.i
 	p.skipNewlines()
-	switch p.cur().Kind {
+	tok := p.cur()
+	if tok.Kind != lexer.ELSE && tok.Kind != lexer.ELIF {
+		p.i = save
+		return st
+	}
+	if tok.Pos.Col < headerCol {
+		// This keyword belongs to an outer `if` (or to a switch arm).
+		p.i = save
+		return st
+	}
+	if !braced && tok.Pos.Col > headerCol {
+		kw := "else"
+		if tok.Kind == lexer.ELIF {
+			kw = "elif"
+		}
+		p.errorAt(tok, "E0258", fmt.Sprintf("`%s` is not lined up with its `if`", kw),
+			fmt.Sprintf("line up `%s` with column %d, or remove the spaces before it", kw, headerCol))
+	}
+	switch tok.Kind {
 	case lexer.ELIF:
-		elifTok := p.next()
+		p.next()
+		elifTok := tok
 		// Keep Else a true nil when the inner `if` failed to parse.
 		if inner := p.parseIfAt(elifTok, elifTok.Pos.Col); inner != nil {
 			st.Else = inner
 		}
 	case lexer.ELSE:
-		elseTok := p.next()
+		p.next()
+		elseTok := tok
 		p.skipNewlines()
 		switch p.cur().Kind {
 		case lexer.IF:
-			innerIf := p.next()
+			p.next()
 			// `else if` counts as one statement, so the body lines up with `else`.
-			if inner := p.parseIfAt(innerIf, elseTok.Pos.Col); inner != nil {
+			if inner := p.parseIfAt(elseTok, elseTok.Pos.Col); inner != nil {
 				st.Else = inner
 			}
 		case lexer.COLON, lexer.LBRACE:
@@ -676,8 +702,6 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 				"write `else:` and indent the body, or `else { ... }`")
 			p.recover()
 		}
-	default:
-		p.i = save
 	}
 	return st
 }

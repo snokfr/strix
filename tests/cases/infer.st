@@ -49,6 +49,12 @@ def quadratic(x):
 def biggest(a, b):
     return max(a, b)
 
+def show(a, b):
+    print(a, b)
+
+def show2(a, b):
+    print(a, b)
+
 big: i64 = 3000000000
 print(add(big, 1), add(3000000000, 2))
 print(addf(1.5, 2.5))
@@ -59,3 +65,11 @@ print(average(1.5, 2.5), average(2.0, 4.0))
 nothing("done")
 print(is_even(8), is_odd(8), pick(true), pick(false))
 print(double_it(7), quadratic(3), biggest(9, 4))
+
+// A small literal next to an i64 value fits i64, but a parameter that also
+// gets a real i32 value stays i32.
+n = 5
+show(1, big)
+show(n, 2)
+show2(big, 1)
+show2(2, n)

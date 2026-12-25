@@ -211,7 +211,7 @@ func (p *Parser) parsePrimary() ast.Expr {
 		p.bad = true
 		return p.badExpr(t)
 
-	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN, lexer.DEF, lexer.SWITCH, lexer.CASE, lexer.STEP, lexer.ELIF:
+	case lexer.PRINT, lexer.STRUCT, lexer.CONST, lexer.FN, lexer.DEF, lexer.SWITCH, lexer.CASE, lexer.STEP, lexer.ELIF, lexer.ELSE:
 		p.errorAt(t, "E0207", fmt.Sprintf("expected a value, found keyword `%s`", t.Text),
 			"this word cannot be used as a value; check the spelling or pick another name")
 		p.bad = true

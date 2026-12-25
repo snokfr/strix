@@ -19,12 +19,13 @@ import (
 // filled in, and reports the real errors.
 
 type fnState struct {
-	fn       *ast.FnDecl
-	params   []ast.Type
-	paramLit []bool // the current param type came only from integer literals so far
-	conflict []bool // an inference error was already recorded for this param
-	ret      ast.Type
-	retLit   bool
+	fn        *ast.FnDecl
+	params    []ast.Type
+	paramLit  []bool // i32 that came only from integer literals so far
+	paramFlex []bool // i64 that came only from integer literals so far (can drop to i32)
+	conflict  []bool // an inference error was already recorded for this param
+	ret       ast.Type
+	retLit    bool
 	// sawValueRet is true when the function has a `return <value>`.
 	sawValueRet bool
 }
@@ -55,12 +56,14 @@ func (c *Checker) inferFuncTypes(prog *ast.Program) {
 			continue // duplicate or bad name: reported by collectFuncs
 		}
 		fs := &fnState{
-			fn:       fn,
-			params:   make([]ast.Type, len(fn.Params)),
-			paramLit: make([]bool, len(fn.Params)),
-			conflict: make([]bool, len(fn.Params)),
-			ret:      fn.RetType,
+			fn:        fn,
+			params:    make([]ast.Type, len(fn.Params)),
+			paramLit:  make([]bool, len(fn.Params)),
+			paramFlex: make([]bool, len(fn.Params)),
+			conflict:  make([]bool, len(fn.Params)),
+			ret:       fn.RetType,
 		}
+		c.inferred[fn] = true
 		if fn.InferRet {
 			fs.ret = ast.InvalidType
 		}
@@ -80,7 +83,15 @@ func (c *Checker) inferFuncTypes(prog *ast.Program) {
 		return
 	}
 
-	for iter := 0; iter < 200; iter++ {
+	// Each type slot can change only a few times (unknown -> literal-only ->
+	// real type, or literal-only i64 -> i64 or i32). Give the walk enough
+	// rounds for long call chains: every round can resolve one more link.
+	slots := 0
+	for _, fs := range in.list {
+		slots += len(fs.params) + 1
+	}
+	maxRounds := 4*slots + 20
+	for iter := 0; iter < maxRounds; iter++ {
 		in.changed = false
 		// Top-level statements first: their calls often give the first clue.
 		top := map[string]ast.Type{}
@@ -148,7 +159,10 @@ func (in *inferer) block(b *ast.BlockStmt, env map[string]ast.Type, fs *fnState)
 }
 
 // unifyParam records the type of one argument passed to an untyped parameter.
-func (in *inferer) unifyParam(fs *fnState, i int, arg ast.Type, lit bool) {
+// lit is true for an integer literal (small or big). anyI64 is true when the
+// call has an i64 argument: a small literal then fits i64 too, but only while
+// the parameter is not already a real i32.
+func (in *inferer) unifyParam(fs *fnState, i int, arg ast.Type, lit, anyI64 bool) {
 	if arg.Kind == ast.TypeInvalid || fs.conflict[i] {
 		return
 	}
@@ -157,40 +171,64 @@ func (in *inferer) unifyParam(fs *fnState, i int, arg ast.Type, lit bool) {
 	}
 	cur := fs.params[i]
 	curLit := fs.paramLit[i]
-	set := func(t ast.Type, fromLit bool) {
+	curFlex := fs.paramFlex[i]
+	set := func(t ast.Type, fromLit, flex bool) {
 		if fs.params[i] != t {
 			fs.params[i] = t
 			in.changed = true
 		}
 		fs.paramLit[i] = fromLit
+		fs.paramFlex[i] = flex
 	}
 	if cur.Kind == ast.TypeInvalid {
-		if lit && arg.Kind == ast.TypeI32 {
-			set(ast.I32Type, true)
-		} else if lit && arg.Kind == ast.TypeI64 {
-			set(ast.I64Type, true)
-		} else {
-			set(arg, false)
+		switch {
+		case lit && arg.Kind == ast.TypeI32 && anyI64:
+			set(ast.I64Type, false, true) // small literal in an i64 call
+		case lit && arg.Kind == ast.TypeI32:
+			set(ast.I32Type, true, false)
+		default:
+			set(arg, false, false)
 		}
 		return
 	}
-	if lit {
+	if lit && arg.Kind == ast.TypeI32 {
+		// Small integer literal: fits i32 and adapts to i64.
 		switch {
-		case arg.Kind == ast.TypeI32 && (cur.Kind == ast.TypeI32 || cur.Kind == ast.TypeI64):
-			return // an integer literal fits i32 and adapts to i64
-		case arg.Kind == ast.TypeI64 && cur.Kind == ast.TypeI64:
+		case cur.Kind == ast.TypeI32 && curLit && anyI64:
+			set(ast.I64Type, false, true) // literal-only param follows the i64 call
 			return
-		case arg.Kind == ast.TypeI64 && cur.Kind == ast.TypeI32 && curLit:
-			set(ast.I64Type, false)
+		case cur.Kind == ast.TypeI32 || cur.Kind == ast.TypeI64:
+			return
+		}
+	} else if lit && arg.Kind == ast.TypeI64 {
+		// Big integer literal: must be i64.
+		switch {
+		case cur.Kind == ast.TypeI64:
+			if curFlex {
+				set(ast.I64Type, false, false) // a big literal settles it as i64
+			}
+			return
+		case cur.Kind == ast.TypeI32 && curLit:
+			set(ast.I64Type, false, false)
 			return
 		}
 	} else {
-		if cur.Equal(arg) {
-			fs.paramLit[i] = false
+		// A real value.
+		switch {
+		case cur.Equal(arg):
+			if curLit {
+				fs.paramLit[i] = false
+			}
+			fs.paramFlex[i] = false
 			return
-		}
-		if cur.Kind == ast.TypeI32 && curLit && arg.Kind == ast.TypeI64 {
-			set(ast.I64Type, false)
+		case cur.Kind == ast.TypeI32 && arg.Kind == ast.TypeI64 && (curLit || curFlex):
+			set(ast.I64Type, false, false)
+			return
+		case cur.Kind == ast.TypeI32 && curLit && arg.Kind == ast.TypeI32:
+			set(ast.I32Type, false, false)
+			return
+		case curFlex && arg.Kind == ast.TypeI32:
+			set(ast.I32Type, false, false) // a real i32 value: drop to i32
 			return
 		}
 	}
@@ -566,12 +604,7 @@ func (in *inferer) typeOf(e ast.Expr, env map[string]ast.Type) ast.Type {
 				if i >= len(fs.params) {
 					continue
 				}
-				at := argTypes[i]
-				lit := isIntLitLike(x.Args[i])
-				if anyI64 && lit && at.Kind == ast.TypeI32 {
-					at = ast.I64Type
-				}
-				in.unifyParam(fs, i, at, lit)
+				in.unifyParam(fs, i, argTypes[i], isIntLitLike(x.Args[i]), anyI64)
 			}
 			ret := fs.ret
 			if ret.Kind == ast.TypeInvalid || ret.Kind == ast.TypeVoid {

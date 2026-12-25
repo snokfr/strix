@@ -86,6 +86,7 @@ type Checker struct {
 	structs    map[string]*structInfo
 	structList []*structInfo
 	funcs      map[string]*ast.FnDecl
+	inferred   map[*ast.FnDecl]bool // functions that went through type inference
 	scope      *scope
 	inFn       *ast.FnDecl
 	loopDepth  int
@@ -94,9 +95,10 @@ type Checker struct {
 // Check runs all semantic checks on prog.
 func Check(errs *diag.List, prog *ast.Program) {
 	c := &Checker{
-		errs:    errs,
-		structs: map[string]*structInfo{},
-		funcs:   map[string]*ast.FnDecl{},
+		errs:     errs,
+		structs:  map[string]*structInfo{},
+		funcs:    map[string]*ast.FnDecl{},
+		inferred: map[*ast.FnDecl]bool{},
 	}
 	c.collectStructs(prog)
 	c.resolveStructFields()
@@ -298,15 +300,21 @@ func (c *Checker) collectFuncs(prog *ast.Program) {
 func (c *Checker) checkFn(fn *ast.FnDecl) {
 	// Resolve the signature first, so calls inside the body see real types.
 	sig := make([]ast.Type, len(fn.Params))
+	unresolved := 0
 	for i := range fn.Params {
 		p := &fn.Params[i]
 		if p.Type.Kind == ast.TypeInvalid {
-			// No type note, and no call gave a clear type.
-			c.errAt(p.NamePos, len([]rune(p.Name)), "E0357",
-				fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`", p.Name, fn.Name),
-				fmt.Sprintf("call `%s` with a value in your code, or write `%s: i32`", fn.Name, p.Name))
+			// No type note, and no call gave a clear type. Skip the error for
+			// functions that inference skipped (duplicate or bad name: the
+			// cause was reported already).
+			if c.inferred[fn] {
+				c.errAt(p.NamePos, len([]rune(p.Name)), "E0357",
+					fmt.Sprintf("cannot tell the type of parameter `%s` of `%s`", p.Name, fn.Name),
+					fmt.Sprintf("call `%s` with a value in your code, or write `%s: i32`", fn.Name, p.Name))
+			}
 			p.Type = ast.InvalidType
 			sig[i] = ast.InvalidType
+			unresolved++
 			continue
 		}
 		pt, ok := c.resolveType(p.Type, p.TypePos, 0)
@@ -321,12 +329,6 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 		}
 		p.Type = pt
 		sig[i] = pt
-	}
-	if fn.RetType.Kind == ast.TypeInvalid && fn.InferRet {
-		// `return` values exist, but none had a clear type.
-		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0358",
-			fmt.Sprintf("cannot tell the return type of `%s`", fn.Name),
-			fmt.Sprintf("add a return type: `def %s(...) -> i32:`, or return values of a clear type", fn.Name))
 	}
 	if fn.RetType.Kind != ast.TypeInvalid && fn.RetType.Kind != ast.TypeVoid {
 		rt, ok := c.resolveType(fn.RetType, fn.RetPos, 0)
@@ -352,11 +354,20 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 				"give each parameter a different name")
 		}
 	}
+	errsBeforeBody := c.errs.Len()
 	c.checkStmts(fn.Body.Stmts)
 	if fn.RetType.Kind != ast.TypeVoid && fn.RetType.Kind != ast.TypeInvalid && !alwaysReturns(fn.Body) {
 		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0410",
 			fmt.Sprintf("missing return: function `%s` returns `%s` but can reach the end without returning", fn.Name, fn.RetType),
 			fmt.Sprintf("add `return <value>` at the end of `%s`", fn.Name))
+	}
+	// A `def` whose return values had no clear type. Do not repeat it when a
+	// parameter is unresolved or the body already has errors: those explain it.
+	if fn.InferRet && fn.RetType.Kind == ast.TypeInvalid && c.inferred[fn] &&
+		unresolved == 0 && c.errs.Len() == errsBeforeBody {
+		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0358",
+			fmt.Sprintf("cannot tell the return type of `%s`", fn.Name),
+			fmt.Sprintf("add a return type: `def %s(...) -> i32:`, or return values of a clear type", fn.Name))
 	}
 	c.pop()
 	c.inFn = nil
