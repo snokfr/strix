@@ -23,5 +23,5 @@ for i in 0..limit {
 }
 
 pi = 3.14159
-ok = pi > 3.0 && f64(limit) == 5.0
+ok = pi > 3.0 && limit == 5
 print("pi is {pi}, ok = {ok}")

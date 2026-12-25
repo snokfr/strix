@@ -4,14 +4,14 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v1.1** (`strixc --version` prints `strixc 1.1.1`).
+Current version: **v1.1.2** (`strixc --version` prints `strixc 1.1.2`).
 
 ## Features
 
 - **Python-style functions since v1.1:** `fn fib(n):` with an indented body
   and no type notes. Strix works out the parameter types from the calls and the
   return type from the `return` values. You can still write the types when you
-  want: `fn avg(a: f64, b: f64) -> f64:`. The classic
+  want, like `fn add(a: i32, b: i32) -> i32:`. The classic
   `fn fib(n: i32) -> i32 { ... }` style still works. There is one function
   keyword: `fn`. (`def` is not Strix; it gives a hint to write `fn`.)
 - **Indented blocks and `elif` since v1.1:** `if` / `elif` / `else`, `while`,
@@ -19,9 +19,9 @@ Current version: **v1.1** (`strixc --version` prints `strixc 1.1.1`).
   (`if n < 0: return "negative"`), or the classic `{ ... }`. Both styles can be
   mixed in one program.
 - **Variables without keywords:** `x = 5`, change it with `x += 1`. Types are
-  picked from the value. Add a type when you want: `price: f64 = 10.0`.
-  Constants use `const`. Types: `i32`, `i64`, `f64`, `bool`, `str`, arrays,
-  structs.
+  picked from the value: whole numbers (`i32`, `i64`), decimal numbers like
+  `2.5`, text (`str`), `true`/`false`, arrays, structs. Add a type note when you
+  want: `price: i32 = 10`. Constants use `const`.
 - **Functions and structs:** `fn` (with or without type notes), `return`,
   recursion, structs with named fields, nested structs.
 - **Control flow:** `if` / `elif` / `else if` / `else`, `while`,
@@ -38,7 +38,7 @@ Current version: **v1.1** (`strixc --version` prints `strixc 1.1.1`).
   array`, and `x in items` / `part in text`.
 - **Built-in math:** `abs`, `min`, `max`, `sqrt`, `pow`, `floor`, `ceil`,
   `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`.
-- **Keyboard input:** `read_line()`, `read_int()`, `read_f64()`.
+- **Keyboard input:** `read_line()`, `read_int()`.
 - **`print`:** `print("x = {x}")`, `print(value)`, and `print(a, b, ...)` with
   one space between values.
 - **All errors at once,** with the source line, `^` marks, and a `help:` note.

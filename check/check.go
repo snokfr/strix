@@ -780,7 +780,7 @@ func (c *Checker) checkSwitch(s *ast.SwitchStmt) {
 	vt, vok := c.checkValue(s.Value)
 	if vok && !vt.IsPrimitive() {
 		c.errAt(s.Value.ExprPos(), 1, "E0342",
-			fmt.Sprintf("`switch` works on `i32`, `i64`, `f64`, `bool`, and `str`, not on `%s`", vt),
+			fmt.Sprintf("`switch` works on whole numbers, decimal numbers, `bool`, and `str`, not on `%s`", vt),
 			"use `if` / `else if`, or switch on a field")
 		vok = false
 	}
@@ -953,7 +953,7 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 			if !t.IsNumber() {
 				c.errAt(x.Pos, 1, "E0311",
 					fmt.Sprintf("cannot use `-` on a value of type `%s`", t),
-					"unary `-` works on `i32`, `i64`, and `f64`")
+					"unary `-` works on numbers")
 				return ast.InvalidType, false
 			}
 			return t, true
@@ -1010,7 +1010,7 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 		if !t.IsNumber() {
 			c.errAt(x.Pos, 1+len([]rune(x.Type.String())), "E0318",
 				fmt.Sprintf("cannot convert a value of type `%s` to `%s`", t, x.Type),
-				"`i32(x)`, `i64(x)`, and `f64(x)` work on numbers")
+				"`i32(x)` and `i64(x)` work on numbers")
 			return ast.InvalidType, false
 		}
 		return x.Type, true
@@ -1257,7 +1257,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 		if !t.IsNumber() {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
 				fmt.Sprintf("`abs` works on numbers, found `%s`", t),
-				"`abs(x)` works on `i32`, `i64`, and `f64`")
+				"`abs(x)` works on a number (whole or decimal)")
 			return ast.InvalidType, false
 		}
 		return t, true
@@ -1265,8 +1265,8 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 		t := argTypes[0]
 		if t.Kind != ast.TypeF64 {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
-				fmt.Sprintf("`%s` needs an `f64` value, found `%s`", b.name, t),
-				fmt.Sprintf("convert it first: `%s(f64(x))`", b.name))
+				fmt.Sprintf("`%s` needs a decimal number, found `%s`", b.name, t),
+				"write the value with a decimal point, like `2.0`")
 			return ast.InvalidType, false
 		}
 		return ast.F64Type, true
@@ -1274,8 +1274,8 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 		for i := 0; i < 2; i++ {
 			if argTypes[i].Kind != ast.TypeF64 {
 				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
-					fmt.Sprintf("`pow` needs `f64` values, found `%s` for argument %d", argTypes[i], i+1),
-					"convert first: `pow(f64(a), f64(b))`")
+					fmt.Sprintf("`pow` needs decimal numbers, found `%s` for argument %d", argTypes[i], i+1),
+					"write both values with a decimal point, like `pow(2.0, 3.0)`")
 				return ast.InvalidType, false
 			}
 		}
@@ -1343,7 +1343,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			}
 			c.errAt(badArg.ExprPos(), 1, "E0353",
 				fmt.Sprintf("`%s` works on numbers, found `%s`", b.name, bad),
-				fmt.Sprintf("`%s(a, b)` works on `i32`, `i64`, and `f64`", b.name))
+				fmt.Sprintf("`%s(a, b)` works on two numbers of the same type", b.name))
 			return ast.InvalidType, false
 		}
 		if a.Kind != bb.Kind {
@@ -1499,13 +1499,13 @@ func (c *Checker) checkArith(pos diag.Pos, op string, lt, rt ast.Type) (ast.Type
 	if !lt.IsNumber() {
 		c.errAt(pos, 1, "E0313",
 			fmt.Sprintf("cannot use `%s` with a value of type `%s`", op, lt),
-			fmt.Sprintf("`%s` works on numbers: `i32`, `i64`, or `f64`", op))
+			fmt.Sprintf("`%s` works on numbers (whole or decimal)", op))
 		return ast.InvalidType, false
 	}
 	if !rt.IsNumber() {
 		c.errAt(pos, 1, "E0313",
 			fmt.Sprintf("cannot use `%s` with a value of type `%s`", op, rt),
-			fmt.Sprintf("`%s` works on numbers: `i32`, `i64`, or `f64`", op))
+			fmt.Sprintf("`%s` works on numbers (whole or decimal)", op))
 		return ast.InvalidType, false
 	}
 	if lt.Kind != rt.Kind {
@@ -1530,12 +1530,19 @@ func wasWere(n int) string {
 	return "were"
 }
 
-// valueHint suggests a fix when a value has the wrong type.
+// valueHint suggests a fix when a value has the wrong type. Decimal numbers
+// have no name in hints: the user only needs to write a decimal, like `2.5`.
 func valueHint(got, want ast.Type) string {
 	if got.IsNumber() && want.IsNumber() {
+		if want.Kind == ast.TypeF64 {
+			return "write a decimal number, like `2.5`"
+		}
 		return fmt.Sprintf("convert the value with `%s(...)`", want)
 	}
 	if got.Kind == ast.TypeArray && want.Kind == ast.TypeArray && want.Elem != nil {
+		if want.Elem.Kind == ast.TypeF64 {
+			return "the array items must all be decimal numbers, like `2.5`"
+		}
 		return fmt.Sprintf("the array items must have type `%s`", want.Elem)
 	}
 	return fmt.Sprintf("the value must have type `%s`", want)
@@ -1544,7 +1551,10 @@ func valueHint(got, want ast.Type) string {
 // castHint suggests how to make two number types match.
 func castHint(a, b ast.Type) string {
 	if a.IsNumber() && b.IsNumber() {
-		return "both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`"
+		if a.Kind == ast.TypeF64 || b.Kind == ast.TypeF64 {
+			return "both sides must be the same kind of number: two whole numbers, or two decimal numbers (write `2.0`)"
+		}
+		return "both sides must have the same type: convert one side with `i32(x)` or `i64(x)`"
 	}
 	return "both sides must have the same type"
 }

@@ -19,7 +19,7 @@ import (
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "1.1.1"
+const version = "1.1.2"
 
 const usage = `strixc - the Strix compiler (v1.1)
 

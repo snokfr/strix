@@ -1,4 +1,4 @@
-// Numbers: i32, i64, f64, hex literals, casts, built-ins, and precedence.
+// Numbers: whole and decimal numbers, hex literals, casts, built-ins, and precedence.
 a = 0xFF
 b = 10
 print("{a} + {b} = {a + b}")
@@ -6,7 +6,7 @@ print("{a} / {b} = {a / b}")
 print("{a} % {b} = {a % b}")
 
 x = 2.5
-y = f64(b) * 0.5
+y = x * 0.5
 print("x * y = {x * y}")
 print("as i32: {i32(x * y)}")
 print("parentheses: {(a + b) * 2}")

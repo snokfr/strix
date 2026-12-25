@@ -46,7 +46,7 @@ func TestCLIUsage(t *testing.T) {
 	if code, out, _ := runCLI(t, "--help"); code != 0 || !strings.Contains(out, "usage:") || !strings.Contains(out, "v1.1") {
 		t.Errorf("--help: code=%d out=%q", code, out)
 	}
-	if code, out, _ := runCLI(t, "--version"); code != 0 || strings.TrimSpace(out) != "strixc 1.1.1" {
+	if code, out, _ := runCLI(t, "--version"); code != 0 || strings.TrimSpace(out) != "strixc 1.1.2" {
 		t.Errorf("--version: code=%d out=%q", code, out)
 	}
 	if code, _, _ := runCLI(t); code != 2 {

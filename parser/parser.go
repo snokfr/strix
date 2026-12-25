@@ -189,7 +189,8 @@ func (p *Parser) parseType() (ast.Type, bool) {
 		return ast.NamedType(t.Text), true
 	}
 	p.errorAt(t, "E0206", fmt.Sprintf("expected a type, found %s", t.Describe()),
-		"types are `i32`, `i64`, `f64`, `bool`, `str`, `[T]`, or a struct name")
+		"types are `i32`, `i64`, `bool`, `str`, `[T]`, or a struct name")
+	// Decimal numbers need no type note, so `f64` is not listed here.
 	return ast.InvalidType, false
 }
 

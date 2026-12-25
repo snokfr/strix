@@ -261,7 +261,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--keep-c` | also save the C as `<output>.c` (for example `hello.c`) |
 | `--emit-c` | print the C on the screen and stop. gcc is not called |
 | `--tokens` | print the tokens (words and symbols) and stop. For compiler work |
-| `--version` | print `strixc 1.1.1` |
+| `--version` | print `strixc 1.1.2` |
 | `-h`, `--help` | print the help text |
 
 Rules:
@@ -349,7 +349,7 @@ File `bad.st`:
 
 ```strix
 x = 5
-print(x + 1.0)
+print(x + "text")
 total = 0
 total = true
 print("value: {y}")
@@ -358,11 +358,11 @@ print("value: {y}")
 `strixc bad.st` prints:
 
 ```text
-error[E0314]: cannot use `+` between `i32` and `f64`
+error[E0314]: cannot use `+` between `i32` and `str`
  --> bad.st:2:9
   |
-2 | print(x + 1.0)
-  |         ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
+2 | print(x + "text")
+  |         ^ help: `+` joins two `str` values; to mix text and numbers, write a string with `{...}`, like `"x = {x}"`, or use `str(x)`
   |
 error[E0303]: cannot store a value of type `bool` in `total`, which has type `i32`
  --> bad.st:4:9
@@ -522,7 +522,7 @@ strixc --version
 ```
 
 ```text
-strixc 1.1.1
+strixc 1.1.2
 ```
 
 ---
@@ -572,7 +572,7 @@ LOOK INSIDE
   strixc hello.st --keep-c          keep hello.c next to hello.exe
   strixc hello.st --emit-c          print the C on screen, no build
   strixc hello.st --tokens          print the tokens, no build
-  strixc --version                  strixc 1.1.1
+  strixc --version                  strixc 1.1.2
   strixc --help                     show all flags
 
 WHAT STRIXC DOES

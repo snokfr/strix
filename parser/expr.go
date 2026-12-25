@@ -145,7 +145,7 @@ func (p *Parser) parsePrimary() ast.Expr {
 		p.next()
 		v, err := strconv.ParseFloat(t.Text, 64)
 		if err != nil {
-			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is not a valid `f64`", t.Text),
+			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is not a valid decimal number", t.Text),
 				"write a float like `3.14`")
 			p.bad = true
 			return p.badExpr(t)

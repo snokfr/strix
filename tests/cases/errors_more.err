@@ -4,7 +4,7 @@ error[E0343]: `case` value has type `str`, but the `switch` value has type `i32`
  8 |     case "a" { print("no") }
    |          ^ help: the value must have type `i32`
    |
-error[E0342]: `switch` works on `i32`, `i64`, `f64`, `bool`, and `str`, not on `[i32; 2]`
+error[E0342]: `switch` works on whole numbers, decimal numbers, `bool`, and `str`, not on `[i32; 2]`
   --> cases/errors_more.st:11:8
    |
 11 | switch arr {
@@ -82,17 +82,17 @@ error[E0353]: `repeat` needs a `str` and an `i32` count, found `str` and `str`
 28 | print(repeat("a", "b"))
    |       ^^^^^^ help: write `repeat("ab", 3)`
    |
-error[E0353]: `pow` needs `f64` values, found `i32` for argument 1
+error[E0353]: `pow` needs decimal numbers, found `i32` for argument 1
   --> cases/errors_more.st:29:11
    |
 29 | print(pow(1, 2.0))
-   |           ^ help: convert first: `pow(f64(a), f64(b))`
+   |           ^ help: write both values with a decimal point, like `pow(2.0, 3.0)`
    |
-error[E0353]: `floor` needs an `f64` value, found `i32`
+error[E0353]: `floor` needs a decimal number, found `i32`
   --> cases/errors_more.st:30:13
    |
 30 | print(floor(1))
-   |             ^ help: convert it first: `floor(f64(x))`
+   |             ^ help: write the value with a decimal point, like `2.0`
    |
 error[E0353]: `str` turns numbers, `bool`, and `str` into text, found `[i32; 2]`
   --> cases/errors_more.st:31:11

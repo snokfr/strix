@@ -2,7 +2,7 @@ error[E0302]: cannot give `ratio` a value of type `i32`; `ratio` has type `f64`
   --> cases/errors_semantic.st:2:14
    |
  2 | ratio: f64 = x
-   |              ^ help: convert the value with `f64(...)`
+   |              ^ help: write a decimal number, like `2.5`
    |
 error[E0302]: cannot give `bad` a value of type `f64`; `bad` has type `i32`
   --> cases/errors_semantic.st:3:12
@@ -38,6 +38,6 @@ error[E0314]: cannot use `+` between `i32` and `f64`
   --> cases/errors_semantic.st:13:8
    |
 13 | points += 1.5
-   |        ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
+   |        ^ help: both sides must be the same kind of number: two whole numbers, or two decimal numbers (write `2.0`)
    |
 error: found 7 errors in cases/errors_semantic.st

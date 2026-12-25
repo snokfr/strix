@@ -70,7 +70,6 @@ the numbers have a meaning:
 |--------|---------|--------|-------|----------------|
 | `i32`  | `i` = integer (a whole number) | 32 bits of space | whole numbers from -2147483648 to 2147483647 | `0`, `5`, `-20` |
 | `i64`  | `i` = integer (a whole number) | 64 bits of space | much bigger whole numbers, up to 9223372036854775807 | `5000000000` |
-| `f64`  | `f` = floating point (a number with a decimal part) | 64 bits of space | decimal numbers, like C `double` | `3.14`, `-0.5` |
 | `bool` | "boolean" | no number | `true` or `false` | `true`, `false` |
 | `str`  | "string" | no number | text in quotes | `"hello"` |
 
@@ -79,8 +78,10 @@ the numbers have a meaning:
 - `i32` is the normal whole number type. Most counts and indexes are `i32`.
 - `i64` is for very big whole numbers. A number that is too big for `i32`
   becomes `i64` by itself.
-- `f64` holds decimal numbers. `print` shows an `f64` with up to about 6
-  digits by default (for example `3.14159`).
+- Decimal numbers like `3.14` have their own type, but you never write its
+  name in normal code. Just write the number with a decimal point. `print`
+  shows a decimal number with up to about 6 digits by default (for example
+  `3.14159`).
 - `bool` and `str` have no numbers in their names.
 
 ### The whole function
@@ -182,7 +183,7 @@ Strix picks the type from the value you write:
 | You write        | Type  | Meaning                 |
 |------------------|-------|-------------------------|
 | `n = 5`          | `i32` | whole number            |
-| `pi = 3.14`      | `f64` | number with a decimal   |
+| `pi = 3.14`      | decimal | number with a decimal part |
 | `name = "strix"` | `str` | text                    |
 | `ok = true`      | `bool`| `true` or `false`       |
 
@@ -191,13 +192,13 @@ n = 5
 pi = 3.14
 name = "strix"
 ok = true
-print("{n} is i32, {pi} is f64, {name} is str, {ok} is bool")
+print(n, pi, name, ok)
 ```
 
 Output:
 
 ```text
-5 is i32, 3.14 is f64, strix is str, true is bool
+5 3.14 strix true
 ```
 
 **Changing a variable.** Write the name again:
@@ -234,7 +235,7 @@ error: found 1 error in retype.st
 **Setting the type by hand.** Put `: type` after the name:
 
 ```strix
-price: f64 = 10.0
+price: i32 = 10
 age: i32 = 30
 print(price)
 print(age)
@@ -246,6 +247,9 @@ Output:
 10
 30
 ```
+
+Decimal numbers need no type note: `price = 10.0` is enough. Strix knows a
+number with a decimal point is a decimal number.
 
 **There is no `let`, no `mut`, and no `def`.** If you write them, the compiler
 reminds you what to write instead. (`def` gets the same E0250 error code with
@@ -338,48 +342,46 @@ Output:
 |-----------|--------------|-----------------------------------------|
 | `i32`     | `int32_t`    | whole number, about -2 billion to +2 billion |
 | `i64`     | `int64_t`    | much bigger whole number                |
-| `f64`     | `double`     | number with a decimal point             |
 | `bool`    | `bool`       | `true` or `false`                       |
 | `str`     | `const char *` | text                                  |
 | `[T]`     | C array      | list of values of type `T`              |
 | `struct`  | C struct     | a group of named fields                 |
 
-**Types do not mix by themselves.** `i32 + f64` is an error:
+A decimal number like `2.5` has its own type too. You never write its name in
+normal code: just write the number with a decimal point.
+
+**Whole numbers and decimal numbers do not mix by themselves.** `2.5 + 1` is
+an error. Use two numbers of the same kind: two decimal numbers (`2.5 + 1.0`)
+or two whole numbers (`2 + 1`).
 
 ```strix
-x = 5
-print(x + 1.0)
+print(2.5 + 1.0)
 ```
+
+Output:
 
 ```text
-error[E0314]: cannot use `+` between `i32` and `f64`
- --> mix.st:2:9
-  |
-2 | print(x + 1.0)
-  |         ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
-  |
-error: found 1 error in mix.st
+3.5
 ```
 
-**Casts change the type.** Write `f64(x)`, `i32(x)`, or `i64(x)`:
+**Casts change a whole number's size, or cut off a decimal part.** Write
+`i32(x)` or `i64(x)`:
 
 ```strix
-x = 5
-print(f64(x) + 1.0)
-y = f64(x) + 1.0
-print(i32(y))
+print(i32(3.9))
 print(i64(7) * 1000000000)
 ```
 
 Output:
 
 ```text
-6
-6
+3
 7000000000
 ```
 
-`i32(y)` cuts off the decimal part. `i32(6.0)` is `6`.
+`i32(x)` cuts off the decimal part: `i32(3.9)` is `3` and `i32(6.0)` is `6`.
+`i64(7)` makes a small whole number an `i64` value, so
+`i64(7) * 1000000000` fits.
 
 ---
 
@@ -582,8 +584,8 @@ Hello, Ada! Next year you are 37.
 33
 ```
 
-Inside `{...}` you can put any expression that gives an `i32`, `i64`, `f64`,
-`bool`, or `str` value. `bool` values show as `true` and `false`.
+Inside `{...}` you can put any expression that gives a number, `bool`, or
+`str` value. `bool` values show as `true` and `false`.
 
 - `print("text {x}")` fills in the parts and prints the text.
 - `msg = "hello {name}"` builds a real `str` value that you can keep and use.
@@ -1086,7 +1088,7 @@ Output:
   two functions can call each other (`is_even` calls `is_odd`, `is_odd` calls
   `is_even`). A top-level call may come before the `fn` it calls.
 - **Type notes are optional.** You can write them when you want:
-  `fn avg(a: f64, b: f64) -> f64:`.
+  `fn add(a: i32, b: i32) -> i32:`.
 
 If a type cannot be worked out, the compiler tells you:
 
@@ -1097,13 +1099,13 @@ If a type cannot be worked out, the compiler tells you:
 | E0333 | a `return` value has a different type from the other returns | return values of one type, or add `-> type` |
 | E0358 | the function returns a value, but its type cannot be worked out | add a return type: `fn f(n: i32) -> i32:` |
 
-Here are type notes, a one-line body, a void function, a `str` parameter, and
-an `i64` value:
+Here are a one-line body, a function for decimal numbers, a void function, a
+`str` parameter, and an `i64` value:
 
 ```strix
 fn double(x): return x * 2
 
-fn avg(a: f64, b: f64) -> f64:
+fn avg(a, b):
     return (a + b) / 2.0
 
 fn greet(name):
@@ -1132,6 +1134,9 @@ hi ada
   sit right after the `:`.
 - `greet` has no `return` with a value, so it returns nothing.
 - `add` takes `i64` because one call passes the `i64` value `big`.
+- `avg` works on decimal numbers because it divides by `2.0`.
+- Type notes are optional: `fn add(a: i64, b: i64) -> i64:` is `add` with its
+  types written in.
 
 ### The classic `fn` form
 
@@ -1369,16 +1374,17 @@ Built-in functions come with Strix. You do not declare them.
 
 | Call          | Works on               | Gives back          | Example              |
 |---------------|------------------------|---------------------|----------------------|
-| `abs(x)`      | `i32`, `i64`, `f64`    | the value without a minus sign | `abs(-5)` is `5` |
-| `min(a, b)`   | `i32`, `i64`, `f64`    | the smaller value   | `min(3, 8)` is `3`   |
-| `max(a, b)`   | `i32`, `i64`, `f64`    | the bigger value    | `max(3, 8)` is `8`   |
+| `abs(x)`      | any number (whole or decimal) | the value without a minus sign | `abs(-5)` is `5` |
+| `min(a, b)`   | two numbers of the same type | the smaller value   | `min(3, 8)` is `3`   |
+| `max(a, b)`   | two numbers of the same type | the bigger value    | `max(3, 8)` is `8`   |
 
 Both values of `min` and `max` must have the same type. An integer literal
 next to an `i64` value becomes `i64` too.
 
-### Math with `f64`
+### Math with decimal numbers
 
-These take `f64` values and give back an `f64` value:
+These take decimal numbers and give back a decimal number. Write the number
+with a decimal point: `sqrt(16.0)`, not `sqrt(16)`.
 
 | Call          | Gives back                        | Example                      |
 |---------------|-----------------------------------|------------------------------|
@@ -1413,15 +1419,15 @@ Output:
 5 2.5 3 8
 ```
 
-These functions need an `f64` value. Write `sqrt(f64(x))` to use an `i32`
-value. `abs`, `min`, and `max` also work on `i32` and `i64` (top of this
-section).
+These functions need decimal numbers: write the value with a decimal point,
+like `sqrt(16.0)` or `pow(2.0, 10.0)`. `abs`, `min`, and `max` also work on
+whole numbers (top of this section).
 
 ### Text: `str`, `len`, and string functions
 
 | Call                   | Gives back | Example |
 |------------------------|------------|---------|
-| `str(x)`               | text for an `i32`, `i64`, `f64`, `bool`, or `str` value | `str(42)` is `"42"`, `str(true)` is `"true"` |
+| `str(x)`               | text for a number, `bool`, or `str` value | `str(42)` is `"42"`, `str(true)` is `"true"` |
 | `len(x)`               | the length of a `str` or array (`i32`) | `len("hello")` is `5` |
 | `upper(s)`             | a new `str` in capitals            | `upper("abc")` is `"ABC"` |
 | `lower(s)`             | a new `str` in small letters       | `lower("ABC")` is `"abc"` |
@@ -1467,8 +1473,8 @@ true true true false
 
 Good to know:
 
-- `str(x)` on an `f64` uses the same short form as `print` (for example
-  `str(3.5)` is `"3.5"`). `str(true)` is `"true"`.
+- `str(x)` on a decimal number uses the same short form as `print` (for
+  example `str(3.5)` is `"3.5"`). `str(true)` is `"true"`.
 - The string functions make new strings. They do not change the old one, and
   the memory is not freed.
 - For `index_of`, the first character is at position `0`. `-1` means "not
@@ -1476,18 +1482,16 @@ Good to know:
 - `part in text` does the same as `contains(text, part)`. `x in words` checks
   array items. See section 15.
 
-### Input from the keyboard: `read_line`, `read_int`, `read_f64`
+### Input from the keyboard: `read_line`, `read_int`
 
 | Call          | Gives back |
 |---------------|------------|
 | `read_line()` | one line from the keyboard input, as `str`, without the new line |
 | `read_int()`  | one line, read as a whole number (`i32`) |
-| `read_f64()`  | one line, read as a decimal number (`f64`) |
 
 Each call reads one line. When the input is at the end (no more data),
-`read_line()` gives `""`, `read_int()` gives `0`, and `read_f64()` gives `0.0`.
-If the line has no number in it, `read_int()` gives `0` and `read_f64()` gives
-`0.0`.
+`read_line()` gives `""` and `read_int()` gives `0`. If the line has no number
+in it, `read_int()` gives `0`.
 
 ```strix
 print("What is your name?")
@@ -1585,7 +1589,7 @@ weekday weekend unknown
 - The `{ ... }` style in the examples above still works, and the two styles can
   be mixed.
 
-`switch` works on `i32`, `i64`, `f64`, `bool`, and `str` values:
+`switch` works on whole numbers, decimal numbers, `bool`, and `str` values:
 
 ```strix
 name = "Ada"
@@ -1603,8 +1607,7 @@ hello Ada
 ```
 
 The switch value is computed one time. A case value can be any expression of
-the same type (usually a number or text you write). For `f64` values, cases
-compare with `==` (exact value).
+the same type (usually a number or text you write).
 
 **Inside a function:** a `switch` with `else` where every arm returns counts
 as always returning:
@@ -1696,7 +1699,7 @@ green is in the list
 ```
 
 - `in` gives a `bool` value. Use it in `if`, in `print`, or in any expression.
-- It works on arrays of `i32`, `i64`, `f64`, `bool`, and `str`.
+- It works on arrays of `i32`, `i64`, `bool`, and `str`.
 - It works with an array literal: `5 in [5, 6]`.
 - `in` has the same precedence as `<`. To negate it, write `!("cat" in text)`.
 - Arrays of structs do not work with `in` yet (E0315). Check a field in a
@@ -1710,7 +1713,7 @@ green is in the list
 ## 16. Bitwise operators
 
 Bitwise operators work on the bits of `i32` and `i64` values. They are not for
-`f64` or `bool`.
+decimal numbers or `bool`.
 
 | Operator | Name        | Example    | Result | Why |
 |----------|-------------|------------|--------|-----|
@@ -1802,7 +1805,7 @@ Example file `errors.st`:
 
 ```strix
 x = 5
-print(x + 1.0)
+print(x + "text")
 total = 0
 total = true
 print("value: {y}")
@@ -1811,11 +1814,11 @@ print("value: {y}")
 The compiler prints:
 
 ```text
-error[E0314]: cannot use `+` between `i32` and `f64`
+error[E0314]: cannot use `+` between `i32` and `str`
  --> errors.st:2:9
   |
-2 | print(x + 1.0)
-  |         ^ help: both sides must have the same type: convert one side with `f64(x)`, `i32(x)`, or `i64(x)`
+2 | print(x + "text")
+  |         ^ help: `+` joins two `str` values; to mix text and numbers, write a string with `{...}`, like `"x = {x}"`, or use `str(x)`
   |
 error[E0303]: cannot store a value of type `bool` in `total`, which has type `i32`
  --> errors.st:4:9
@@ -1910,34 +1913,34 @@ exit code of your program.
 ## 19. A complete example program
 
 This program uses structs, arrays, functions, a `for ... in` loop, string
-interpolation, `if`/`else`, and `f64` math.
+interpolation, and `if`/`else`.
 
 ```strix
 // A small report: arrays, structs, functions, loops, and strings.
 struct Item {
     name: str
-    price: f64
+    price: i32
     count: i32
 }
 
-fn item_total(item: Item) -> f64 {
-    return item.price * f64(item.count)
+fn item_total(item: Item) -> i32 {
+    return item.price * item.count
 }
 
 items = [
-    Item { name: "pen", price: 1.5, count: 3 },
-    Item { name: "book", price: 12.0, count: 1 },
-    Item { name: "bag", price: 25.5, count: 2 },
+    Item { name: "pen", price: 2, count: 3 },
+    Item { name: "book", price: 12, count: 1 },
+    Item { name: "bag", price: 26, count: 2 },
 ]
 
-grand = 0.0
+grand = 0
 for item in items {
     total = item_total(item)
     grand += total
     print("{item.name}: {item.count} x {item.price} = {total}")
 }
 print("grand total: {grand}")
-if grand > 50.0 {
+if grand > 50 {
     print("big order")
 } else {
     print("small order")
@@ -1947,10 +1950,10 @@ if grand > 50.0 {
 Output:
 
 ```text
-pen: 3 x 1.5 = 4.5
+pen: 3 x 2 = 6
 book: 1 x 12 = 12
-bag: 2 x 25.5 = 51
-grand total: 67.5
+bag: 2 x 26 = 52
+grand total: 70
 big order
 ```
 
@@ -1960,7 +1963,7 @@ big order
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
-| A `fn` parameter whose type is only clear from the operations inside the body, with no calls to show it | Call the function with a value, or write the type: `fn f(n: f64):` |
+| A `fn` parameter whose type is only clear from the operations inside the body, with no calls to show it | Call the function with a value, or write the type: `fn f(n: i64):` |
 | Tabs for indentation | Use spaces (4 for each level) |
 | Array function parameters and returns | Pass single values, or use a struct |
 | Copying a whole array with `b = a` | Write the items out: `b = [a[0], a[1]]` |
@@ -1976,7 +1979,7 @@ big order
 | `not in`, `case 1..5`, `++`, `--` | Write `!(x in items)`, an `if` chain, and `x += 1` |
 | `/* block comments */` | Use `//` on each line |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, ...) | Fine for small programs |
-| `u32`, `u64`, `f32` types | Use `i32`, `i64`, `f64` |
+| Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Several `.st` files in one program | Keep the program in one file |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results |
 
@@ -2177,7 +2180,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 1.1.1` |
+| `--version` | print `strixc 1.1.2` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
