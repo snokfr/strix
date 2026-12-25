@@ -1,12 +1,12 @@
-// Python-style functions: `def`, indented bodies, and no type notes.
-def fib(n):
+// Python-style functions: `fn`, indented bodies, and no type notes.
+fn fib(n):
     if n < 2:
         return n
     return fib(n - 1) + fib(n - 2)
 
-def double(x): return x * 2
+fn double(x): return x * 2
 
-def classify(n):
+fn classify(n):
     if n < 0: return "negative"
     elif n == 0:
         return "zero"
@@ -17,18 +17,18 @@ def classify(n):
     else:
         return "large"
 
-def sum_to(limit):
+fn sum_to(limit):
     total = 0
     for i in 1..=limit:
         total += i
     return total
 
-def count_down(n):
+fn count_down(n):
     while n > 0:
         print("count", n)
         n -= 1
 
-def day_kind(day):
+fn day_kind(day):
     switch day:
         case 1, 2, 3, 4, 5:
             return "weekday"
@@ -38,10 +38,10 @@ def day_kind(day):
         else:
             return "unknown"
 
-def greet(name):
+fn greet(name):
     print("Hello, {name}!")
 
-def explicit(a: i32, b: i32) -> i32:
+fn explicit(a: i32, b: i32) -> i32:
     return a * b
 
 for i in 0..=8:

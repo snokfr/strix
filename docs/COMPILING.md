@@ -261,7 +261,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--keep-c` | also save the C as `<output>.c` (for example `hello.c`) |
 | `--emit-c` | print the C on the screen and stop. gcc is not called |
 | `--tokens` | print the tokens (words and symbols) and stop. For compiler work |
-| `--version` | print `strixc 1.1.0` |
+| `--version` | print `strixc 1.1.1` |
 | `-h`, `--help` | print the help text |
 
 Rules:
@@ -382,10 +382,10 @@ error: found 3 errors in bad.st
 Nothing is built. The exit code is `1`. Fix the errors and compile again.
 
 Version 1.1 adds errors for the Python style: E0107 (tab in indentation),
-E0255/E0256/E0257/E0258 (missing or wrong indentation, `elif`/`else` without
-`if` or not lined up with it), and E0355/E0357/E0358 (a function type that
-cannot be worked out). The full list with examples is in section 18 of
-[GUIDE.md](GUIDE.md).
+E0250 (`def` was used: write `fn`), E0255/E0256/E0257/E0258 (missing or wrong
+indentation, `elif`/`else` without `if` or not lined up with it), and
+E0355/E0357/E0358 (a function type that cannot be worked out). The full list
+with examples is in section 18 of [GUIDE.md](GUIDE.md).
 
 ### Colors
 
@@ -522,7 +522,7 @@ strixc --version
 ```
 
 ```text
-strixc 1.1.0
+strixc 1.1.1
 ```
 
 ---
@@ -572,7 +572,7 @@ LOOK INSIDE
   strixc hello.st --keep-c          keep hello.c next to hello.exe
   strixc hello.st --emit-c          print the C on screen, no build
   strixc hello.st --tokens          print the tokens, no build
-  strixc --version                  strixc 1.1.0
+  strixc --version                  strixc 1.1.1
   strixc --help                     show all flags
 
 WHAT STRIXC DOES

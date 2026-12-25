@@ -107,6 +107,7 @@ type Token struct {
 
 // keywords maps fixed words to their token kind.
 // `let` and `mut` are NOT keywords: variables are Python-style now.
+// `def` is kept only so the parser can hint that functions use `fn`.
 var keywords = map[string]Kind{
 	"fn":       FN,
 	"def":      DEF,

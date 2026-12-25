@@ -257,10 +257,16 @@ func (p *Parser) parseStruct() *ast.StructDecl {
 	return st
 }
 
-// parseFn parses `fn name(a: i32) -> i32 { ... }` and the Python-style
-// `def name(a, b):` with an indented body and no type notes.
+// parseFn parses `fn name(a: i32) -> i32 { ... }`, `fn name(a, b):` with an
+// indented body and no type notes, and `fn name(a, b): return a + b`.
+// `def` is not Strix: it gets a hint to use `fn`, then parses the same way so
+// no other errors follow.
 func (p *Parser) parseFn() *ast.FnDecl {
-	fnTok := p.next() // fn or def
+	fnTok := p.next() // fn, or def (reported below)
+	if fnTok.Kind == lexer.DEF {
+		p.errorAt(fnTok, "E0250", "`def` is not Strix; functions use `fn`",
+			"write `fn name(...)` instead of `def name(...)`")
+	}
 	name, ok := p.expect(lexer.IDENT, "E0202", fmt.Sprintf("expected a function name after `%s`", fnTok.Text),
 		fmt.Sprintf("write `%s name(...)`", fnTok.Text))
 	if !ok {
@@ -269,7 +275,7 @@ func (p *Parser) parseFn() *ast.FnDecl {
 	}
 	fn := &ast.FnDecl{Pos: fnTok.Pos, Name: name.Text, NamePos: name.Pos, RetType: ast.VoidType}
 	if _, ok := p.expect(lexer.LPAREN, "E0203", fmt.Sprintf("expected `(` after the function name `%s`", fn.Name),
-		"write parameters like `fn add(a: i32, b: i32) -> i32 { ... }` or `def add(a, b):`"); !ok {
+		"write parameters like `fn add(a, b):` or `fn add(a: i32) -> i32 { ... }`"); !ok {
 		p.recover()
 		return nil
 	}
@@ -314,15 +320,16 @@ func (p *Parser) parseFn() *ast.FnDecl {
 		}
 		fn.RetType = typ
 		fn.RetPos = retTok.Pos
-	} else if fnTok.Kind == lexer.DEF {
-		// Python style: no return type note, so it comes from the return values.
+	} else {
+		// No return type note: it comes from the return values. A function
+		// with no `return <value>` returns nothing (void).
 		fn.RetType = ast.InvalidType
 		fn.InferRet = true
 	}
 	if !p.at(lexer.LBRACE) && !p.at(lexer.COLON) {
 		t := p.cur()
 		p.errorAt(t, "E0255", fmt.Sprintf("expected `:` and an indented body for function `%s`, or `{`, found %s", fn.Name, t.Describe()),
-			"write `def fib(n):` and indent the body, or put the body inside `{ }`")
+			"write `fn fib(n):` and indent the body, or put the body inside `{ }`")
 		p.recover()
 		return nil
 	}
@@ -411,10 +418,10 @@ func (p *Parser) parseBlock() *ast.BlockStmt {
 	block := &ast.BlockStmt{Pos: lbrace.Pos}
 	p.skipNewlines()
 	for !p.at(lexer.RBRACE) && !p.at(lexer.EOF) {
-		if p.at(lexer.FN) || p.at(lexer.DEF) {
+		if p.at(lexer.FN) {
 			t := p.cur()
 			p.errorAt(t, "E0221", "functions must be declared at the top level",
-				fmt.Sprintf("move this `%s` out of the block, to the top of the file", t.Text))
+				"move this `fn` out of the block, to the top of the file")
 			p.recover()
 			p.skipNewlines()
 			continue
@@ -474,9 +481,14 @@ func (p *Parser) parseStmt() ast.Stmt {
 		return p.parseFor()
 	case lexer.SWITCH:
 		return p.parseSwitch()
-	case lexer.FN, lexer.DEF:
+	case lexer.FN:
 		p.errorAt(t, "E0221", "functions must be declared at the top level",
-			fmt.Sprintf("move this `%s` out of the block, to the top of the file", t.Text))
+			"move this `fn` out of the block, to the top of the file")
+		p.recover()
+		return nil
+	case lexer.DEF:
+		p.errorAt(t, "E0250", "`def` is not Strix; functions use `fn`",
+			"write `fn name(...)` instead of `def name(...)`")
 		p.recover()
 		return nil
 	case lexer.ELIF:

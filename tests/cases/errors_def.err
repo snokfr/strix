@@ -1,0 +1,7 @@
+error[E0250]: `def` is not Strix; functions use `fn`
+ --> cases/errors_def.st:1:1
+  |
+1 | def add(a, b):
+  | ^^^ help: write `fn name(...)` instead of `def name(...)`
+  |
+error: found 1 error in cases/errors_def.st

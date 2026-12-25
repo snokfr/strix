@@ -13,18 +13,18 @@ Source files use the `.st` extension.
 
 - **Compiler host language:** Go 1.27.5 (`C:\Program Files\Go\bin\go.exe`)
 - **Backend:** Transpile `.st` to readable C, then compile with `gcc` 15.2.0 (MinGW-w64) and `-lm`.
-- **Current version:** `v1.1` (`strixc --version` prints `strixc 1.1.0`; C header says v1.1)
+- **Current version:** `v1.1` (`strixc --version` prints `strixc 1.1.1`; C header says v1.1)
 - **Repository:** `main` branch, public GitHub repo `https://github.com/snokfr/strix`
 - **User docs:**
   - `README.md` — short front page with quick start and links.
-  - `docs/GUIDE.md` — full language guide (v1.1). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names", and has a Python-style `def` functions section. Every example was compiled and run.
+  - `docs/GUIDE.md` — full language guide (v1.1). Starts with "Reading `fn fib(n: i32) -> i32 {`" and "The letters and numbers in type names", and has a Python-style `fn` functions section. Every example was compiled and run.
   - `docs/COMPILING.md` — the compile guide: how `strixc` calls gcc, flow diagram, flags, `run`, `--keep-c`, `--emit-c`, errors, recipes, troubleshooting, cheat sheet.
   - `build.cmd` — one-step Windows build of `strixc.exe`.
 - **What works now (v1.1):**
   - Python-style variables: `x = 1` (type inferred), `x: i32 = 1` (explicit type), `x = 2` / `x += 1` (change), `const PI = 3.14`. No `let`, no `mut`.
   - Types: `i32`, `i64`, `f64`, `bool`, `str`, fixed-size arrays `[T]`, structs.
-  - Python-style functions: `def name(params):` with an indented body (or one statement after `:`, or `{ ... }`). No type notes needed: parameter types come from the calls, and a `def` return type comes from its `return` values (no value returns → void). Annotations still allowed (`def avg(a: f64, b: f64) -> f64:`). Untyped params also work in `fn`; `fn` keeps no-`->` = void. Inference errors: E0355 (param called with two types), E0357 (param type unknown), E0358 (return type unknown). Old `fn name(a: i32, b: i32) -> i32 { ... }` unchanged.
-  - Indented suites: `if`/`elif`/`else`/`while`/`for`/`switch`/`def` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. `elif cond:` = `else if` (`else if` body lines up with `else`). `switch value:` + indented `case ...:` / `else:` arms. Spaces only for indentation (tab → E0107); top-level at column 1 (E0256); bad indent E0255/E0256; stray `elif` E0257; `else`/`elif` not lined up with its `if` E0258 (column-checked binding: a nested `if` never takes an outer `else`).
+  - Functions use only `fn` (the original keyword). Python style: `fn name(params):` with an indented body (or one statement after `:`, or `{ ... }`). No type notes needed: parameter types come from the calls, and a `fn` with no `->` takes its return type from its `return` values (no value returns → void). Annotations still allowed (`fn avg(a: f64, b: f64) -> f64:`). Classic `fn name(a: i32, b: i32) -> i32 { ... }` unchanged. `def` is NOT Strix: it gives one error E0250 ("`def` is not Strix; functions use `fn`") and still parses the rest of the function so no other errors follow. Inference errors: E0355 (param called with two types), E0357 (param type unknown), E0358 (return type unknown).
+  - Indented suites: `if`/`elif`/`else`/`while`/`for`/`switch`/`fn` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. `elif cond:` = `else if` (`else if` body lines up with `else`). `switch value:` + indented `case ...:` / `else:` arms. Spaces only for indentation (tab → E0107); top-level at column 1 (E0256); bad indent E0255/E0256; stray `elif` E0257; `else`/`elif` not lined up with its `if` E0258 (column-checked binding: a nested `if` never takes an outer `else`).
   - `if` / `elif` / `else if` / `else`, `while`, `for i in a..b`, `for i in a..=b`, `for ... step n` (positive or negative, sign checked at run time), `for item in array`.
   - `switch value { case 1, 2 { ... } else { ... } }` or `switch value:` with indented `case 1, 2:` / `else:` arms, on `i32`, `i64`, `f64`, `bool`, `str`. No fallthrough. Cases may list several values (any expressions).
   - `break`, `continue` (only inside loops; a `break` in a switch case leaves the enclosing loop, since cases do not fall through).
@@ -39,7 +39,7 @@ Source files use the `.st` extension.
   - All errors collected and shown together with file, line, column, source line, `^` marks, `help:` note, count. Colors in a real terminal (Windows consoles get VT processing turned on by `colorSupported`). Build-anyway prompt `[y/N]` for checker-only errors. Colors and prompt are tested in a REAL hidden Windows console (`console_windows_test.go`).
   - CLI: `strixc file.st`, `-o`, `--keep-c` (saves `<out>.c`), `--emit-c`, `--tokens`, `strixc run file.st` (compile in temp and run at once, forwards stdin/stdout and exit code), `--version`, `--help`.
   - `strixc` always writes the C to a temp folder, calls gcc (`-Wall -Wextra -O2 <temp>/out.c -o out -lm`), and deletes the temp folder. `--keep-c` saves a copy; `--emit-c` prints C only.
-  - Tests: 35 golden cases (27 clean compiled+run warning-free, 8 error files), CLI tests (incl. `run`, `--keep-c`, piped output has no colors), prompt tests, real-console color+prompt test (`console_windows_test.go`), deep-inference test (`tests/infer_test.go`), lexer and diag tests.
+  - Tests: 36 golden cases (27 clean compiled+run warning-free, 9 error files), CLI tests (incl. `run`, `--keep-c`, piped output has no colors), prompt tests, real-console color+prompt test (`console_windows_test.go`), deep-inference test (`tests/infer_test.go`), lexer and diag tests.
 - **Next step:** see Roadmap. Nothing is in progress.
 
 ### Confirmed decisions
@@ -87,15 +87,16 @@ v1.0 decisions (user request, 2026-12-25):
 v1.1 decisions (user request, 2026-12-25: simpler Python-style input/types/return, test colors and build-anyway prompt):
 | # | Decision |
 |---|----------|
-| 48 | New keywords `def` and `elif`. `def name(params):` + indented body is the Python-style function. Types may be left out. Annotations still accepted. `fn` keeps its old meaning (no `->` = void); untyped params in `fn` infer from calls too. A `def` with no `->` infers its return type from its `return` values; no value return → void. |
-| 49 | Suites: `def`, `if`, `elif`, `else`, `while`, `for`, `switch`/`case` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. Indentation is measured with token columns (spaces only). `elif` = `else if`; for `else if`, the body lines up with `else` (the whole `else if` is one statement). `switch v:` + indented `case ...:` / `else:` arms added; the brace form still works. |
-| 50 | Indentation errors: lexer E0107 tab in indentation (help: use spaces, 4 per level); parser E0255 missing indented body after `:`; parser E0256 unexpected indent (top-level col > 1, or line more indented than the block, help shows the block column); E0257 `elif` with no `if`; E0258 `else`/`elif` not lined up with its `if` or no matching `if`; E0220 changed to `expected ':' and an indented body for 'if', or '{', found ...`; `def`/`fn` inside a block is E0221. |
-| 51 | Type inference (`check/infer.go`): a light walk repeats over the whole program (stops when no type changes; round limit `4*slots + 20` so long call chains resolve) before the normal check, then writes the results into the AST (`FnDecl.Params[i].Type`, `FnDecl.RetType`). Untyped param: type of the call arguments; all small int literal calls → i32 (`paramLit`); a big literal (> maxI32) → i64; if any argument in a call is i64, small integer literals in that same call also count as i64 (`add(big, 1)`), but a small literal in an i64 call becomes a *flexible* i64 (`paramFlex`) only while the parameter is unknown or literal-only: a later real i32 value drops it back to i32 (`show(1, big)` + `show(n, 2)` → a i32, b i64), and a big literal settles it as i64; a real i32 param never follows a literal sibling; literal-only i32 promotes to i64 when a later call passes i64; two real types → E0355 at the parameter; still unknown → E0357 at the parameter in `checkFn` (only for functions inference ran on). Inferred return (`def` only): first typed return value sets the type; literal i32 return promotes to i64 when another return is i64; a conflicting return keeps the first type and the checker reports the wrong return with E0333; no value return → void; returns exist but type unknown → E0358 at the end of `checkFn`, only when all params resolved and the body added no errors. Recursion, mutual recursion and 300+ call chains converge. Top-level calls before the `def` work. |
+| 48 | (Changed by decision 57: `def` is removed; only `fn` is used.) New keyword `elif`. `fn name(params):` + indented body is the Python-style function. Types may be left out. Annotations still accepted. A `fn` with no `->` infers its return type from its `return` values; no value return → void. Untyped params infer from calls. |
+| 49 | Suites: `fn`, `if`, `elif`, `else`, `while`, `for`, `switch`/`case` accept `{ ... }`, `:` + indented block, or `:` + one statement on the same line. Indentation is measured with token columns (spaces only). `elif` = `else if`; for `else if`, the body lines up with `else` (the whole `else if` is one statement). `switch v:` + indented `case ...:` / `else:` arms added; the brace form still works. |
+| 50 | Indentation errors: lexer E0107 tab in indentation (help: use spaces, 4 per level); parser E0255 missing indented body after `:`; parser E0256 unexpected indent (top-level col > 1, or line more indented than the block, help shows the block column); E0257 `elif` with no `if`; E0258 `else`/`elif` not lined up with its `if` or no matching `if`; E0220 changed to `expected ':' and an indented body for 'if', or '{', found ...`; `fn` inside a block is E0221; a `def` statement gets the E0250 hint. |
+| 51 | Type inference (`check/infer.go`): a light walk repeats over the whole program (stops when no type changes; round limit `4*slots + 20` so long call chains resolve) before the normal check, then writes the results into the AST (`FnDecl.Params[i].Type`, `FnDecl.RetType`). Untyped param: type of the call arguments; all small int literal calls → i32 (`paramLit`); a big literal (> maxI32) → i64; if any argument in a call is i64, small integer literals in that same call also count as i64 (`add(big, 1)`), but a small literal in an i64 call becomes a *flexible* i64 (`paramFlex`) only while the parameter is unknown or literal-only: a later real i32 value drops it back to i32 (`show(1, big)` + `show(n, 2)` → a i32, b i64), and a big literal settles it as i64; a real i32 param never follows a literal sibling; literal-only i32 promotes to i64 when a later call passes i64; two real types → E0355 at the parameter; still unknown → E0357 at the parameter in `checkFn` (only for functions inference ran on). Inferred return (any `fn` with no `-> type`, decision 57): first typed return value sets the type; literal i32 return promotes to i64 when another return is i64; a conflicting return keeps the first type and the checker reports the wrong return with E0333; no value return → void; returns exist but type unknown → E0358 at the end of `checkFn`, only when all params resolved and the body added no errors. Recursion, mutual recursion and 300+ call chains converge. Top-level calls before the `fn` work. |
 | 52 | `resolveType` keeps `t.Len` for an array type when > 0 (inferred array types carry their length; annotations have 0 and take the length from the value). Array params/returns are still E0413/E0414. |
 | 53 | Checker cascade guards: `checkBinaryTypes` returns InvalidType silently when either side has InvalidType; `checkReturn` skips E0333 when the value type is InvalidType. Unknown inferred types no longer print errors that say `invalid`. |
 | 54 | Windows colors: `colorSupported(f)` in `tty_windows.go` turns on `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING` (0x1 | 0x4) with `SetConsoleMode` (kernel32 proc; `syscall` has no wrapper) for a real console; `printErrors` uses `colorSupported` instead of `isTerminal`. `tty_unix.go` has `colorSupported` = `isTerminal`. Real-console test `console_windows_test.go`: the parent test starts a copy of the test exe with `CREATE_NEW_CONSOLE` + `HideWindow` (hidden console; `AllocConsole` fails with Access denied when `go test` runs from Git Bash), the child opens `CONOUT$`, runs `run(...)` with `n` then `y`, reads the screen buffer (`ReadConsoleOutputCharacterW` / `ReadConsoleOutputAttribute`) and checks the exact cell colors (red error code, bold message, cyan `-->`, blue line numbers/`|`, red carets, green `help:`, red summary word, plain rest), no raw escape text, prompt text, and never/always build + debug program output. `screen.clear()` wipes the screen between runs. |
 | 55 | Version `1.1.0`; usage says v1.1; codegen header v1.1; all `tests/cases/*.c` goldens updated (only the header line changed). New example `examples/python_style.st`. New golden cases: `py_def`, `infer` (with `.c` goldens), `errors_py`, `errors_tab`; `errors_parse.err` regenerated (new E0220 text + top-level E0256). |
-| 56 | Audit fixes (post-audit pass). `parseIfAt` remembers whether the then-body was `{ ... }` (`braced`): a keyword with column < headerCol always belongs to an outer `if`/switch arm, so it is left alone; an indented body attaches `else`/`elif` only when the column equals headerCol and reports E0258 when it is larger (then parses it); a braced body keeps the C rule for columns >= headerCol. Stray `else` in a statement position is E0258 "`else` has no matching `if`". `parseSuite` no longer has the unreachable dedent branch. Inference adds `paramFlex` (see decision 51), a slot-derived round limit, and `Checker.inferred` so skipped duplicates/builtin clashes get no E0357/E0358; E0358 is emitted at the end of `checkFn` only when `unresolved == 0` and the body added no errors. `console_windows_test.go` skips when gcc is missing, runs the child with a 90s timeout, and reads the 40 rows above the cursor instead of only the visible window. New case `nested_if`, new `tests/infer_test.go` (320-deep chain), `infer.st` + `errors_py.st` extended, docs/AGENT updated (E0258, flex rule). |
+| 56 | Audit fixes (post-audit pass). `parseIfAt` remembers whether the then-body was `{ ... }` (`braced`): a keyword with column < headerCol always belongs to an outer `if`/switch arm, so it is left alone; an indented body attaches `else`/`elif` only when the column equals headerCol and reports E0258 when it is larger (then parses it); a braced body keeps the C rule for columns >= headerCol. Stray `else` in a statement position is E0258 "`else` has no matching `if`". `parseSuite` no longer has the unreachable dead dedent branch. Inference adds `paramFlex` (see decision 51), a slot-derived round limit, and `Checker.inferred` so skipped duplicates/builtin clashes get no E0357/E0358; E0358 is emitted at the end of `checkFn` only when `unresolved == 0` and the body added no errors. `console_windows_test.go` skips when gcc is missing, runs the child with a 90s timeout, and reads the 40 rows above the cursor instead of only the visible window. New case `nested_if`, new `tests/infer_test.go` (320-deep chain), `infer.st` + `errors_py.st` extended, docs/AGENT updated (E0258, flex rule). |
+| 57 | User request (2026-12-25): keep `fn` because it is the original keyword; do not use `def`. `def` is removed as a function keyword. The lexer still has a `DEF` token only so the parser can give one clear error: E0250 "`def` is not Strix; functions use `fn`" with help "write `fn name(...)` instead of `def name(...)`"; `parseFn` reports it and still parses the rest of the function (body, params) so no follow-up errors appear. `fn` now covers both styles: `fn fib(n):` + indented body (or one line, or `{ ... }`) and the classic `fn fib(n: i32) -> i32 { ... }`. A `fn` with no `-> type` now infers its return type from its `return` values (no value return → void), same rules as decision 51 used to describe for `def`; `-> type` is still accepted. `fn` inside a block is E0221; `def` inside a block gets the E0250 hint. Version `1.1.1`; test case `py_def` renamed to `py_fn`; new error case `errors_def`; all goldens regenerated; `examples/python_style.st`, docs/README/GUIDE/COMPILING and AGENT use `fn`; docs say `def` gives E0250. |
 
 ### Open questions (asked 2026-12-25, waiting for answers)
 - **Q1. Functions in v0.1?** Addressed: functions exist.
@@ -132,11 +133,11 @@ strix/
 ├── AGENT.md               # Project memory (this file)
 ├── .gitignore             # Ignores strixc, *.exe, temp files
 ├── docs/
-│   ├── GUIDE.md           # full v1.1 user guide (~2300 lines): syntax, def/inference, examples, build system
+│   ├── GUIDE.md           # full v1.1 user guide (~2300 lines): syntax, `fn` styles/inference, examples, build system
 │   ├── COMPILING.md       # compile guide: how strixc calls gcc, flags, recipes, troubleshooting
 │   └── plan-v0.1.md       # old v0.1 plan (historical)
 ├── lexer/
-│   ├── token.go           # Kind, Token, keyword table (def/elif/switch/case/step added; let/mut are NOT keywords)
+│   ├── token.go           # Kind, Token, keyword table (fn/elif/switch/case/step; DEF token only for the E0250 `def` hint; let/mut are NOT keywords)
 │   ├── lexer.go           # Lex / LexAt; raw STRING text; operators & | ^ ~ << >> and compound forms; atLineStart + E0107 tab in indentation
 │   └── lexer_test.go
 ├── ast/
@@ -144,11 +145,11 @@ strix/
 │   ├── expr.go            # expression nodes; StringLitExpr{Value, Parts, HasInterp}
 │   └── stmt.go            # statement nodes incl. SwitchStmt/SwitchCase, ForRangeStmt.Step
 ├── parser/
-│   ├── parser.go          # statements, parseSuite (brace / indented / one-line) for fn/def/if/elif/else/while/for/switch, switch arms, print args, structs, interpolation
+│   ├── parser.go          # statements, parseSuite (brace / indented / one-line) for fn/if/elif/else/while/for/switch, `def` hint E0250, switch arms, print args, structs, interpolation
 │   └── expr.go            # Pratt expressions (C precedence), postfix, array/struct literals, casts, `in`
 ├── check/
 │   ├── check.go           # all semantic checks, collects every error; builtins table; isIntLitLike; checkFn writes E0357/E0358 for unresolved inference
-│   └── infer.go           # inferFuncTypes: fixed-point type inference for untyped params and `def` return types (before checkFn)
+│   └── infer.go           # inferFuncTypes: fixed-point type inference for untyped params and return types of `fn` with no `->` (before checkFn)
 ├── diag/
 │   ├── diag.go            # Pos, Diag, List, Format, Summary
 │   └── diag_test.go
@@ -160,21 +161,21 @@ strix/
 │                          # break_continue, switch, step, bitwise, word_tools, guess (interactive), python_style
 └── tests/
     ├── e2e_test.go        # per tests/cases/*.st: golden C, compile+run (-lm), or golden errors
-    ├── infer_test.go      # generated 320-deep def chain: inference must resolve every return type
-    └── cases/             # 35 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
+    ├── infer_test.go      # generated 320-deep `fn` chain: inference must resolve every return type
+    └── cases/             # 36 cases: hello, arith, control, fib, print_fmt, break_continue, ranges,
                            # arrays, structs, strings, strings2, builtins, math2, numbers64, compound,
                            # constants, shadow, switch, step, bitwise, in_op, input, scope_fn, range_eval,
-                           # py_def, infer, nested_if
+                           # py_fn, infer, nested_if
                            # + error files: errors_semantic, errors_parse, errors_break, errors_structs,
-                           # errors_more, errors_scope, errors_py, errors_tab
+                           # errors_more, errors_scope, errors_py, errors_tab, errors_def
 ```
 
 ---
 
 ## 3. Language Specification (v1.1)
 
-Keywords: `fn def return if elif else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
-(`let` and `mut` are NOT keywords; using them gives hint E0250. `str(x)` is parsed specially because `str` is a keyword.)
+Keywords: `fn return if elif else while for in step break continue print const struct switch case true false i32 i64 f64 bool str`
+(`let` and `mut` are NOT keywords; using them gives hint E0250. `def` is NOT a function keyword: the lexer still makes a DEF token only so the parser can give the E0250 hint "`def` is not Strix; functions use `fn`" and then parse the function normally. `str(x)` is parsed specially because `str` is a keyword.)
 
 ### Variables
 ```strix
@@ -229,20 +230,21 @@ big: i64 = 5       // literals adapt: big += 1000, big - -1, max(3, big) work
 - `""` keys do not exist; no semicolons; one statement per line (blocks `{ ... }` may be on one line).
 
 ### Functions
-Python style (the normal way in v1.1):
+One keyword: `fn`. Python style (no type notes, indented body):
 ```strix
-def fib(n):
+fn fib(n):
     if n < 2:
         return n
     return fib(n - 1) + fib(n - 2)
 ```
-- `def` = function; `fib` = name; `n` = parameter; `:` starts an indented body. No type notes needed.
+- `fn` = function; `fib` = name; `n` = parameter; `:` starts an indented body. No type notes needed.
 - Parameter types come from the call arguments: all integer-literal calls → `i32`; a big literal → `i64`; a call with an `i64` value makes the parameter `i64` and small integer literals in that same call fit `i64` too (a small literal in an i64 call is flexible: a later real `i32` value for that parameter turns it back to `i32`, and a parameter that gets a real `i32` value always stays `i32`); literal-only `i32` promotes to `i64` when a later call passes `i64`. Two different real types for one parameter → E0355; never called with a typed value → E0357 (help: call it or write `n: i32`).
-- A `def` with no `-> type` takes its return type from its `return` values. First typed return sets it; an integer-literal `i32` return promotes to `i64` when another return is `i64`; a different return type keeps the first type and the wrong return gets E0333; no value return → void; return values exist but their type stays unknown → E0358. Recursive and mutually recursive functions work; top-level calls may come before the `def`.
-- Type notes are still allowed on `def`: `def avg(a: f64, b: f64) -> f64:`.
-- One-line body: `def double(x): return x * 2`. Brace body: `def double(x): { return x * 2 }`.
+- A `fn` with no `-> type` takes its return type from its `return` values. First typed return sets it; an integer-literal `i32` return promotes to `i64` when another return is `i64`; a different return type keeps the first type and the wrong return gets E0333; no value return → void; return values exist but their type stays unknown → E0358. Recursive and mutually recursive functions work; top-level calls may come before the `fn`.
+- Type notes are still allowed: `fn avg(a: f64, b: f64) -> f64:`.
+- One-line body: `fn double(x): return x * 2`. Brace body: `fn double(x): { return x * 2 }`.
+- `def` is not Strix. `def name(...):` gives one error: E0250 "`def` is not Strix; functions use `fn`" (help: write `fn name(...)` instead of `def name(...)`). The rest of the function is still parsed, so no other errors follow.
 
-The classic form still works:
+The classic form is the same `fn`:
 ```strix
 fn fib(n: i32) -> i32 {
     if n < 2 {
@@ -252,8 +254,8 @@ fn fib(n: i32) -> i32 {
 }
 ```
 - Meaning of the classic line: `fn` = function; `fib` = name; `n` = parameter name; `: i32` = "has type i32" (`i` = integer, 32 = bits); `-> i32` = returns an i32; `{` starts the body.
-- `fn` with no `->` still means void (no return inference). Untyped params are allowed in `fn` too and infer from calls; `fn fib(n: i32) -> i32:` with an indented body also parses. All annotations are optional except that an unknown param or return type is an error (E0357/E0358).
-- Top-level only (`def`/`fn` inside a block → E0221). Params are mutable variables.
+- A `fn` with no `->` infers its return type from the `return` values (a `fn` with no `return <value>` returns nothing, `void`). Untyped params infer from calls. `fn fib(n: i32) -> i32:` with an indented body also parses. All annotations are optional except that an unknown param or return type is an error (E0357/E0358).
+- Top-level only (`fn` inside a block → E0221; `def` inside a block → E0250 hint). Params are mutable variables.
 - Return type needs a return on every path (E0410): last statement is `return`, or `if/else` where both branches always return, or `switch` with `else` where every arm always returns. Loops do not count.
 - Functions see only params and locals, not top-level variables. Prototypes are emitted, so call order and recursion work.
 - No array params or returns yet (E0414). Struct params/returns work.
@@ -302,12 +304,12 @@ for n in nums { print(n) }
 
 ### Example program (v1.1, Python style)
 ```strix
-def fib(n):
+fn fib(n):
     if n < 2:
         return n
     return fib(n - 1) + fib(n - 2)
 
-def grade(score):
+fn grade(score):
     if score >= 90:
         return "A"
     elif score >= 75:
@@ -315,7 +317,7 @@ def grade(score):
     else:
         return "F"
 
-def greet(name):
+fn greet(name):
     print("Hello, {name}!")
 
 greet("Ada")
@@ -360,7 +362,7 @@ build.cmd
 "/c/Program Files/Go/bin/go.exe" build -o strixc.exe .
 
 # Version and help
-./strixc.exe --version          # strixc 1.0.0
+./strixc.exe --version          # strixc 1.1.1
 ./strixc.exe --help
 
 # Compile to hello.exe
@@ -418,7 +420,7 @@ Array `Len == 0` in an annotation means "take the length from the value". Method
 
 ### Parser
 - Statements: recursive descent. Expressions: Pratt with precedence 1–10 (C order). Postfix loop handles `.field`, `.len`, `[index]`.
-- v1.1 suites: `parseSuite(owner, headerCol)` accepts `{ ... }` (`parseBlock`), `:` + one statement on the same line, or `:` + an indented block whose column (`blockCol`) is the column of its first line. Lines at `col < blockCol` end the block; `col > blockCol` reports E0256 with help showing `blockCol`. `parseFn` handles `fn`/`def`, optional `: type` per param, optional `-> type`, and sets `InferRet` for a `def` without `->`. `parseIfAt(ifTok, headerCol)` handles `if`/`elif`/`else if`: it records whether the then-body was braced, looks past newlines for `else`/`elif`, leaves the token for an outer construct when `col < headerCol`, reports E0258 and attaches when an indented body's keyword is at `col > headerCol`, and attaches at `col == headerCol` (braced bodies: any `col >= headerCol`).
+- v1.1 suites: `parseSuite(owner, headerCol)` accepts `{ ... }` (`parseBlock`), `:` + one statement on the same line, or `:` + an indented block whose column (`blockCol`) is the column of its first line. Lines at `col < blockCol` end the block; `col > blockCol` reports E0256 with help showing `blockCol`. `parseFn` handles `fn` (a `def` token gets the E0250 hint and is parsed the same way), optional `: type` per param, optional `-> type`, and sets `InferRet` when there is no `->` (any `fn`). `parseIfAt(ifTok, headerCol)` handles `if`/`elif`/`else if`: it records whether the then-body was braced, looks past newlines for `else`/`elif`, leaves the token for an outer construct when `col < headerCol`, reports E0258 and attaches when an indented body's keyword is at `col > headerCol`, and attaches at `col == headerCol` (braced bodies: any `col >= headerCol`).
 - `x = ...` / `x += ...` / `p.x = ...` / `a[i] = ...` parse as `AssignStmt{Target, Op, Value}`.
   `x: type = ...` and `const NAME = ...` parse as `DeclStmt`.
 - `noStructLit` flag is true while parsing `if`/`while`/`for`/`switch` header expressions and `case` values.
@@ -432,7 +434,7 @@ Array `Len == 0` in an annotation means "take the length from the value". Method
 
 ### Checker (`check/check.go`)
 Passes: collect structs → resolve struct fields → struct cycle check → collect functions →
-`inferFuncTypes` (check/infer.go: fixed-point inference, fills in untyped param types and `def` return types) →
+`inferFuncTypes` (check/infer.go: fixed-point inference, fills in untyped param types and return types of `fn` with no `->`) →
 check each function → check top-level statements in `main` scope.
 `checkValue` rejects `void`. `checkValueExpect(e, want)` lets an integer literal OR `-literal` (`isIntLitLike`) become `i64`. The same helper decides literal items in array literals, binary-op literal adaptation (including `in` with an i64 array), and min/max adaptation. `checkLValue` handles assignment targets. `checkBinaryTypes(pos, op, lt, rt)` is shared by binary expressions, `in`, bitwise ops, and compound assignments (op without `=`).
 `checkBuiltin` switches on the built-in name after the argument-count check; the `builtins` map holds `minArgs`/`maxArgs`.
@@ -470,13 +472,14 @@ check each function → check top-level statements in `main` scope.
 | E0258 | `else`/`elif` not lined up with its `if` (parser `parseIfAt`), or `else` with no matching `if` |
 | E0355 | cannot infer a parameter type: two calls pass different types (reported at the parameter) |
 | E0357 | cannot infer a parameter type: no call gave a type (reported at the parameter in `checkFn`) |
-| E0358 | cannot infer the return type of a `def`: return values exist but their type is unknown |
+| E0358 | cannot infer the return type of a `fn`: return values exist but their type is unknown |
+| E0250 | `def` was used for a function (also `let`/`mut` hints): write `fn name(...)` |
 | E0401–E0409 | duplicate function/builtin/struct clash, duplicate param, duplicate variable, duplicate struct, cycle, unknown struct, duplicate field, duplicate field in value, missing field |
 | E0410 | missing return on some path (switch with else counts if all arms return) |
 | E0412–E0414 | struct needs a field, field cannot be an array, no array params/returns |
 
 Lexer: E0101–E0106 (bad char, empty hex, letter after number, unknown escape, unterminated string), E0107 (tab in leading whitespace: `atLineStart` is true at the start of each line; resets on `\n`, so a tab in code is fine).
-Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249), plus v1.1: E0220 (no `:`/`{` after `if`/`while`/`for`), E0255 (missing indented body after `:`), E0256 (unexpected indent: top level col > 1, or line more indented than the block), E0257 (`elif` without `if`), E0258 (`else`/`elif` not lined up with its `if`, or no matching `if`), E0221 for `def`/`fn` inside a block.
+Parser: E0201–E0254 (statements, let/const/decl syntax, expressions, calls, `for`, `print`, interpolation `{...}`, struct syntax, `let`/`mut` hints, switch E0246–E0249), plus v1.1: E0220 (no `:`/`{` after `if`/`while`/`for`), E0255 (missing indented body after `:`), E0256 (unexpected indent: top level col > 1, or line more indented than the block), E0257 (`elif` without `if`), E0258 (`else`/`elif` not lined up with its `if`, or no matching `if`), E0221 for `fn` inside a block, E0250 `def` hint (also `let`/`mut`).
 
 ### Diagnostics (`diag/`)
 Deterministic output: errors sorted by line/col, exact duplicates removed, caret spans clamped to the line,
@@ -529,13 +532,14 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
 - `for` range start/end/step are computed ONE time, before the loop starts; changing a bound variable inside the loop does not change the count.
 - No `exit(code)` built-in yet, so `strixc run` only passes back a non-zero exit code when the program crashes.
 - In `switch`, `case` values can be any expression (not only constants); a matched arm is chosen by the first matching `case` in source order.
-- Type inference looks at call arguments and return expressions only. It does not solve constraints from the body: `def add(a, b): return a + b` called as `add(2, 3)` and `add(big_i64, 1)` works (small literals in an i64 call count as i64), but `add(big_i64, x_i32)` is a real mismatch. When two calls really disagree, annotate: `def f(a: i64, b: i64):`.
-- A `def` whose return values conflict keeps the first return value's type; the other `return` line gets E0333. Same for a bare `return` mixed with value returns (E0331).
-- A `def` that is never called keeps unknown parameter types → E0357 (and E0358 if it returns a value); annotate or call it.
+- Type inference looks at call arguments and return expressions only. It does not solve constraints from the body: `fn add(a, b): return a + b` called as `add(2, 3)` and `add(big_i64, 1)` works (small literals in an i64 call count as i64), but `add(big_i64, x_i32)` is a real mismatch. When two calls really disagree, annotate: `fn f(a: i64, b: i64):`.
+- A `fn` whose return values conflict keeps the first return value's type; the other `return` line gets E0333. Same for a bare `return` mixed with value returns (E0331).
+- A `fn` that is never called keeps unknown parameter types → E0357 (and E0358 if it returns a value); annotate or call it.
 - Inference results are not printed anywhere; the compiler only reports them when they fail. `--emit-c` shows the C types.
-- Indentation must use spaces (tabs are E0107), and top-level statements/defs must start at column 1. There is no tab-to-spaces setting.
-- Array parameters are still not allowed (E0414), so `def first(a): return a[0]` called with an array fails with E0414.
-- Struct params work by value; inference fills in the struct type from the call (`def norm(p):` + `norm(pt)`).
+- Indentation must use spaces (tabs are E0107), and top-level statements/functions must start at column 1. There is no tab-to-spaces setting.
+- Array parameters are still not allowed (E0414), so `fn first(a): return a[0]` called with an array fails with E0414.
+- Struct params work by value; inference fills in the struct type from the call (`fn norm(p):` + `norm(pt)`).
+- `def` is not a function keyword. Using `def name(...):` gives E0250 with a hint to write `fn`; the rest of the function is still parsed so no other errors appear.
 
 ---
 
@@ -550,7 +554,7 @@ source line, `^^^ help: ...`. `Summary(n, file, color)`. Colors only when the wr
   `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (and `.err` for error cases) — then read the diff!
 - `main_test.go` / `main_prompt_test.go` test the CLI in-process: `run(args, stdin, stdinTTY, stdout, stderr)`.
 - Docs: `docs/GUIDE.md` and `docs/COMPILING.md` examples were all compiled and run with the real `strixc.exe`; keep them true when changing the language.
-- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug), DocsV1 (v1.0 docs, found the `-o` with `run` message bug), DocsV11 (v1.1 docs: def/inference/indentation/colors, verified every snippet with the real strixc.exe).
+- Subagents used on 2026-12-25: GuideWriter (v0.9 docs, found the `max(3, big)` bug), DocsV1 (v1.0 docs, found the `-o` with `run` message bug), DocsV11 (v1.1 docs: Python-style functions/inference/indentation/colors), DocsFn (v1.1.1 docs: `fn` only, `def` hint E0250, version 1.1.1; verified every snippet with the real strixc.exe).
 - Real console test (Windows): `go test -run TestConsoleColorsAndPrompt .` starts the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow`; the child (`TestConsoleChild`) opens `CONOUT$`, runs `run()` for `n` and `y`, and reads the screen buffer text and per-cell attributes.
 - Console test environment facts (2026-12-25, Git Bash + go test): `GetConsoleWindow()` is 0 in the test process and `AllocConsole()` fails with `Access is denied`; `winpty` 0.4.3 aborts with `Assertion failed ... cols > 0 && rows > 0` when stdio is piped; a child process started with `CREATE_NEW_CONSOLE` gets a real console. `ShowWindow` is in `user32.dll` (not kernel32). `syscall` has no `SetConsoleMode`; call the kernel32 proc.
 - `STRIX_UPDATE=1 go test ./tests/` rewrites `.c` (all clean cases) and `.err` (error cases), but it does NOT write `.out` files; a new clean case needs a `.out` file (start with an empty one) before the first update run, or the test treats it as an error case.
@@ -595,6 +599,7 @@ Format: date | what broke | root cause | rule to prevent it.
 | 2026-12-25 | Audit: a chain of 260 `def` functions failed with E0358 for the first ones; duplicate `def`/builtin-clash/wrong-arity functions got extra E0357/E0358 (and `scale(2.5)` got E0358 next to the real E0314) | Flat 200-round inference cap; `checkFn` emitted inference errors for functions inference skipped, and emitted E0358 before checking the body | Round limit `4*slots + 20`; `Checker.inferred[fn]` marks functions inference ran on and gates E0357; E0358 is emitted at the end of `checkFn` only when `unresolved == 0` and the body added no errors. Test `tests/infer_test.go` (320 deep) |
 | 2026-12-25 | Audit: the deep-chain test first used names `f0..f320`; parsing broke at `def f64():` with "expected a function name" | `f64` is a keyword (type name), not an identifier | Test names use a `g` prefix; remember keyword type names (`i32`, `i64`, `f64`, `bool`, `str`) cannot be function or variable names |
 | 2026-12-25 | Audit: console test had no gcc skip or child timeout, and read only the visible window rows | Test written on one machine; small console windows would scroll the error block off-screen | Skip when gcc is missing; child runs with a 90s context timeout; `lines()` reads the 40 rows above the cursor position |
+| 2026-12-25 | User wanted the original `fn` keyword; `def` felt wrong (the docs screenshot showed `def` examples) | v1.1 added a second function keyword `def` and made plain `fn` void-only | One function keyword: `fn`. Python style is `fn fib(n):` with an indented body; `fn` with no `->` infers its return type. `def` only gives the E0250 hint and is parsed so no cascade errors follow. When the user says a keyword is "original", keep that keyword and change the spelling of the new feature, not the language |
 | 2026-12-25 | `strixc` error colors were only tested with a simulated terminal; on an older Windows console ANSI codes would show as raw text | `printErrors` checked `isTerminal` but never turned on virtual terminal processing | `colorSupported(f)` enables `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING` via `SetConsoleMode`; real-console test checks rendered cell attributes and that no ESC codes are on the screen |
 | 2026-12-25 | Console test attempts: `winpty` aborted (`cols > 0 && rows > 0` assertion), `AllocConsole` in the test exe returned `Access is denied`, `syscall.SetConsoleMode` did not exist, `ShowWindow` proc not found | `go test` from Git Bash runs without a console; some Windows APIs live in other DLLs or are not wrapped by `syscall` | Start the test exe again with `CREATE_NEW_CONSOLE` + `HideWindow` (hidden real console); use `kernel32.dll` for SetConsoleMode and `user32.dll` for ShowWindow; read the screen buffer with `ReadConsoleOutputCharacterW`/`ReadConsoleOutputAttribute` |
 
@@ -617,18 +622,19 @@ v1.0 (done):
 - [x] 5 new examples (switch, step, bitwise, word_tools, guess); tests: 27 golden cases (22 clean + 5 error), CLI tests for `run` and `--keep-c`
 
 v1.1 (done):
-- [x] Python-style `def name(params):` functions with indented bodies, one-line bodies, or `{ ... }`
-- [x] Type inference for untyped parameters (from calls) and `def` return types (from returns); recursive/mutual functions; top-level calls before the `def`
-- [x] `elif`, indented suites for `if`/`else`/`while`/`for`/`switch`/`def`, one-line suites, Python-style `switch value:` with indented `case ...:` arms
-- [x] Indentation errors E0107 (tab), E0255 (missing body), E0256 (bad indent), E0257 (stray `elif`); E0220 new text; E0221 covers `def`
+- [x] Python-style `fn name(params):` functions with indented bodies, one-line bodies, or `{ ... }`; only `fn` is used (`def` gives the E0250 hint)
+- [x] Type inference for untyped parameters (from calls) and return types of `fn` with no `->` (from returns); recursive/mutual functions; top-level calls before the `fn`
+- [x] `elif`, indented suites for `if`/`else`/`while`/`for`/`switch`/`fn`, one-line suites, Python-style `switch value:` with indented `case ...:` arms
+- [x] Indentation errors E0107 (tab), E0255 (missing body), E0256 (bad indent), E0257 (stray `elif`), E0258 (misplaced `else`/`elif`); E0220 new text; E0221 covers `fn`; E0250 `def` hint
 - [x] Inference errors E0355 (param conflict), E0357 (unknown param type), E0358 (unknown return type); no `invalid` cascade errors
 - [x] Windows console colors: VT processing turned on by `colorSupported`; real-console test (`console_windows_test.go`) checks colors cell by cell and the build-anyway prompt (`n` = no build, `y` = debug build that runs)
-- [x] Version 1.1.0; new example `python_style`; new cases `py_def`, `infer`, `errors_py`, `errors_tab`; docs GUIDE/COMPILING/README updated to v1.1
+- [x] Version 1.1.1; new example `python_style`; new cases `py_fn`, `infer`, `nested_if`, `errors_py`, `errors_tab`, `errors_def`; docs GUIDE/COMPILING/README updated to v1.1
 - [x] Audit fixes: column-checked `else`/`elif`/switch-arm binding (E0258, case `nested_if`), flexible i64 literal inference (`paramFlex`), slot-derived round limit (`tests/infer_test.go`), E0357/E0358 cascade suppression, console test gcc skip + 90s timeout + cursor-relative screen read, dead E0256 branch removed, docs/AGENT corrected
+- [x] User change: `def` removed, `fn` kept as the only function keyword (indented Python-style `fn` + inferred types + inferred return type); `def` gives E0250 hint
 
 Next (v1.2/v2 ideas, ask the user first):
 - [ ] Body-aware type inference (constraints from expressions) and a `--explain-types` or note that shows inferred types
-- [ ] Array parameters and returns (needed for `def first(a): return a[0]`)
+- [ ] Array parameters and returns (needed for `fn first(a): return a[0]`)
 - [ ] Dynamic lists: `push`, `pop`, `insert`, `remove`, growing arrays; `split(s, sep)` / `join(items, sep)`
 - [ ] Evaluate `print` / `{...}` arguments left to right into temporaries (source order)
 - [ ] `exit(code)` built-in so programs can return their own exit code
@@ -689,3 +695,11 @@ Next (v1.2/v2 ideas, ask the user first):
   i64 literal inference, slot-derived inference rounds (`tests/infer_test.go`, 320 deep), no
   E0357/E0358 cascade errors, console test gcc skip/timeout/cursor rows, dead E0256 branch
   removed, docs/AGENT corrected (35 cases total).
+- 2026-12-25 — v1.1.1 (user request: keep `fn`, do not use `def`): `def` removed as a function
+  keyword; `def name(...):` gives one E0250 hint and is still parsed (no cascade errors). `fn` is
+  the only function keyword for both styles: `fn fib(n):` + indented body (or one line, or `{ }`)
+  and classic `fn fib(n: i32) -> i32 { ... }`. A `fn` with no `->` now infers its return type from
+  its `return` values (no value return → void). Version `1.1.1`. Case `py_def` renamed `py_fn`;
+  new error case `errors_def`; goldens regenerated; `examples/python_style.st`, README, GUIDE,
+  COMPILING and AGENT use `fn` only. Full test suite (36 cases), vet, gofmt and all 15 examples
+  clean.

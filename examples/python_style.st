@@ -1,21 +1,21 @@
 // Python-style functions: no type notes, indented bodies.
 // Strix works out the types from the calls and from the return values.
 
-def fib(n):
+fn fib(n):
     if n < 2:
         return n
     return fib(n - 1) + fib(n - 2)
 
-def greet(name):
+fn greet(name):
     print("Hello, {name}!")
 
-def sum_to(limit):
+fn sum_to(limit):
     total = 0
     for i in 1..=limit:
         total += i
     return total
 
-def grade(score):
+fn grade(score):
     if score >= 90:
         return "A"
     elif score >= 75:

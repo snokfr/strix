@@ -10,8 +10,8 @@ import (
 // This file infers the types that a Python-style function leaves out:
 //
 //   - a parameter with no `: type` takes the type of the values used when the
-//     function is called (`def greet(name):` + `greet("Ada")` makes `name` a str);
-//   - a `def` with no `-> type` takes its return type from its `return` values
+//     function is called (`fn greet(name):` + `greet("Ada")` makes `name` a str);
+//   - a function with no `-> type` takes its return type from its `return` values
 //     (no `return` value at all means the function returns nothing).
 //
 // The types are found by repeating a light walk over the whole program until

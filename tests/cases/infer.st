@@ -4,55 +4,55 @@ struct Point {
     y: i32
 }
 
-// A call may come before the `def` that it calls.
+// A call may come before the `fn` that it calls.
 print(add(2, 3))
 
-def add(a, b):
+fn add(a, b):
     return a + b
 
-def addf(a, b):
+fn addf(a, b):
     return a + b
 
-def shout(text):
+fn shout(text):
     return upper(text) + "!"
 
-def norm(p):
+fn norm(p):
     return sqrt(f64(p.x) * f64(p.x) + f64(p.y) * f64(p.y))
 
-def average(a, b):
+fn average(a, b):
     return (a + b) / 2.0
 
-def nothing(msg):
+fn nothing(msg):
     print("note:", msg)
 
-def is_even(n):
+fn is_even(n):
     if n == 0:
         return true
     return is_odd(n - 1)
 
-def is_odd(n):
+fn is_odd(n):
     if n == 0:
         return false
     return is_even(n - 1)
 
-def pick(flag):
+fn pick(flag):
     if flag:
         return "yes"
     return "no"
 
-def double_it(v):
+fn double_it(v):
     return v * 2
 
-def quadratic(x):
+fn quadratic(x):
     return double_it(double_it(x))
 
-def biggest(a, b):
+fn biggest(a, b):
     return max(a, b)
 
-def show(a, b):
+fn show(a, b):
     print(a, b)
 
-def show2(a, b):
+fn show2(a, b):
     print(a, b)
 
 big: i64 = 3000000000

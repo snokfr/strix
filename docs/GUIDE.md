@@ -14,10 +14,12 @@ This guide has two parts:
 Every example in this guide was compiled and run with `strixc` v1.1, and the
 output shown is the real output.
 
-**New in v1.1:** functions and blocks in Python style. Write `def fib(n):`
-with an indented body and no type notes; Strix works out the types. `elif`
-works, `if`/`while`/`for`/`switch` take `:` and an indented body, and a body
-can be one line. The classic `fn ... { ... }` style still works. See
+**New in v1.1:** functions and blocks in Python style. Write `fn fib(n):`
+with an indented body and no type notes; Strix works out the types. `fn` is
+the one function keyword: the classic `fn fib(n: i32) -> i32 { ... }` style
+still works, and `fn` can mix `:` bodies with `{ ... }` bodies. `elif` works,
+`if`/`while`/`for`/`switch` take `:` and an indented body, and a body can be
+one line. (`def` is not Strix; it gives a hint to write `fn`.) See
 [section 7](#7-if--elif--else) and [section 10](#10-functions).
 
 Do you only want to compile a program? Read [COMPILING.md](COMPILING.md). It
@@ -37,9 +39,10 @@ fn fib(n: i32) -> i32 {
 ```
 
 > **Shorter form since v1.1.** You can also write the same function in Python
-> style: `def fib(n):` and an indented body. No type notes are needed; Strix
-> works out the types. Section 10 (Functions) shows this form. The table below
-> explains the classic `fn` line, and every word in it is still useful.
+> style: `fn fib(n):` and an indented body. No type notes are needed; Strix
+> works out the types. It is the same `fn` keyword. Section 10 (Functions)
+> shows this form. The table below explains the classic `fn` line, and every
+> word in it is still useful.
 
 | Part          | Say it as            | What it means |
 |---------------|----------------------|---------------|
@@ -244,8 +247,9 @@ Output:
 30
 ```
 
-**There is no `let` and no `mut`.** If you write them, the compiler reminds
-you what to write instead:
+**There is no `let`, no `mut`, and no `def`.** If you write them, the compiler
+reminds you what to write instead. (`def` gets the same E0250 error code with
+the hint to use `fn`.)
 
 ```strix
 let x = 1
@@ -708,7 +712,7 @@ a new line after `}`.
 
 ### Python style: `:` and indentation, and `elif`
 
-Since v1.1, `if`, `elif`, `else`, `while`, `for`, `switch`, and `def` also take
+Since v1.1, `if`, `elif`, `else`, `while`, `for`, `switch`, and `fn` also take
 a `:` and an indented body. Put the body lines 4 spaces to the right of the
 keyword line:
 
@@ -740,7 +744,7 @@ B
 Indentation rules:
 
 - Use spaces only. A tab in the spaces before a statement is error E0107.
-- Top-level statements and `def` lines start at column 1 (error E0256).
+- Top-level statements and `fn` lines start at column 1 (error E0256).
 - The first line of a body sets the block column. Later lines of the block must
   line up with it (error E0256). 4 spaces for each level is the convention.
 - A `:` must have a body below it, indented more than its keyword line (error
@@ -1007,20 +1011,22 @@ error[E0335]: `break` can only be used inside a `while` or `for` loop
 
 ## 10. Functions
 
-A function is a named piece of code. Make one with `def` (Python style) or with
-`fn` (the classic style). Both work in v1.1 and can be used in the same file.
+A function is a named piece of code. Make one with `fn`. `fn` is the one
+function keyword in Strix. It has two styles, and they can be used in the same
+file: the short Python style with `:` and an indented body, and the classic
+style with type notes and `{ ... }`.
 
-### Reading `def fib(n):`
+### Reading `fn fib(n):`
 
-Since v1.1 there is a short Python-style way to make a function:
+Since v1.1 there is a short Python-style way to write a function:
 
 ```text
-def fib(n):
+fn fib(n):
 ```
 
 | Part      | Say it as            | What it means |
 |-----------|----------------------|---------------|
-| `def`     | "define a function"  | This line starts a function. A function is a named piece of code. |
+| `fn`      | "function"           | This line starts a function. A function is a named piece of code. |
 | `fib`     | the name             | You call the function with this name: `fib(5)`. |
 | `( ... )` | the inputs           | The values that go into the function. Here there is one input. |
 | `n`       | the input's name     | The name of that input inside the function. |
@@ -1028,12 +1034,15 @@ def fib(n):
 
 There are no type notes. Strix works out the type of `n` from the values you
 pass when you call `fib`, and it works out the return type from the `return`
-values. Say the line as: "Define a function named `fib`. It takes `n`."
+values. Say the line as: "Make a function named `fib`. It takes `n`."
+
+There is no `def` in Strix. If you write `def name(...):`, the compiler shows
+one error, E0250, and tells you to write `fn name(...)` instead.
 
 The whole function, with an indented body:
 
 ```strix
-def fib(n):
+fn fib(n):
     if n < 2:
         return n
     return fib(n - 1) + fib(n - 2)
@@ -1057,50 +1066,50 @@ Output:
 ```
 
 - `if n < 2:` and the line under it are indented 4 spaces. The body of the
-  function is everything indented under `def fib(n):`.
+  function is everything indented under `fn fib(n):`.
 - `return n` gives a value back. `return fib(n - 1) + fib(n - 2)` calls the
   same function with smaller numbers and adds the answers.
-- `fib` calls itself. Recursion works with `def`.
+- `fib` calls itself. Recursion works with `fn`.
 
 ### How the types are worked out
 
 - **Parameters** take the type of the values used in the calls.
-  `def greet(name):` called as `greet("Ada")` makes `name` a `str`.
+  `fn greet(name):` called as `greet("Ada")` makes `name` a `str`.
 - **Number literals** give `i32` by default. If a call passes an `i64` value,
   the parameter becomes `i64`; small integer literals in that same call fit
   `i64` too, so `add(big, 1)` works when `big` is `i64`. A parameter that also
   gets a real `i32` value in another call stays `i32`.
-- **The return type** of a `def` with no `-> type` comes from its `return`
+- **The return type** of a `fn` with no `-> type` comes from its `return`
   values. If the function has no `return` with a value, it returns nothing
   (void).
 - **Recursion and mutual calls** work: a function can call itself (`fib`), and
   two functions can call each other (`is_even` calls `is_odd`, `is_odd` calls
-  `is_even`). A top-level call may come before the `def` it calls.
+  `is_even`). A top-level call may come before the `fn` it calls.
 - **Type notes are optional.** You can write them when you want:
-  `def avg(a: f64, b: f64) -> f64:`.
+  `fn avg(a: f64, b: f64) -> f64:`.
 
 If a type cannot be worked out, the compiler tells you:
 
 | Code  | When | Fix |
 |-------|------|-----|
-| E0357 | the function is never called with a value, so a parameter type is unknown | call it with a value, or write the type: `def f(n: i32):` |
+| E0357 | the function is never called with a value, so a parameter type is unknown | call it with a value, or write the type: `fn f(n: i32):` |
 | E0355 | two calls pass different types for one parameter | convert a call value, or write the type |
 | E0333 | a `return` value has a different type from the other returns | return values of one type, or add `-> type` |
-| E0358 | the function returns a value, but its type cannot be worked out | add a return type: `def f(n: i32) -> i32:` |
+| E0358 | the function returns a value, but its type cannot be worked out | add a return type: `fn f(n: i32) -> i32:` |
 
 Here are type notes, a one-line body, a void function, a `str` parameter, and
 an `i64` value:
 
 ```strix
-def double(x): return x * 2
+fn double(x): return x * 2
 
-def avg(a: f64, b: f64) -> f64:
+fn avg(a: f64, b: f64) -> f64:
     return (a + b) / 2.0
 
-def greet(name):
+fn greet(name):
     print("hi {name}")
 
-def add(a, b):
+fn add(a, b):
     return a + b
 
 big: i64 = 5000000000
@@ -1119,7 +1128,7 @@ hi ada
 5 5000000001
 ```
 
-- `def double(x): return x * 2` has a one-line body. The single statement can
+- `fn double(x): return x * 2` has a one-line body. The single statement can
   sit right after the `:`.
 - `greet` has no `return` with a value, so it returns nothing.
 - `add` takes `i64` because one call passes the `i64` value `big`.
@@ -1127,7 +1136,7 @@ hi ada
 ### The classic `fn` form
 
 The section "Reading `fn fib(n: i32) -> i32 {`" at the top of Part A explains
-the `fn` line piece by piece. `fn` still works in v1.1:
+the classic `fn` line piece by piece:
 
 ```strix
 print(double_it(21))
@@ -1166,21 +1175,21 @@ Rules for `fn`:
 
 - `fn name(param: type, ...) -> type { ... }` makes a function that gives a
   value back with `return`.
-- With no `-> type`, the function gives nothing back. Use `return` with no
-  value to leave early. `fn` does not infer its return type; use `def` for
-  that.
-- A parameter may leave out `: type` in `fn` too. Its type is then worked out
-  from the calls, the same way as for `def`. With a `: type` note, arguments
-  must have the same type as the parameter.
+- With no `-> type`, the return type is worked out from the `return` values,
+  the same as in the Python style. If the function has no `return` with a
+  value, it gives nothing back (void); `return` with no value leaves early.
+- A parameter may leave out `: type`. Its type is then worked out from the
+  calls. With a `: type` note, arguments must have the same type as the
+  parameter.
 - A whole number literal fits an `i64` parameter by itself:
   `big(5000000000)` works.
 - A function with a return type must `return` on every path.
 - Functions are declared at the top level, not inside other blocks.
 - You can call a function before the line that declares it, or after it.
 - Functions cannot see top-level variables. Give them values as parameters.
-- The body of an `fn` can also use the Python style: `fn bump(n: i32) -> i32:`
-  and an indented body. `def` and `fn` mix freely with `{ }` blocks and
-  indented blocks.
+- The body of a function can use either style: `fn bump(n: i32) -> i32:` with
+  an indented body, or `{ ... }`. Both styles mix freely with indented blocks
+  and `{ }` blocks, and with `:` one-line bodies.
 
 Parameters are normal variables inside the function. Changing one does not
 change the caller's variable:
@@ -1552,7 +1561,7 @@ Since v1.1, `switch` also works with `:` and indented `case` lines. Each arm
 lines up with the other `case` lines, and its body is indented under the arm:
 
 ```strix
-def day_kind(day):
+fn day_kind(day):
     switch day:
         case 1, 2, 3, 4, 5:
             return "weekday"
@@ -1859,14 +1868,26 @@ New error codes in v1.1 (Python style):
 |-------|---------|
 | E0107 | a tab is in the indentation. Use spaces |
 | E0220 | `if` (or `while`/`for`) has no `:` and no `{` |
+| E0250 | `def` was used for a function. Strix uses `fn` (the same code also hints at `let` and `mut`) |
 | E0255 | a `:` has no indented body below it |
-| E0256 | unexpected indent: top-level code not at column 1, or a line that does not line up with its block |
+| E0256 | unexpected indent: top-level code not at column 1, or a line more indented than its block |
 | E0257 | `elif` with no matching `if` |
-| E0258 | `else` or `elif` is not lined up with its `if`, or has no matching `if` |
 | E0258 | an `else` or `elif` is not lined up with its `if`, or has no matching `if` |
 | E0355 | a parameter gets two different types from its calls |
 | E0357 | a parameter type cannot be worked out (never called with a value) |
-| E0358 | the return type of a `def` cannot be worked out |
+| E0358 | the return type of a `fn` cannot be worked out |
+
+Here is a real example of the `def` hint (E0250):
+
+```text
+error[E0250]: `def` is not Strix; functions use `fn`
+ --> add.st:1:1
+  |
+1 | def add(a, b):
+  | ^^^ help: write `fn name(...)` instead of `def name(...)`
+  |
+error: found 1 error in add.st
+```
 
 Here is a real example of E0107:
 
@@ -1939,7 +1960,7 @@ big order
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
-| A `def` parameter whose type is only clear from the operations inside the body, with no calls to show it | Call the function with a value, or write the type: `def f(n: f64):` |
+| A `fn` parameter whose type is only clear from the operations inside the body, with no calls to show it | Call the function with a value, or write the type: `fn f(n: f64):` |
 | Tabs for indentation | Use spaces (4 for each level) |
 | Array function parameters and returns | Pass single values, or use a struct |
 | Copying a whole array with `b = a` | Write the items out: `b = [a[0], a[1]]` |
@@ -2156,7 +2177,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
 | `--tokens` | print the list of tokens (words and symbols) from the lexer. For debugging the compiler |
-| `--version` | print `strixc 1.1.0` |
+| `--version` | print `strixc 1.1.1` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2224,11 +2245,11 @@ or, when `go` is on PATH:
 go test ./... -timeout 180s
 ```
 
-There are 35 golden cases: 27 clean programs and 8 error files. The clean cases
-include `py_def` (Python-style functions), `infer` (type inference), and
+There are 36 golden cases: 27 clean programs and 9 error files. The clean cases
+include `py_fn` (Python-style `fn` functions), `infer` (type inference), and
 `nested_if` (which `if` takes an `else` or `elif`); the error files include
-`errors_py` and `errors_tab`. `tests/infer_test.go` also checks a long chain of
-320 `def` functions.
+`errors_py`, `errors_tab`, and `errors_def` (the hint that `def` is not Strix).
+`tests/infer_test.go` also checks a long chain of 320 `fn` functions.
 
 What is where:
 
@@ -2236,7 +2257,7 @@ What is where:
 |--------|---------------|
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
-| `tests/infer_test.go` | generates a 320-deep chain of `def` functions and checks that type inference reaches the top |
+| `tests/infer_test.go` | generates a 320-deep chain of `fn` functions and checks that type inference reaches the top |
 | `main_test.go`, `main_prompt_test.go` | test the command line, flags, colors on a pipe, and the build-anyway question |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
@@ -2296,7 +2317,7 @@ has no color codes at all.
 | `lexer/` | turns text into tokens (words and symbols) with line and column |
 | `ast/` | the tree that describes a program: expressions, statements, types |
 | `parser/` | turns tokens into the tree. Reports syntax errors and recovers |
-| `check/` | checks names, types, constants, returns, loops, structs, arrays; works out the types left out by `def` (`check/infer.go`) |
+| `check/` | checks names, types, constants, returns, loops, structs, arrays; works out the types left out by `fn` (`check/infer.go`) |
 | `diag/` | the error list and the nice printer with lines and `^` marks |
 | `codegen/` | turns the tree into readable C |
 | `driver/` | runs the whole pipeline in order, keeps all errors |

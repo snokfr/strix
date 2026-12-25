@@ -361,13 +361,13 @@ func (c *Checker) checkFn(fn *ast.FnDecl) {
 			fmt.Sprintf("missing return: function `%s` returns `%s` but can reach the end without returning", fn.Name, fn.RetType),
 			fmt.Sprintf("add `return <value>` at the end of `%s`", fn.Name))
 	}
-	// A `def` whose return values had no clear type. Do not repeat it when a
+	// A function whose return values had no clear type. Do not repeat it when a
 	// parameter is unresolved or the body already has errors: those explain it.
 	if fn.InferRet && fn.RetType.Kind == ast.TypeInvalid && c.inferred[fn] &&
 		unresolved == 0 && c.errs.Len() == errsBeforeBody {
 		c.errAt(fn.NamePos, len([]rune(fn.Name)), "E0358",
 			fmt.Sprintf("cannot tell the return type of `%s`", fn.Name),
-			fmt.Sprintf("add a return type: `def %s(...) -> i32:`, or return values of a clear type", fn.Name))
+			fmt.Sprintf("add a return type: `fn %s(...) -> i32:`, or return values of a clear type", fn.Name))
 	}
 	c.pop()
 	c.inFn = nil

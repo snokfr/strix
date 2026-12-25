@@ -1,5 +1,5 @@
 // Nested if/else binding, elif chains, and switch arms with indentation.
-def f(a, b):
+fn f(a, b):
     if a:
         if b:
             print("both")
@@ -7,7 +7,7 @@ def f(a, b):
         print("no a")
     return 0
 
-def grade(a, b, c):
+fn grade(a, b, c):
     if a:
         return 1
     elif b:
@@ -15,7 +15,7 @@ def grade(a, b, c):
             return 2
     return 3
 
-def choose(a, b, c):
+fn choose(a, b, c):
     if a:
         return 1
     elif b:
@@ -25,7 +25,7 @@ def choose(a, b, c):
         return 4
     return 5
 
-def braced(a, b):
+fn braced(a, b):
     if a {
         if b {
             print("b")
@@ -35,7 +35,7 @@ def braced(a, b):
     }
     return 0
 
-def day(x, y):
+fn day(x, y):
     switch x:
         case 1:
             if y:

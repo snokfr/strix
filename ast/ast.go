@@ -153,7 +153,7 @@ type Program struct {
 }
 
 // Param is one function parameter. Type is InvalidType when the type was
-// left out (`def add(a, b):`); the type then comes from the call sites.
+// left out (`fn add(a, b):`); the type then comes from the call sites.
 type Param struct {
 	Name    string
 	NamePos Pos
@@ -162,14 +162,14 @@ type Param struct {
 }
 
 // FnDecl is a function declaration: `fn name(a: i32) -> i32 { ... }` (classic)
-// or `def name(a, b):` with an indented body (Python style).
+// or `fn name(a, b):` with an indented body (Python style).
 type FnDecl struct {
-	Pos      Pos // position of `fn` or `def`
+	Pos      Pos // position of `fn`
 	Name     string
 	NamePos  Pos
 	Params   []Param
-	RetType  Type // VoidType when no `-> type` after `fn`; InvalidType while inferred after `def`
-	InferRet bool // true for `def name(...):` with no `-> type`: the return type comes from the `return` values
+	RetType  Type // VoidType when no `-> type` and no value return; InvalidType while inferred
+	InferRet bool // true when there is no `-> type`: the return type comes from the `return` values
 	RetPos   Pos
 	Body     *BlockStmt
 }

@@ -1,36 +1,36 @@
-def bad_indent(n: i32) -> i32:
+fn bad_indent(n: i32) -> i32:
     if n > 0:
         return n
       return 0
 
-def no_body(n: i32) -> i32:
+fn no_body(n: i32) -> i32:
     if n > 0:
     return n
 
-def never_called(x):
+fn never_called(x):
     return x
 
-def conflict(x):
+fn conflict(x):
     return x
 
-def mixed_ret(n):
+fn mixed_ret(n):
     if n > 0:
         return n
     return "none"
 
-def badret(n):
+fn badret(n):
     if n > 0:
         return "a"
     return n
 
-def misaligned(a: i32) -> i32:
+fn misaligned(a: i32) -> i32:
     if a > 0:
         print("pos")
       else:
         print("neg")
     return a
 
-def misaligned_elif(a: i32) -> i32:
+fn misaligned_elif(a: i32) -> i32:
     if a > 0:
         return 1
       elif a == 0:

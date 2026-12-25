@@ -5,10 +5,10 @@ error[E0256]: unexpected indent: this line is more indented than the block
    |       ^^^^^^ help: line up this line with the start of the block (column 5)
    |
 error[E0410]: missing return: function `no_body` returns `i32` but can reach the end without returning
-  --> cases/errors_py.st:6:5
+  --> cases/errors_py.st:6:4
    |
- 6 | def no_body(n: i32) -> i32:
-   |     ^^^^^^^ help: add `return <value>` at the end of `no_body`
+ 6 | fn no_body(n: i32) -> i32:
+   |    ^^^^^^^ help: add `return <value>` at the end of `no_body`
    |
 error[E0255]: expected an indented body after `:` for `if`
   --> cases/errors_py.st:8:5
@@ -17,16 +17,16 @@ error[E0255]: expected an indented body after `:` for `if`
    |     ^^^^^^ help: put the body on the next line, indented by 4 spaces
    |
 error[E0357]: cannot tell the type of parameter `x` of `never_called`
-  --> cases/errors_py.st:10:18
+  --> cases/errors_py.st:10:17
    |
-10 | def never_called(x):
-   |                  ^ help: call `never_called` with a value in your code, or write `x: i32`
+10 | fn never_called(x):
+   |                 ^ help: call `never_called` with a value in your code, or write `x: i32`
    |
 error[E0355]: cannot tell the type of parameter `x` of `conflict`: it gets `i32` in one call and `str` in another
-  --> cases/errors_py.st:13:14
+  --> cases/errors_py.st:13:13
    |
-13 | def conflict(x):
-   |              ^ help: convert one of the call values, or write `x: i32` (or another type) to set the type
+13 | fn conflict(x):
+   |             ^ help: convert one of the call values, or write `x: i32` (or another type) to set the type
    |
 error[E0333]: cannot return a value of type `str` from `mixed_ret`, which returns `i32`
   --> cases/errors_py.st:19:12
