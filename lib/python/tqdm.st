@@ -1,5 +1,5 @@
 // tqdm - progress bar text (tqdm-inspired subset, no printing)
-// Ported subset of tqdm.
+// Ported subset of tqdm. All calls return text; print it yourself.
 
 fn bar(progress: i32, total: i32, width: i32) -> str:
     if width < 1:
@@ -40,3 +40,40 @@ fn rate_text(done: i32, seconds: i32) -> str:
 
 fn progress_line(progress: i32, total: i32, width: i32) -> str:
     return bar(progress, total, width) + " " + percent_text(progress, total)
+
+// elapsed_text formats milliseconds as M:SS (or H:MM:SS after an hour).
+fn elapsed_text(elapsed_ms: i32) -> str:
+    if elapsed_ms < 0:
+        elapsed_ms = 0
+    total = elapsed_ms / 1000
+    h = total / 3600
+    m = (total % 3600) / 60
+    s = total % 60
+    if h > 0:
+        return "{h}:" + pad_start(str(m), 2, "0") + ":" + pad_start(str(s), 2, "0")
+    return "{m}:" + pad_start(str(s), 2, "0")
+
+// eta_text estimates the remaining time from the progress and elapsed ms.
+fn eta_text(progress: i32, total: i32, elapsed_ms: i32) -> str:
+    if progress <= 0 || total <= 0 || elapsed_ms <= 0:
+        return "?"
+    if progress >= total:
+        return "0:00"
+    remaining_ms = i64(total - progress) * i64(elapsed_ms) / i64(progress)
+    return elapsed_text(i32(remaining_ms))
+
+// rate_text_ms gives whole items per second from a millisecond duration.
+fn rate_text_ms(done: i32, elapsed_ms: i32) -> str:
+    if elapsed_ms <= 0:
+        elapsed_ms = 1
+    per = i64(done) * 1000 / i64(elapsed_ms)
+    return "{per} it/s"
+
+// format_progress is a full one-line status: bar, percent, count, rate, ETA.
+fn format_progress(progress: i32, total: i32, width: i32, elapsed_ms: i32) -> str:
+    return bar(progress, total, width) + " " + percent_text(progress, total) + " " + str(progress) + "/" + str(total) + " " + rate_text_ms(progress, elapsed_ms) + " eta " + eta_text(progress, total, elapsed_ms)
+
+fn format_progress_label(progress: i32, total: i32, width: i32, elapsed_ms: i32, label: str) -> str:
+    if label == "":
+        return format_progress(progress, total, width, elapsed_ms)
+    return label + ": " + format_progress(progress, total, width, elapsed_ms)

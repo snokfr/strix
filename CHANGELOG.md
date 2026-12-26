@@ -4,6 +4,110 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v11.0.0 (2026-12-26)
+
+v11.0 is a compiler-and-library release. It adds **11 built-in functions** and
+deepens **16 existing libraries** into fuller working architectures, without
+changing the 261-library catalog (201 Python-inspired, 30 C++-inspired, 30
+C#-inspired). Version `11.0.0`; C header `Strix v11.0`; usage says v11.0;
+WinHTTP user agent says `Strix/11.0`. Old syntax, examples, tests, and docs
+keep working.
+
+**New built-ins**
+
+- Math: `atan(x)`, `asin(x)`, `acos(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`,
+  `degrees(x)`, `radians(x)`, and two-argument `atan2(y, x)`. They take
+  decimal numbers and give back decimal numbers, like the existing trig
+  calls; `atan2` checks two decimal arguments.
+- Text: `trim_start(s)` and `trim_end(s)` remove spaces, tabs, and new lines
+  from the left or right end only. `trim` stays unchanged.
+- They are registered in `check/check.go`, typed in `check/infer.go`, and
+  emitted in `codegen/codegen.go` (reserved names, helpers `trim_start`/
+  `trim_end`, type inference and C calls). No new syntax or keyword.
+
+**Library architectures (16 modules, same 261 catalog)**
+
+- `hashlib` (9 functions): real pure-Strix **SHA-256**, **SHA-1**, and **MD5**
+  hex digests (`sha256_hex`, `sha1_hex`, `md5_hex`) for any text, including
+  multi-block messages and high bytes, plus the existing CRC-32, Adler-32,
+  FNV-1a, djb2, and sdbm checksums.
+- `hmac` (7 functions): real **HMAC-SHA256** (`hmac_sha256_hex`) and
+  `verify_sha256` (case-insensitive, ignores spaces in the hex tag), built on
+  `hashlib`; legacy `sign`, `verify`, `digest_hex`, `derive_key`, and
+  `xor_tag` stay.
+- `cs_crypto` (8 functions): adds `sha256_hex`, `sha1_hex`, `md5_hex`, and
+  `hmac_sha256_hex` wrappers over `hashlib`/`hmac`; the old djb2, FNV-1a,
+  XOR, and Caesar teaching helpers stay.
+- `cmath` (22): add/sub/div real-imag pairs, conjugate, `arg` (atan2), exp,
+  log, principal sqrt, and pow helpers next to the old polar and multiply
+  calls.
+- `statistics` (18): comma-list statistics `value_count`, `mean`, `fmean`,
+  `geometric_mean`, `harmonic_mean`, `median`, `mode`, sample `variance` and
+  `stdev`, population `pvariance` and `pstdev`, `range_span`, and linearly
+  interpolated `quantile`, plus the old `*3` helpers.
+- `random` (12): seeded `randfloat`, `randrange(seed, start, stop, stride)`,
+  `coin_flip`, `choice`, `weighted_index`, `gauss` (Box-Muller), and
+  `shuffle_order` next to the old LCG calls; every call stays stateless and
+  repeatable.
+- `json` (12): `escape_string` now writes control bytes as `\u00XX` and
+  escapes backspace/form feed; `unescape_string` decodes escapes and UTF-8
+  `\uXXXX` codes; `extract_string` now unescapes; new `extract_value`,
+  `extract_float`, `extract_bool`, `array_length`, and `array_item`.
+- `pathlib` (13): `with_suffix`, `as_posix`, `is_hidden`, `part_count`, and
+  `change_folder` next to the old path text helpers.
+- `glob` (8): real folder calls `match_folder`, `count_folder`, and
+  `first_folder` through `read_dir` and `fnmatch`, non-recursive.
+- `shutil` (10): real file calls `copy_file`, `copy_if_exists`, `move_file`,
+  `touch_file`, and `file_bytes` for text files, plus the old name and size
+  text helpers.
+- `pyfiglet` (6): built-in 4x5 ASCII block font (`banner`, `banner_with`) for
+  A-Z, 0-9, space, and common punctuation; old framed banners stay.
+- `tqdm` (10): `elapsed_text`, `eta_text`, `rate_text_ms`, `format_progress`,
+  and `format_progress_label` next to the old bar helpers.
+- `rich` (10): `rule`, `render_panel`, `render_table`, `render_tree`, and
+  `bullet_list` next to the old helpers (text only, no printing).
+- `prettytable` (7): `align_cell` and a general `render` for CSV rows.
+- `terminaltables` (13): `markdown_table` and a general `render` with
+  ascii/double/hash/markdown styles.
+- `tabulate` (8): `align_text` and `format_table` with plain/pipe/grid styles.
+- Limits: library calls still take and return scalars; list input uses
+  comma-separated text (spaces trimmed and empty fields skipped where noted);
+  SHA/HMAC are one-shot whole-string calls; glob is one folder only; shutil
+  copies text files; tables use comma cells with no quoting; rich/tqdm are
+  text only; pyfiglet uses its built-in font, not FIGlet `.flf` files.
+
+**Tests, catalog architecture, and docs**
+
+- New `library_architecture_test.go` (`TestCLIv11BuiltinsAndLibraries`) builds
+  and runs a program that uses the new built-ins (including untyped helper
+  functions), real digests/HMAC, and glob/shutil file operations, with exact
+  output checks. `TestV11BuiltinChecks` covers wrong arity and argument types
+  plus untyped inference for all 11 built-ins.
+- New `TestLibraryDocsMatchExports` in `tests/modules_test.go` enforces that
+  every one of the 261 `docs/LIBRARIES.md` entries lists exactly the public
+  (non-underscore) functions exported by its library file, and rejects
+  duplicate function names in an entry.
+- Fixture grows from 184 to **228 assertions** (44 new v11 checks: built-ins,
+  SHA-256/SHA-1/MD5 multi-block and high-byte vectors, HMAC vectors, cmath,
+  statistics, random, json, pathlib, pyfiglet, rich, prettytable,
+  terminaltables, tabulate, tqdm).
+- Catalog descriptions and function lists updated for all 16 upgraded
+  libraries; README, GUIDE (v11.0 intro, section 13 built-ins, section 22
+  limits, section 23 library rules and example), COMPILING, LIBRARIES, and
+  CHANGELOG updated to v11.0; all 27 existing `.c` goldens are regenerated
+  for the v11.0 header.
+- AuditV11 fixes: a full i32 range in `random.randrange` uses a 64-bit draw
+  instead of wrapping `count - 1`; `cmath` zero base to zero power gives
+  `1 + 0i`; `hmac.verify_sha256` ignores all spaces in the hex tag;
+  `json.array_item` rejects malformed arrays; `rich.render_panel` drops a
+  trailing newline; stale directory-map versions were updated.
+- Checks: gofmt, go vet, full Go test suite, warning-free builds of all 20
+  examples, and the user-doc hidden-type grep pass.
+- The 100-round fidelity pass reports 100 rounds, 261 libraries, **428,400
+  checks**, 0 failures (4m1.376s), with 228 fixture assertions per round. The
+  100-round polish pass reports **41,100 checks**, 0 failures (8.637s). Reports:
+  [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+
 ## v10.0.0 (2026-12-26)
 
 v10.0 is a library release. It adds **`logging`**, a major Python

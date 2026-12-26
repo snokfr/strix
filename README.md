@@ -4,13 +4,21 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v10.0.0** (`strixc --version` prints `strixc 10.0.0`).
+Current version: **v11.0.0** (`strixc --version` prints `strixc 11.0.0`).
 
-v10.0 adds the `logging` library: a full stateless logging toolkit with levels,
-filters, UTC time text, record templates, `%`-style formatting, JSON lines,
-stream and file handlers, and size-based rotating files. Pass the settings to
-each call; there is no global logger registry. It comes with 261 bundled
-libraries (201 inspired by Python). v9.0 added
+v11.0 deepens the standard library and the compiler: 11 new built-ins
+(`atan`, `asin`, `acos`, `sinh`, `cosh`, `tanh`, `atan2`, `degrees`, `radians`,
+`trim_start`, `trim_end`) and a major library architecture pass. `hashlib` now
+gives real SHA-256, SHA-1, and MD5 digests; `hmac` gives real HMAC-SHA256 with
+`verify_sha256`; `cs_crypto` wraps those digests; `cmath`, `statistics`,
+`random`, `json`, `pathlib`, `glob`, `shutil`, `pyfiglet`, `rich`, `tqdm`,
+`prettytable`, `terminaltables`, and `tabulate` grew from tiny helper sets into
+fuller working modules. Every library entry's function list is checked against
+its exports. It still comes with 261 bundled libraries (201 inspired by
+Python). v10.0 added the `logging` library: a full stateless logging toolkit
+with levels, filters, UTC time text, record templates, `%`-style formatting,
+JSON lines, stream and file handlers, and size-based rotating files. Pass the
+settings to each call; there is no global logger registry. v9.0 added
 more built-ins for real programs: time and sleep, pseudo-random numbers, text
 replace/count/split/pad helpers, `join_text`, `sum`, in-place `sort`, folder
 listing, file size, current folder, path joining, folder removal, and URL
@@ -35,8 +43,14 @@ so the bundled libraries are found.
   file with `use "helpers.st"` and call `helpers.my_fn(...)`. Library code is
   checked with the same friendly errors; an error in a library points at the
   library file and line. Most libraries are compact ports, not full copies;
-  `logging` (v10.0) is a full stateless logging toolkit. `zxcvbn` and the
-  hashing/cipher modules are teaching subsets, not security tools.
+  `logging` (v10.0) is a full stateless logging toolkit. v11.0 upgraded 16
+  libraries: real SHA-256/SHA-1/MD5 and HMAC-SHA256 digests, complex-number
+  arithmetic, order statistics, seeded random choices, JSON unescape and typed
+  extractors, path suffix helpers, folder globbing, real text-file copy and
+  move, a block-font banner, and general table/progress text renderers.
+  `zxcvbn`, deterministic `secrets`, and the legacy checksum/cipher helpers are
+  teaching tools, not security tools; the digests in `hashlib`, `hmac`, and
+  `cs_crypto` are real one-shot SHA/HMAC values.
 - **Python-style functions since v1.1:** `fn fib(n):` with an indented body
   and no type notes. Strix works out the parameter types from the calls and the
   return type from the `return` values. You can still write the types when you
@@ -69,8 +83,11 @@ so the bundled libraries are found.
   (decimal number from text).
 - **Arrays and search:** literals `[1, 2, 3]`, `.len`, indexing, `for item in
   array`, and `x in items` / `part in text`.
-- **Built-in math:** `abs`, `min`, `max`, `sqrt`, `pow`, `floor`, `ceil`,
-  `round`, `sin`, `cos`, `tan`, `log`, `log2`, `log10`, `exp`.
+- **Built-in math (v11.0 adds the inverse, hyperbolic, and angle helpers):**
+  `abs`, `min`, `max`, `sqrt`, `pow`, `floor`, `ceil`, `round`, `sin`, `cos`,
+  `tan`, `atan`, `atan2`, `asin`, `acos`, `sinh`, `cosh`, `tanh`, `degrees`,
+  `radians`, `log`, `log2`, `log10`, `exp`. Text adds `trim_start` and
+  `trim_end`.
 - **Keyboard input:** `read_line()`, `read_int()`.
 - **Files, arguments, and environment (v8.0):** `arg_count()` and
   `arg_at(i)` read command-line arguments; `env(name)` reads an environment
@@ -194,6 +211,25 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v11.0 additions
+
+```strix
+use hashlib
+use hmac
+use statistics
+print(degrees(atan2(1.0, 1.0)))
+print("[" + trim_start("  hi  ") + "]", "[" + trim_end("  hi  ") + "]")
+print(hashlib.sha256_hex("abc"))
+tag = hmac.hmac_sha256_hex("key", "abc")
+print(hmac.verify_sha256("key", "abc", tag), tag)
+print(statistics.mean("1,2,3,4"), statistics.median("1,2,3,4"))
+```
+
+Run `strixc run v11_demo.st`. It prints `45`, `[hi  ] [  hi]`, the SHA-256
+hex of `abc`, the tag `9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab`
+with `true`, and `2.5 2.5`. Section 13 of the guide covers the new built-ins;
+section 23 describes the upgraded libraries.
+
 ## Try the v10.0 addition
 
 ```strix
@@ -242,7 +278,7 @@ On Windows, `http_get("https://example.com")` fetches a page, and the `gui_*`
 calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
 v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
-`logging` library.
+`logging` library and the v11.0 built-ins and library upgrades.
 
 ## Learn more
 
@@ -262,7 +298,7 @@ v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
   section 10 shows the shorter Python-style `fn fib(n):`, section 20 covers
   files, the internet, and windows, section 21 covers time, random numbers,
   text, arrays, folders, and URLs, and section 23 explains libraries and
-  modules (including the v10.0 `logging` library).
+  modules (including the v10.0 `logging` library and the v11.0 upgrades).
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
   `strixc check`, `strixc libs`, where libraries are found, `--keep-c`,
@@ -271,7 +307,7 @@ v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v10.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v11.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

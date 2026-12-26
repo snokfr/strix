@@ -1,5 +1,6 @@
 // pathlib - path text helpers (file name, folder, extension, join)
-// Ported subset of Python's pathlib module.
+// Ported subset of Python's pathlib module: names, folders, extensions,
+// suffix changes, slash style, and hidden-name checks.
 
 fn is_sep(c: str) -> bool:
     return c == "/" || c == "\\"
@@ -74,3 +75,44 @@ fn is_absolute(path: str) -> bool:
     if len(path) >= 2 && char_at(path, 1) == ":":
         return true
     return false
+
+// with_suffix replaces the extension with suffix ("txt" gets a leading dot;
+// an empty suffix removes the extension).
+fn with_suffix(path: str, suffix: str) -> str:
+    base = basename(path)
+    if base == "":
+        return path
+    folder = dirname(path)
+    ext = suffix
+    if ext != "" && char_at(ext, 0) != ".":
+        ext = "." + ext
+    return join(folder, stem(base) + ext)
+
+// as_posix turns backslashes into forward slashes.
+fn as_posix(path: str) -> str:
+    return replace(path, "\\", "/")
+
+// is_hidden reports whether the last path part starts with a dot.
+fn is_hidden(path: str) -> bool:
+    base = basename(path)
+    return len(base) > 0 && char_at(base, 0) == "." && base != "." && base != ".."
+
+// part_count counts the non-empty path segments.
+fn part_count(path: str) -> i32:
+    total = 0
+    in_part = false
+    for i in 0..len(path):
+        if is_sep(char_at(path, i)):
+            in_part = false
+        else:
+            if !in_part:
+                total += 1
+            in_part = true
+    return total
+
+// change_folder keeps the file name and puts it in folder.
+fn change_folder(path: str, folder: str) -> str:
+    base = basename(path)
+    if base == "":
+        return folder
+    return join(folder, base)

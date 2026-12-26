@@ -1,5 +1,6 @@
 // pyfiglet - simple text banners (pyfiglet-inspired subset)
-// Ported subset of pyfiglet.
+// Ported subset of pyfiglet: framed banners plus a built-in 4x5 block
+// font covering A-Z, 0-9, space, and common punctuation.
 
 fn border(text: str) -> str:
     w = len(text) + 2
@@ -28,3 +29,131 @@ fn repeat_line(ch: str, count: i32) -> str:
 fn full_banner(text: str) -> str:
     big = stretch(upper(text), 1)
     return border(big)
+
+fn _glyph(ch: str) -> str:
+    if ch == "A":
+        return " ## " + "#  #" + "####" + "#  #" + "#  #"
+    if ch == "B":
+        return "### " + "#  #" + "### " + "#  #" + "### "
+    if ch == "C":
+        return " ###" + "#   " + "#   " + "#   " + " ###"
+    if ch == "D":
+        return "### " + "#  #" + "#  #" + "#  #" + "### "
+    if ch == "E":
+        return "####" + "#   " + "### " + "#   " + "####"
+    if ch == "F":
+        return "####" + "#   " + "### " + "#   " + "#   "
+    if ch == "G":
+        return " ###" + "#   " + "# ##" + "#  #" + " ###"
+    if ch == "H":
+        return "#  #" + "#  #" + "####" + "#  #" + "#  #"
+    if ch == "I":
+        return "####" + " ## " + " ## " + " ## " + "####"
+    if ch == "J":
+        return "####" + "   #" + "   #" + "#  #" + " ## "
+    if ch == "K":
+        return "#  #" + "# # " + "##  " + "# # " + "#  #"
+    if ch == "L":
+        return "#   " + "#   " + "#   " + "#   " + "####"
+    if ch == "M":
+        return "#  #" + "####" + "####" + "#  #" + "#  #"
+    if ch == "N":
+        return "#  #" + "## #" + "# ##" + "#  #" + "#  #"
+    if ch == "O":
+        return " ## " + "#  #" + "#  #" + "#  #" + " ## "
+    if ch == "P":
+        return "### " + "#  #" + "### " + "#   " + "#   "
+    if ch == "Q":
+        return " ## " + "#  #" + "#  #" + "# ##" + " ###"
+    if ch == "R":
+        return "### " + "#  #" + "### " + "# # " + "#  #"
+    if ch == "S":
+        return " ###" + "#   " + " ## " + "   #" + "### "
+    if ch == "T":
+        return "####" + " ## " + " ## " + " ## " + " ## "
+    if ch == "U":
+        return "#  #" + "#  #" + "#  #" + "#  #" + " ## "
+    if ch == "V":
+        return "#  #" + "#  #" + "#  #" + " ## " + " ## "
+    if ch == "W":
+        return "#  #" + "#  #" + "####" + "####" + "#  #"
+    if ch == "X":
+        return "#  #" + "#  #" + " ## " + "#  #" + "#  #"
+    if ch == "Y":
+        return "#  #" + "#  #" + " ## " + " ## " + " ## "
+    if ch == "Z":
+        return "####" + "   #" + " ## " + "#   " + "####"
+    if ch == "0":
+        return " ## " + "#  #" + "#  #" + "#  #" + " ## "
+    if ch == "1":
+        return " ## " + "  # " + "  # " + "  # " + " ###"
+    if ch == "2":
+        return "### " + "   #" + " ## " + "#   " + "####"
+    if ch == "3":
+        return "### " + "   #" + " ## " + "   #" + "### "
+    if ch == "4":
+        return "#  #" + "#  #" + "####" + "   #" + "   #"
+    if ch == "5":
+        return "####" + "#   " + "### " + "   #" + "### "
+    if ch == "6":
+        return " ###" + "#   " + "### " + "#  #" + " ## "
+    if ch == "7":
+        return "####" + "   #" + "  # " + " #  " + " #  "
+    if ch == "8":
+        return " ## " + "#  #" + " ## " + "#  #" + " ## "
+    if ch == "9":
+        return " ## " + "#  #" + " ###" + "   #" + "### "
+    if ch == ".":
+        return "    " + "    " + "    " + " ## " + " ## "
+    if ch == ",":
+        return "    " + "    " + "    " + " ## " + " #  "
+    if ch == "!":
+        return " ## " + " ## " + " ## " + "    " + " ## "
+    if ch == "?":
+        return "### " + "   #" + " ## " + "    " + " ## "
+    if ch == "-":
+        return "    " + "    " + "####" + "    " + "    "
+    if ch == "_":
+        return "    " + "    " + "    " + "    " + "####"
+    if ch == ":":
+        return "    " + " ## " + "    " + " ## " + "    "
+    if ch == "/":
+        return "   #" + "  # " + " #  " + "#   " + "    "
+    if ch == "+":
+        return "    " + " #  " + "### " + " #  " + "    "
+    if ch == "=":
+        return "    " + "####" + "    " + "####" + "    "
+    if ch == "'":
+        return " ## " + " #  " + "    " + "    " + "    "
+    if ch == "\"":
+        return "# # " + "# # " + "    " + "    " + "    "
+    if ch == " ":
+        return "    " + "    " + "    " + "    " + "    "
+    return "####" + "#  #" + "#  #" + "#  #" + "####"
+
+fn _glyph_row(ch: str, row: i32) -> str:
+    g = _glyph(upper(ch))
+    if row < 0 || row > 4:
+        return "    "
+    return substr(g, row * 4, 4)
+
+// banner_with draws upper-case text in the 4x5 block font; gap spaces go
+// between letters. Rows are five lines joined by newlines.
+fn banner_with(text: str, gap: i32) -> str:
+    if gap < 0:
+        gap = 0
+    text = upper(text)
+    out = ""
+    for row in 0..5:
+        line = ""
+        for i in 0..len(text):
+            if i > 0:
+                line = line + repeat(" ", gap)
+            line = line + _glyph_row(char_at(text, i), row)
+        if row > 0:
+            out = out + "\n"
+        out = out + trim_end(line)
+    return out
+
+fn banner(text: str) -> str:
+    return banner_with(text, 1)

@@ -59,7 +59,9 @@ var reservedNames = map[string]bool{
 	// Strix built-in names
 	"min": true, "max": true, "pow": true, "floor": true, "ceil": true, "round": true,
 	"sin": true, "cos": true, "tan": true, "log": true, "log2": true, "log10": true,
-	"exp": true, "upper": true, "lower": true, "trim": true, "reverse": true,
+	"exp": true, "upper": true, "lower": true, "trim": true, "trim_start": true, "trim_end": true, "reverse": true,
+	"atan": true, "asin": true, "acos": true, "sinh": true, "cosh": true, "tanh": true,
+	"degrees": true, "radians": true, "atan2": true,
 	"repeat": true, "contains": true, "starts_with": true, "ends_with": true,
 	"index_of": true, "len": true, "str": true,
 	"char_at": true, "substr": true, "ord": true, "chr": true,
@@ -89,7 +91,7 @@ var reservedNames = map[string]bool{
 }
 
 // Version is written into the generated C header comment.
-const Version = "10.0"
+const Version = "11.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -276,7 +278,7 @@ func (g *Generator) need(name string) { g.used[name] = true }
 var helperOrder = []string{
 	"args", "files", "dirs", "http", "gui", "time", "random",
 	"concat", "fmt",
-	"upper", "lower", "trim", "reverse", "repeat", "strings2", "url",
+	"upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "strings2", "url",
 	"starts_with", "ends_with", "index_of",
 	"char_at", "substr", "ord", "chr", "parse_int", "parse_float",
 	"in_i32", "in_i64", "in_f64", "in_bool", "in_str", "arrays",
@@ -340,6 +342,26 @@ static const char *strix_str_format(const char *fmt, ...) {
     char *out = (char *)malloc(n + 1);
 ` + oomCheck + `    memcpy(out, s + start, n);
     out[n] = '\0';
+    return (const char *)out;
+}`,
+
+	"trim_start": `static const char *strix_trim_start(const char *s) {
+    size_t start = 0;
+    size_t n = strlen(s);
+    while (start < n && isspace((unsigned char)s[start])) start++;
+    size_t len = n - start;
+    char *out = (char *)malloc(len + 1);
+` + oomCheck + `    memcpy(out, s + start, len);
+    out[len] = '\0';
+    return (const char *)out;
+}`,
+
+	"trim_end": `static const char *strix_trim_end(const char *s) {
+    size_t end = strlen(s);
+    while (end > 0 && isspace((unsigned char)s[end - 1])) end--;
+    char *out = (char *)malloc(end + 1);
+` + oomCheck + `    memcpy(out, s, end);
+    out[end] = '\0';
     return (const char *)out;
 }`,
 
@@ -1016,7 +1038,7 @@ static __attribute__((unused)) const char *strix_http_request(const char *method
     HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
     char *out = NULL;
     const char *result = "";
-    hSession = WinHttpOpen(L"Strix/10.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    hSession = WinHttpOpen(L"Strix/11.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
     WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
     hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
@@ -1799,7 +1821,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) > 0 {
 				return g.typeOf(x.Args[0])
 			}
-		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow":
+		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2":
 			return ast.F64Type
 		case "min", "max":
 			// An integer literal next to an i64 value makes the result i64,
@@ -1817,7 +1839,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) == 1 {
 				return g.typeOf(x.Args[0])
 			}
-		case "upper", "lower", "trim", "reverse", "repeat", "str", "read_line", "char_at", "substr", "chr":
+		case "upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "str", "read_line", "char_at", "substr", "chr":
 			return ast.StrType
 		case "contains", "starts_with", "ends_with":
 			return ast.BoolType
@@ -2144,13 +2166,21 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		default:
 			return "abs(" + arg + ")"
 		}
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh":
 		if len(x.Args) == 1 {
 			return x.Name + "(" + g.expr(x.Args[0], 0) + ")"
 		}
-	case "pow":
+	case "degrees":
+		if len(x.Args) == 1 {
+			return "((" + g.expr(x.Args[0], 0) + ") * 180.0 / 3.141592653589793)"
+		}
+	case "radians":
+		if len(x.Args) == 1 {
+			return "((" + g.expr(x.Args[0], 0) + ") * 3.141592653589793 / 180.0)"
+		}
+	case "pow", "atan2":
 		if len(x.Args) == 2 {
-			return "pow(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+			return x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
 		}
 	case "min", "max":
 		if len(x.Args) == 2 {
@@ -2179,7 +2209,7 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		if len(x.Args) == 1 {
 			return g.toStrExpr(x.Args[0])
 		}
-	case "upper", "lower", "trim", "reverse":
+	case "upper", "lower", "trim", "trim_start", "trim_end", "reverse":
 		if len(x.Args) == 1 {
 			g.need(x.Name)
 			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"

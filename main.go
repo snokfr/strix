@@ -22,9 +22,9 @@ import (
 )
 
 // version is the Strix version. Keep it in step with codegen.Version.
-const version = "10.0.0"
+const version = "11.0.0"
 
-const usage = `strixc - the Strix compiler (v10.0)
+const usage = `strixc - the Strix compiler (v11.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe

@@ -64,9 +64,22 @@ var builtins = map[string]builtin{
 	"exp":   {name: "exp", minArgs: 1, maxArgs: 1},
 	"pow":   {name: "pow", minArgs: 2, maxArgs: 2},
 
+	// More decimal math helpers (v11.0).
+	"atan":    {name: "atan", minArgs: 1, maxArgs: 1},
+	"asin":    {name: "asin", minArgs: 1, maxArgs: 1},
+	"acos":    {name: "acos", minArgs: 1, maxArgs: 1},
+	"sinh":    {name: "sinh", minArgs: 1, maxArgs: 1},
+	"cosh":    {name: "cosh", minArgs: 1, maxArgs: 1},
+	"tanh":    {name: "tanh", minArgs: 1, maxArgs: 1},
+	"degrees": {name: "degrees", minArgs: 1, maxArgs: 1},
+	"radians": {name: "radians", minArgs: 1, maxArgs: 1},
+	"atan2":   {name: "atan2", minArgs: 2, maxArgs: 2},
+
 	"upper":       {name: "upper", minArgs: 1, maxArgs: 1},
 	"lower":       {name: "lower", minArgs: 1, maxArgs: 1},
 	"trim":        {name: "trim", minArgs: 1, maxArgs: 1},
+	"trim_start":  {name: "trim_start", minArgs: 1, maxArgs: 1},
+	"trim_end":    {name: "trim_end", minArgs: 1, maxArgs: 1},
 	"reverse":     {name: "reverse", minArgs: 1, maxArgs: 1},
 	"repeat":      {name: "repeat", minArgs: 2, maxArgs: 2},
 	"contains":    {name: "contains", minArgs: 2, maxArgs: 2},
@@ -1444,7 +1457,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return t, true
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians":
 		t := argTypes[0]
 		if t.Kind != ast.TypeF64 {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
@@ -1453,12 +1466,12 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.F64Type, true
-	case "pow":
+	case "pow", "atan2":
 		for i := 0; i < 2; i++ {
 			if argTypes[i].Kind != ast.TypeF64 {
 				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
-					fmt.Sprintf("`pow` needs decimal numbers, found `%s` for argument %d", argTypes[i], i+1),
-					"write both values with a decimal point, like `pow(2.0, 3.0)`")
+					fmt.Sprintf("`%s` needs decimal numbers, found `%s` for argument %d", b.name, argTypes[i], i+1),
+					fmt.Sprintf("write both values with a decimal point, like `%s(2.0, 3.0)`", b.name))
 				return ast.InvalidType, false
 			}
 		}
@@ -1481,7 +1494,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.StrType, true
-	case "upper", "lower", "trim", "reverse":
+	case "upper", "lower", "trim", "trim_start", "trim_end", "reverse":
 		t := argTypes[0]
 		if t.Kind != ast.TypeStr {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",

@@ -295,3 +295,92 @@ func TestLibraryErrors(t *testing.T) {
 		}
 	})
 }
+
+// TestLibraryDocsMatchExports checks the library architecture catalog: every
+// bundled library appears once in docs/LIBRARIES.md, and the Functions list of
+// each entry is exactly the set of public (non-underscore) functions exported
+// by that library file. Private helpers start with `_` and are not catalogued.
+func TestLibraryDocsMatchExports(t *testing.T) {
+	docBytes, err := os.ReadFile(filepath.Join("..", "docs", "LIBRARIES.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := map[string]map[string]bool{}
+	for _, line := range strings.Split(string(docBytes), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if !strings.HasPrefix(line, "- **`") {
+			continue
+		}
+		rest := line[len("- **`"):]
+		end := strings.Index(rest, "`**")
+		if end < 0 {
+			continue
+		}
+		name := rest[:end]
+		fi := strings.Index(line, "Functions: ")
+		if fi < 0 {
+			t.Errorf("docs/LIBRARIES.md entry for %s has no Functions list", name)
+			continue
+		}
+		list := strings.TrimSuffix(line[fi+len("Functions: "):], ".")
+		set := map[string]bool{}
+		for _, part := range strings.Split(list, ", ") {
+			fn := strings.Trim(strings.TrimSpace(part), "`")
+			if fn != "" {
+				if set[fn] {
+					t.Errorf("docs/LIBRARIES.md entry for %s lists function %s more than once", name, fn)
+				}
+				set[fn] = true
+			}
+		}
+		if _, dup := docs[name]; dup {
+			t.Errorf("docs/LIBRARIES.md lists %s more than once", name)
+		}
+		docs[name] = set
+	}
+	count := 0
+	for _, group := range []string{"python", "cpp", "cs"} {
+		for _, f := range libFiles(t, group) {
+			count++
+			name := strings.TrimSuffix(filepath.Base(f), ".st")
+			data, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			exports := map[string]bool{}
+			for _, line := range strings.Split(string(data), "\n") {
+				line = strings.TrimRight(line, "\r")
+				if !strings.HasPrefix(line, "fn ") {
+					continue
+				}
+				rest := line[len("fn "):]
+				p := strings.Index(rest, "(")
+				if p < 0 {
+					continue
+				}
+				fn := strings.TrimSpace(rest[:p])
+				if fn != "" && !strings.HasPrefix(fn, "_") {
+					exports[fn] = true
+				}
+			}
+			docSet, ok := docs[name]
+			if !ok {
+				t.Errorf("docs/LIBRARIES.md has no entry for %s", name)
+				continue
+			}
+			for fn := range exports {
+				if !docSet[fn] {
+					t.Errorf("docs/LIBRARIES.md entry for %s is missing function %s", name, fn)
+				}
+			}
+			for fn := range docSet {
+				if !exports[fn] {
+					t.Errorf("docs/LIBRARIES.md entry for %s lists extra function %s", name, fn)
+				}
+			}
+		}
+	}
+	if count != len(docs) {
+		t.Errorf("found %d library files but %d docs/LIBRARIES.md entries", count, len(docs))
+	}
+}

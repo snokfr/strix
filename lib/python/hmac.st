@@ -1,5 +1,75 @@
-// hmac - keyed message tags (non-cryptographic teaching subset).
-// Ported subset of Python's hmac module: keyed FNV-style mixing.
+// hmac - HMAC-SHA256 tags plus legacy keyed mixers.
+// Ported subset of Python's hmac module: HMAC-SHA256 (RFC 2104) in
+// hmac_sha256_hex and verify_sha256. The old FNV-style helpers are kept for
+// compatibility and are not cryptographic.
+
+use hashlib
+
+fn _hex_pair(b: i32) -> str:
+    digits = "0123456789abcdef"
+    return char_at(digits, (b >> 4) & 15) + char_at(digits, b & 15)
+
+fn _hex_text(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        out = out + _hex_pair(ord(char_at(s, i)))
+    return out
+
+fn _hex_byte(hex: str, idx: i32) -> i32:
+    digits = "0123456789abcdef"
+    a = index_of(digits, lower(char_at(hex, idx * 2)))
+    b = index_of(digits, lower(char_at(hex, idx * 2 + 1)))
+    return a * 16 + b
+
+fn _key_hex(key: str) -> str:
+    if len(key) > 64:
+        return hashlib.sha256_hex(key)
+    return _hex_text(key)
+
+fn _pad_key(key_hex: str) -> str:
+    out = key_hex
+    n = len(key_hex) / 2
+    for i in n..64:
+        out = out + "00"
+    return out
+
+fn _xor_pad(key_hex: str, pad: i32) -> str:
+    out = ""
+    for i in 0..64:
+        b = pad
+        if i < len(key_hex) / 2:
+            b = _hex_byte(key_hex, i) ^ pad
+        out = out + _hex_pair(b)
+    return out
+
+// hmac_sha256_hex returns the 64-hex-character HMAC-SHA256 tag for a key and
+// message (RFC 2104, 64-byte block).
+fn hmac_sha256_hex(key: str, msg: str) -> str:
+    kh = _pad_key(_key_hex(key))
+    inner = hashlib._sha256_hex_of_hex(_xor_pad(kh, 54) + _hex_text(msg))
+    return hashlib._sha256_hex_of_hex(_xor_pad(kh, 92) + inner)
+
+fn _compact_hex(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c != " " && c != "\t" && c != "\n" && c != "\r":
+            out = out + c
+    return lower(out)
+
+// verify_sha256 compares a tag with hmac_sha256_hex in constant time for the
+// matched length. Case and spaces in the hex tag are ignored.
+fn verify_sha256(key: str, msg: str, tag_hex: str) -> bool:
+    want = hmac_sha256_hex(key, msg)
+    got = _compact_hex(tag_hex)
+    if len(got) != len(want):
+        return false
+    diff = 0
+    for i in 0..len(got):
+        diff = diff | (ord(char_at(got, i)) ^ ord(char_at(want, i)))
+    return diff == 0
+
+// ---- Legacy keyed mixers (kept for old programs; not cryptographic) ----
 
 fn _mix(h: i64, v: i64) -> i64:
     x = (h ^ v) & 4294967295

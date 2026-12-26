@@ -1,4 +1,4 @@
-# The Strix Guide (v10.0)
+# The Strix Guide (v11.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,24 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v10.0, and the
+Every example in this guide was compiled and run with `strixc` v11.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled, but its window was not opened or clicked. The exception is the window interaction:
 gui programs were compile-tested and their safe fallback behavior was run, but
-no window was clicked or typed into during the v8.0, v9.0, and v10.0 checks.
+no window was clicked or typed into during the v8.0 through v11.0 checks.
+
+**New in v11.0:** 11 new compiler built-ins: `atan`, `asin`, `acos`, `sinh`,
+`cosh`, `tanh`, `atan2`, `degrees`, `radians`, `trim_start`, and `trim_end`.
+Sixteen libraries were upgraded into fuller architectures: real SHA-256,
+SHA-1, and MD5 digests in `hashlib`; real HMAC-SHA256 with `verify_sha256` in
+`hmac`; digest wrappers in `cs_crypto`; complex arithmetic in `cmath`; order
+and spread statistics in `statistics`; seeded choices and ranges in `random`;
+JSON unescape, typed extractors, and array helpers in `json`; suffix helpers
+in `pathlib`; real folder globbing in `glob`; real text-file copy and move in
+`shutil`; a 4x5 block font in `pyfiglet`; general renderers in `rich`,
+`tqdm`, `prettytable`, `terminaltables`, and `tabulate`. There are no new
+libraries: the catalog stays at 261. See sections 13 and 23 and
+[LIBRARIES.md](LIBRARIES.md).
 
 **New in v10.0:** the full `logging` library: levels, filters, UTC time text,
 record templates, `%`-formatting, JSON lines, stream text, file handlers, and
@@ -1438,6 +1451,15 @@ with a decimal point: `sqrt(16.0)`, not `sqrt(16)`.
 | `log2(x)`     | log base 2                        | `log2(8.0)` is `3`           |
 | `log10(x)`    | log base 10                       | `log10(1000.0)` is `3`       |
 | `exp(x)`      | e to the power `x`                | `exp(0.0)` is `1`            |
+| `atan(x)`     | arc tangent (radians)             | `atan(1.0)` is `0.785398`    |
+| `asin(x)`     | arc sine (radians)                | `asin(0.0)` is `0`           |
+| `acos(x)`     | arc cosine (radians)              | `acos(1.0)` is `0`           |
+| `atan2(y, x)` | angle of the point (x, y), in radians | `atan2(1.0, 1.0)` is `0.785398` |
+| `degrees(x)`  | radians to degrees                | `degrees(3.141592653589793)` is `180` |
+| `radians(x)`  | degrees to radians                | `radians(180.0)` is `3.14159` |
+| `sinh(x)`     | hyperbolic sine                   | `sinh(0.0)` is `0`           |
+| `cosh(x)`     | hyperbolic cosine                 | `cosh(0.0)` is `1`           |
+| `tanh(x)`     | hyperbolic tangent                | `tanh(0.0)` is `0`           |
 
 ```strix
 print(pow(2.0, 10.0))
@@ -1459,7 +1481,20 @@ Output:
 
 These functions need decimal numbers: write the value with a decimal point,
 like `sqrt(16.0)` or `pow(2.0, 10.0)`. `abs`, `min`, and `max` also work on
-whole numbers (top of this section).
+whole numbers (top of this section). The v11.0 inverse, hyperbolic, and angle
+calls work the same way:
+
+```strix
+print(atan(1.0), atan2(1.0, 1.0), degrees(3.141592653589793), radians(180.0))
+print(asin(0.0), acos(1.0), sinh(0.0), cosh(0.0), tanh(0.0))
+```
+
+Output:
+
+```text
+0.785398 0.785398 180 3.14159
+0 0 0 1 0
+```
 
 ### Text: `str`, `len`, and string functions
 
@@ -1470,6 +1505,8 @@ whole numbers (top of this section).
 | `upper(s)`             | a new `str` in capitals            | `upper("abc")` is `"ABC"` |
 | `lower(s)`             | a new `str` in small letters       | `lower("ABC")` is `"abc"` |
 | `trim(s)`              | a new `str` without spaces, tabs, and new lines at both ends | `trim("  hi  ")` is `"hi"` |
+| `trim_start(s)`        | a new `str` without spaces, tabs, and new lines at the left end | `trim_start("  hi  ")` is `"hi  "` |
+| `trim_end(s)`          | a new `str` without spaces, tabs, and new lines at the right end | `trim_end("  hi  ")` is `"  hi"` |
 | `reverse(s)`           | a new `str` with the text backwards | `reverse("abc")` is `"cba"` |
 | `repeat(s, n)`         | `s` repeated `n` times (`n` is `i32`; `n <= 0` gives `""`) | `repeat("ab", 3)` is `"ababab"` |
 | `contains(s, part)`    | `bool`: does `s` hold `part`?      | `contains("hello", "ell")` is `true` |
@@ -1519,6 +1556,16 @@ Good to know:
   found".
 - `part in text` does the same as `contains(text, part)`. `x in words` checks
   array items. See section 15.
+- The v11.0 calls `trim_start` and `trim_end` remove whitespace from one end
+  only:
+
+```strix
+print("[" + trim_start("  hi  ") + "]", "[" + trim_end("  hi  ") + "]")
+```
+
+```text
+[hi  ] [  hi]
+```
 
 ### Text positions, characters, and numbers
 
@@ -2461,7 +2508,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v10.0 does not do yet
+## 22. Things Strix v11.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2489,17 +2536,18 @@ byte, so decode only text you trust.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 through v10.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v10.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v11.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v11.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 and v10.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v11.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
 | A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
+| Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control |
 | Sorting only part of an array, or sorting by a custom key | `sort` sorts the whole array from small to large; copy the part you want into a new array first |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v10.0)
+## 23. Libraries and modules (since v3.0, catalog v11.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2546,8 +2594,10 @@ See [LIBRARIES.md](LIBRARIES.md) for the full catalog: what every library is a
 port of and the functions it gives you. The bundled libraries are **compact
 ports**: each gives a small, useful subset of the original library, in pure
 Strix. The hashing and cipher modules (for example `hashlib`, `hmac`,
-`secrets`, `cs_crypto`) are teaching subsets and are **not** safe for real
-security work. `zxcvbn` is a simple strength heuristic. The v7.0 additions
+`secrets`, and the legacy cipher calls in `cs_crypto`) are teaching subsets
+and are **not** safe for real security work; the SHA-256, SHA-1, MD5, and
+HMAC-SHA256 calls in `hashlib`, `hmac`, and `cs_crypto` give real digests.
+`zxcvbn` is a simple strength heuristic. The v7.0 additions
 have their own limits: `zlib` gives checksums only (no compression), `h3` uses
 a simplified grid index, `convertdate` covers Gregorian dates and Julian day
 numbers only, `jinja2`/`chevron` only substitute simple variables, and
@@ -2555,12 +2605,69 @@ numbers only, `jinja2`/`chevron` only substitute simple variables, and
 lists the limits in one place, and [FIDELITY.md](FIDELITY.md) records the
 100-round fidelity pass that checks every library. The v8.0 file, HTTP, and
 window calls and the v9.0 time, random, text, array, folder, and URL calls are
-built in and do not change the number of libraries. The new v10.0 `logging`
-library is the exception to the compact-port rule: it gives the full stateless
-core of Python's logging module (levels, record templates, `%`-formatting,
-JSON lines, filters, stream text, file handlers, and size-based rotating
-files). It uses UTC time and has no global logger registry, so pass the
-settings to each call.
+built in and do not change the number of libraries. The v10.0 `logging`
+library is a full stateless module: it gives the full stateless core of
+Python's logging module (levels, record templates, `%`-formatting, JSON
+lines, filters, stream text, file handlers, and size-based rotating files).
+It uses UTC time and has no global logger registry, so pass the settings to
+each call. The v11.0 pass keeps the same 261 libraries and upgrades 16 of
+them: `hashlib` (real SHA-256, SHA-1, and MD5), `hmac` (HMAC-SHA256 and
+`verify_sha256`), `cs_crypto` digest wrappers, `cmath` complex arithmetic,
+`statistics` list statistics, `random` choices and ranges, `json` unescape,
+typed extractors, and array helpers, `pathlib` suffix helpers, `glob` folder
+matching, `shutil` real text-file copy and move, `pyfiglet` block banners, and
+`rich`, `tqdm`, `prettytable`, `terminaltables`, `tabulate` renderers.
+
+```strix
+use hashlib
+use hmac
+use statistics
+
+print(hashlib.sha256_hex("abc"))
+tag = hmac.hmac_sha256_hex("key", "abc")
+print(hmac.verify_sha256("key", "abc", tag))
+print(statistics.mean("1,2,3,4"), statistics.median("1,2,3,4"))
+```
+
+Output:
+
+```text
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+true
+2.5 2.5
+```
+
+v11.0 library call rules:
+
+- Library calls still take and return single values; list-style input is
+  comma-separated text. `statistics` ignores empty fields and trims spaces;
+  `random.choice` and `weighted_index` trim items; table libraries use
+  newline rows and comma cells (no quoting).
+- `cmath` calls take a real and an imaginary part as two decimal numbers;
+  division by the zero pair gives `0.0`, `pow_real`/`pow_imag` give `1` and
+  `0` for a zero base with a zero exponent, and `sqrt_real`/`sqrt_imag` give
+  the principal square root.
+- `hashlib` and `hmac` hash the whole text in one call; `hmac.verify_sha256`
+  is case-insensitive and ignores spaces in the hex tag. `json.escape_string`
+  writes control bytes as `\u00XX`; `json.extract_string` unescapes text;
+  `json.unescape_string` turns surrogate halves into `?` and drops a NUL code
+  (Strix text cannot hold zero bytes); `json.array_length` and
+  `json.array_item` read top-level arrays only, and `json.array_item` gives
+  `""` for a malformed array, negative index, or index past the end.
+- `glob.match_folder`, `count_folder`, and `first_folder` check one folder
+  through `read_dir` (sorted, non-recursive) with `fnmatch` patterns.
+  `shutil.copy_file`, `copy_if_exists`, `move_file`, and `touch_file` return
+  `bool`; copies are for text files; moving a file to itself gives `true`.
+  `shutil.copy_if_exists` gives `true` when the source is missing (it skips
+  the copy). `shutil.touch_file` leaves an existing file alone and gives
+  `false` for a folder or failed write.
+- `random` stays stateless and repeatable: every call takes the seed; use
+  `next_seed` to advance it. `shuffle_order` returns a comma list of unique
+  indices; `gauss` uses Box-Muller; `randrange` uses a seed, start, stop, and
+  stride (a zero stride returns start).
+- `pyfiglet.banner` and `banner_with` draw a 4x5 ASCII block font for A-Z,
+  0-9, space, and common punctuation; `rich`, `tqdm`, and the table libraries
+  return plain text (no colors or terminal control).
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
@@ -2708,7 +2815,7 @@ strixc libs
 Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v10.0.0)
+Strix libraries (v11.0.0)
 
 Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
@@ -2945,7 +3052,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v10.0)
+strixc - the Strix compiler (v11.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -2980,7 +3087,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 10.0.0` |
+| `--version` | print `strixc 11.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2993,7 +3100,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v10.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v11.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3083,7 +3190,10 @@ compilation of every `gui_*` call, new built-in type errors, and type inference.
 calls, their type errors, and their type inference. `logging_test.go` builds and
 runs a program that uses every function of the v10.0 `logging` library, checks
 levels, templates, negative times, control-character escaping, JSON, file
-handlers, and rotation, and checks 64 output lines.
+handlers, and rotation, and checks 64 output lines. `library_architecture_test.go`
+tests the v11.0 built-ins plus real digest, HMAC, glob, and shutil file
+operations; `TestLibraryDocsMatchExports` in `tests/modules_test.go` checks that
+each catalog entry's Functions list matches its public exports.
 
 What is where:
 
@@ -3095,7 +3205,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0 and v9.0 built-ins, and the v10.0 logging library |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, and the v11.0 built-ins and upgraded libraries |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

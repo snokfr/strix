@@ -1,5 +1,6 @@
-// shutil - file name and size text helpers (offline)
-// Ported subset of Python's shutil module.
+// shutil - file copying, moving, and name helpers
+// Ported subset of Python's shutil module: path naming helpers plus real
+// file copy, move, touch, and size calls through the v8 built-ins.
 
 use pathlib
 
@@ -45,3 +46,34 @@ fn disk_usage_text(size: i64) -> str:
 
 fn is_empty_list(list_csv: str) -> bool:
     return trim(list_csv) == ""
+
+// copy_file copies a text file to a new path. It gives false when src is
+// missing, is a folder, or dst cannot be written.
+fn copy_file(src: str, dst: str) -> bool:
+    if file_size(src) < 0:
+        return false
+    return write_file(dst, read_file(src))
+
+// copy_if_exists copies only when src is a file; a missing src is skipped.
+fn copy_if_exists(src: str, dst: str) -> bool:
+    if !file_exists(src):
+        return true
+    return copy_file(src, dst)
+
+// move_file copies then removes src. Moving a file to the same path is true.
+fn move_file(src: str, dst: str) -> bool:
+    if src == dst:
+        return file_exists(src)
+    if !copy_file(src, dst):
+        return false
+    return remove_file(src)
+
+// touch_file creates an empty file when it is missing. Existing files are
+// left unchanged and give true; a folder gives false.
+fn touch_file(path: str) -> bool:
+    if file_exists(path):
+        return file_size(path) >= 0
+    return write_file(path, "")
+
+fn file_bytes(path: str) -> i64:
+    return file_size(path)

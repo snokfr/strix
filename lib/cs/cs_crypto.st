@@ -1,6 +1,10 @@
-// cs_crypto - simple hashes and text ciphers
-// Ported subset of .NET System.Security.Cryptography helpers (educational,
-// not for real secrets).
+// cs_crypto - real digests plus simple text ciphers
+// Ported subset of .NET System.Security.Cryptography helpers: SHA-256, SHA-1,
+// MD5, and HMAC-SHA256 through hashlib and hmac. djb2_hash, fnv1a_hash,
+// xor_text, and caesar_text stay as educational helpers for old programs.
+
+use hashlib
+use hmac
 
 fn djb2_hash(s: str) -> i64:
     h: i64 = 5381
@@ -42,3 +46,15 @@ fn caesar_text(text: str, shift: i32) -> str:
         out = out + chr(c)
         i += 1
     return out
+
+fn sha256_hex(s: str) -> str:
+    return hashlib.sha256_hex(s)
+
+fn sha1_hex(s: str) -> str:
+    return hashlib.sha1_hex(s)
+
+fn md5_hex(s: str) -> str:
+    return hashlib.md5_hex(s)
+
+fn hmac_sha256_hex(key: str, msg: str) -> str:
+    return hmac.hmac_sha256_hex(key, msg)

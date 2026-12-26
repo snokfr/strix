@@ -1,6 +1,6 @@
-# Strix Libraries (v10.0.0)
+# Strix Libraries (v11.0.0)
 
-Strix v10.0 comes with **261 ready-made libraries**:
+Strix v11.0 comes with **261 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -19,9 +19,34 @@ placeholder; `format_values` splits values on `|` (a value cannot contain `|`,
 missing values become empty text, and extra values are ignored); width and
 precision flags are not supported; JSON escapes control bytes as `\u00XX` and
 `%r` as `\xHH`; rotation is size-based only. GUIDE.md section 23 has all the
-call rules. A few of the hashing and cipher modules (`hashlib`, `hmac`, `secrets`,
-`cs_crypto`) are teaching subsets and are **not** safe for real security work.
-`zxcvbn` is a simple password-strength heuristic, not a security check.
+call rules. `hashlib`, `hmac`, and the digest calls of `cs_crypto` give real
+SHA-256, SHA-1, MD5, and HMAC-SHA256 hex values. The legacy checksum calls
+(djb2, FNV-1a, XOR, Caesar), `secrets` (deterministic seeds), and `zxcvbn`
+(a simple password-strength heuristic) are teaching tools and are **not** safe
+for real security work.
+
+The v11.0 library pass upgrades 16 modules from tiny helper sets to fuller
+architectures: `hashlib` (real SHA-256, SHA-1, MD5 plus checksums), `hmac`
+(HMAC-SHA256 with verify_sha256), `cs_crypto` wrappers, `cmath` (22 complex
+helpers), `statistics` (18 order and spread helpers on comma lists), `random`
+(12 seeded calls), `json` (12 unescape, extractor, and array helpers),
+`pathlib` (13 suffix and slash helpers), `glob` (folder matching through
+read_dir), `shutil` (real text-file copy, move, touch, and byte-size calls),
+`pyfiglet` (built-in 4x5 block font), `rich`, `tqdm`, `prettytable`,
+`terminaltables`, and `tabulate` (general CSV-row renderers). Limits: library
+calls still take and return scalars; list-style inputs use comma-separated text
+(spaces are trimmed and empty fields are ignored where the library notes say
+so); order statistics scan that text instead of a stored array; SHA and HMAC
+calls are one-shot whole-string calls (no streaming); `glob` checks one folder
+(non-recursive) with `fnmatch`; `shutil` copies text files only; tables use
+simple comma cells with no quoting; `pyfiglet` draws an ASCII block font, not
+FIGlet `.flf` files; `rich` and `tqdm` return text only (no colors or terminal
+control); `json.unescape_string` turns surrogate halves into `?` and drops a NUL
+code because Strix text cannot hold zero bytes; `shutil.copy_if_exists` gives
+`true` when the source is missing (it skips the copy). GUIDE.md section 23 has
+call rules and examples. Every entry's Func
+tions list below matches its public exports, and `TestLibraryDocsMatchExports`
+checks that architecture rule.
 
 Some modules added in v7.0 have real limits worth knowing:
 
@@ -101,8 +126,11 @@ The v8.0 file, command-line, environment, HTTP, and window calls and the v9.0
 time, random, text, array, folder, path, and URL calls are built into the
 compiler. They do not add or change library modules. The v10.0 `logging`
 module is a normal library: write `use logging` and pass the settings to each
-call. It uses the v8.0 file calls and the v9.0 time and text calls. See
-[GUIDE.md](GUIDE.md), sections 20 and 21, for the built-ins.
+call. It uses the v8.0 file calls and the v9.0 time and text calls. The v11.0
+compiler built-ins (`atan`, `asin`, `acos`, `sinh`, `cosh`, `tanh`, `degrees`,
+`radians`, `atan2`, `trim_start`, `trim_end`) are built in too; the v11.0
+library upgrades change functions inside the existing 16 modules and add no
+new catalog entries. See [GUIDE.md](GUIDE.md), sections 13, 20, 21, and 23.
 
 
 ## Python-inspired (201)
@@ -133,7 +161,7 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`chempy`** - molar mass, solution and ideal gas calculations Origin: Python's chempy library. Functions: `add_mass`, `moles`, `mass`, `concentration`, `dilution`, `ideal_gas_pressure`, `ideal_gas_volume`.
 - **`chevron`** - Mustache-style templates with {{ key }} tags and comments Origin: Python's chevron library. Functions: `open_tag`, `close_tag`, `replace_all`, `has_key`, `render`, `render_two`, `strip_comments`, `escape_html`.
 - **`click`** - command-line text helpers (Click-inspired subset) Origin: click. Functions: `style`, `option_line`, `command_help`, `prompt_label`, `confirm_text`, `param_count`.
-- **`cmath`** - helpers for complex numbers given as two decimal parts Origin: Python's cmath library. Functions: `modulus`, `polar_real`, `polar_imag`, `mul_real`, `mul_imag`.
+- **`cmath`** - complex-number helpers given as real and imaginary decimal parts: arithmetic, polar form, exp, log, sqrt, and pow Origin: Python's cmath library. Functions: `modulus`, `polar_real`, `polar_imag`, `mul_real`, `mul_imag`, `add_real`, `add_imag`, `sub_real`, `sub_imag`, `div_real`, `div_imag`, `conjugate_real`, `conjugate_imag`, `arg`, `exp_real`, `exp_imag`, `log_real`, `log_imag`, `sqrt_real`, `sqrt_imag`, `pow_real`, `pow_imag`.
 - **`codecs`** - classic text ciphers and byte helpers. Origin: Python's codecs module (rot13, caesar, rot47, vigenere-style xor). Functions: `caesar`, `rot13`, `rot47`, `xor_cipher`, `utf8_len`, `is_ascii`.
 - **`collections`** - character counts and small text collections Origin: Python's collections library. Functions: `count_char`, `most_common_char`, `count_word`, `unique_chars`, `is_anagram`, `strip_char`.
 - **`colorama`** - ANSI color strings (colorama-inspired subset, no printing) Origin: colorama. Functions: `paint`, `red`, `green`, `blue`, `bold`, `reset`.
@@ -167,15 +195,15 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`geographiclib`** - WGS84 constants and distance unit helpers Origin: Python's geographiclib library. Functions: `equatorial_radius_km`, `polar_radius_km`, `flattening`, `distance_km`, `km_to_miles`, `miles_to_km`, `meters_to_feet`, `feet_to_meters`.
 - **`geopy`** - latitude/longitude distance and bearing helpers Origin: Python's geopy library (spherical Earth model). Functions: `deg_to_rad`, `rad_to_deg`, `atan_approx`, `atan2_approx`, `asin_approx`, `haversine_km`, `haversine_miles`, `initial_bearing`, `destination_lat`, `destination_lon`.
 - **`getopt`** - tiny command-line string helpers (Python getopt-inspired subset) Origin: Python's getopt module. Functions: `is_space`, `normalize_args`, `find_flag`, `has_option`, `option_arg`, `positional_count`, `first_positional`.
-- **`glob`** - pattern matching over comma-separated file name lists (offline) Origin: Python's glob module. Functions: `has_magic`, `filter_names`, `first_match`, `count_matches`, `match_path`.
+- **`glob`** - pattern matching over comma-separated name lists, paths, and real folder listings (read_dir) Origin: Python's glob module. Functions: `has_magic`, `filter_names`, `first_match`, `count_matches`, `match_path`, `match_folder`, `count_folder`, `first_folder`.
 - **`gmpy2`** - 64-bit integer math (gcd, primes, roots, inverses) Origin: the gmpy2 package. Functions: `gcd64`, `lcm64`, `powmod`, `is_prime64`, `isqrt64`, `modinv`.
 - **`graphlib`** - graph size and shape formulas Origin: Python's graphlib library. Functions: `max_edges`, `max_directed_edges`, `edge_density_percent`, `triangles_complete`, `is_complete`, `is_tree`.
 - **`h3`** - simplified grid cell index helpers with resolution numbering Origin: Python's h3 library (simple grid indexing, not true H3 geometry). Functions: `encode_cell`, `resolution`, `row`, `col`, `is_valid`, `parent`, `ring_size`, `grid_distance`.
 - **`hashids`** - alphabet-based number encoding and decoding helpers Origin: Python's hashids library. Functions: `encode_one`, `decode_one`, `alphabet_ok`, `encode_pair`, `pair_part`, `checksum_char`, `verify_code`.
-- **`hashlib`** - checksum digests (non-cryptographic subset). Origin: Python's hashlib module: CRC-32, Adler-32, FNV-1a, djb2, sdbm. Functions: `crc32_hex`, `adler32`, `adler32_hex`, `fnv1a32`, `djb2`, `sdbm`.
+- **`hashlib`** - SHA-256, SHA-1, and MD5 hex digests plus checksums (CRC-32, Adler-32, FNV-1a, djb2, sdbm), all in pure Strix Origin: Python's hashlib module. Functions: `sha256_hex`, `sha1_hex`, `md5_hex`, `crc32_hex`, `adler32`, `adler32_hex`, `fnv1a32`, `djb2`, `sdbm`.
 - **`heapdict`** - binary min-heap index and shape helpers Origin: Python's heapdict library. Functions: `parent_index`, `left_child`, `right_child`, `children_count`, `last_parent`, `leaf_count`, `heap_height`, `depth_of`.
 - **`heapq`** - index arithmetic for a binary heap Origin: Python's heapq library. Functions: `parent`, `left_child`, `right_child`, `heap_depth`, `sift_up_steps`, `sift_down_steps`.
-- **`hmac`** - keyed message tags (non-cryptographic teaching subset). Origin: Python's hmac module: keyed FNV-style mixing. Functions: `sign`, `verify`, `digest_hex`, `derive_key`, `xor_tag`.
+- **`hmac`** - real HMAC-SHA256 hex tags with verify_sha256, plus legacy keyed teaching helpers Origin: Python's hmac module: HMAC-SHA256 and keyed FNV-style helpers. Functions: `hmac_sha256_hex`, `verify_sha256`, `sign`, `verify`, `digest_hex`, `derive_key`, `xor_tag`.
 - **`holidays`** - Gregorian calendar and fixed holiday date math Origin: Python's holidays library. Functions: `is_leap_year`, `days_in_month`, `weekday`, `easter_month`, `easter_day`, `nth_weekday`.
 - **`html`** - escape, unescape, and strip HTML tags. Origin: Python's html module. Functions: `escape_html`, `unescape_html`, `strip_tags`, `tag_name`, `word_count`.
 - **`humanfriendly`** - parse and format sizes, timespans and numbers Origin: Python's humanfriendly library. Functions: `size_multiplier`, `parse_size`, `format_size`, `format_timespan`, `parse_boolean`, `group_number`, `format_number`.
@@ -189,7 +217,7 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`itertools`** - counting and range products Origin: Python's itertools library. Functions: `factorial`, `npr`, `ncr`, `sum_range`, `product_range`, `count_pairs`.
 - **`jellyfish`** - string distance and similarity helpers Origin: Python's jellyfish library. Functions: `levenshtein_distance`, `hamming_distance`, `similarity`, `longest_common_prefix`, `longest_common_suffix`, `is_anagram`.
 - **`jinja2`** - Small text templates with {{ name }} placeholders Origin: Python's Jinja2 template library. Functions: `braces`, `close_braces`, `replace_all`, `has_var`, `render`, `render_two`, `strip_blocks`, `escape_html`, `render_escaped`.
-- **`json`** - quote, validate, and read simple JSON text. Origin: Python's json module. Functions: `escape_string`, `quote`, `is_valid`, `kind`, `extract_string`, `extract_int`.
+- **`json`** - quote, validate, unescape, and read JSON text with typed extractors and top-level array helpers. Origin: Python's json module. Functions: `escape_string`, `quote`, `unescape_string`, `is_valid`, `kind`, `extract_string`, `extract_value`, `extract_int`, `extract_float`, `extract_bool`, `array_length`, `array_item`.
 - **`jsonschema`** - helper checks for JSON text and schema-like rules Origin: Python's jsonschema library. Functions: `json_escape`, `looks_like_object`, `looks_like_array`, `braces_balanced`, `has_field`, `is_number_text`, `is_json_scalar`.
 - **`locale`** - number grouping and decimal separators for common locales Origin: Python's locale library. Functions: `decimal_separator`, `thousands_separator`, `group_with`, `format_localized`, `localized_decimal`, `format_currency_localized`.
 - **`logging`** - full stateless Python-style logging toolkit: levels, UTC time text, record templates, %-formatting, JSON lines, filters, stream, file, and size-based rotating handlers (no global logger registry) Origin: Python's logging module. Functions: `notset_level`, `debug_level`, `info_level`, `warning_level`, `error_level`, `critical_level`, `level_number`, `level_number_or`, `level_name`, `is_valid_level`, `level_values`, `is_enabled`, `is_enabled_name`, `format_time`, `format_asctime`, `now_text`, `now_seconds_text`, `basic_format`, `default_format`, `format_basic`, `format_message`, `format_values`, `format_record`, `format_record_named`, `format_json`, `log_line`, `debug`, `info`, `warning`, `warn`, `error`, `critical`, `fatal`, `emit_if`, `emit_named_if`, `filter_record`, `stream_simple`, `stream_named`, `stream_record`, `stream_json`, `append_line`, `log_file`, `log_file_named`, `log_now`, `log_at`, `rotate_file`, `log_rotating`, `log_rotating_simple`.
@@ -216,7 +244,7 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`ordered_set`** - ordered sets stored as comma-separated items Origin: Python's ordered-set library. Functions: `has_item`, `add_item`, `remove_item`, `size`, `index_of_item`, `at_index`, `union`.
 - **`pandas`** - column statistics helpers for single values Origin: the pandas package. Functions: `mean_growth`, `percentage_change`, `weighted_mean2`, `rolling_mean3`, `rank_value`, `is_na_marker`.
 - **`parsedatetime`** - parse and format simple human time spans Origin: Python's parsedatetime library. Functions: `unit_multiplier`, `parse_duration_seconds`, `format_duration`, `is_duration_text`, `duration_to_minutes`.
-- **`pathlib`** - path text helpers (file name, folder, extension, join) Origin: Python's pathlib module. Functions: `is_sep`, `basename`, `dirname`, `dot_index`, `extension`, `stem`, `join`, `is_absolute`.
+- **`pathlib`** - path text helpers: file name, folder, extension, suffix change, slash style, and hidden names. Origin: Python's pathlib module. Functions: `is_sep`, `basename`, `dirname`, `dot_index`, `extension`, `stem`, `join`, `is_absolute`, `with_suffix`, `as_posix`, `is_hidden`, `part_count`, `change_folder`.
 - **`pathvalidate`** - Check and clean file names and relative paths Origin: Python's pathvalidate package. Functions: `bad_name_char`, `is_valid_filename`, `sanitize_filename`, `is_valid_extension`, `ensure_extension`, `strip_extension`, `is_safe_relative_path`.
 - **`pendulum`** - date seasons, ages, and simple period helpers Origin: Python's pendulum package. Functions: `season`, `quarter`, `days_in_month`, `age_on`, `add_years`, `is_leap_year`.
 - **`periodictable`** - names, symbols and masses for common chemical elements Origin: Python's periodictable library. Functions: `symbol`, `name`, `atomic_mass`, `atomic_number`, `neutrons`.
@@ -226,12 +254,12 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`posixpath`** - POSIX-style path text helpers Origin: Python's posixpath module. Functions: `is_absolute`, `normalize`, `split_ext`, `common_prefix`, `parts_count`, `strip_trailing`.
 - **`pprint`** - pretty-printing helpers (Python pprint-inspired subset) Origin: Python's pprint module. Functions: `repr_str`, `indent_lines`, `wrap_text`, `pretty_pair`, `align_columns`.
 - **`prettyprinter`** - readable text formatting helpers Origin: Python's prettyprinter library. Functions: `quote_text`, `format_bool`, `format_percent`, `truncate_middle`, `abbreviate`, `indent_lines`, `format_key_value`.
-- **`prettytable`** - plain text tables (PrettyTable-inspired subset) Origin: prettytable. Functions: `fit`, `separator`, `row2`, `header2`, `table2`.
+- **`prettytable`** - plain text tables: two-column helpers plus a general CSV-row renderer with alignment. Origin: prettytable. Functions: `fit`, `separator`, `row2`, `header2`, `table2`, `align_cell`, `render`.
 - **`progressbar`** - text progress bars, timers, and spinner frames Origin: Python's progressbar library. Functions: `clamp_percent`, `bar`, `bar_dots`, `percent_of`, `elapsed_text`, `eta_text`, `spinner_frame`, `counter_text`.
 - **`pycountry`** - ISO country names, codes and capitals for common countries Origin: Python's pycountry library. Functions: `country_name`, `alpha3`, `capital`, `is_country`, `numeric`.
 - **`pydantic`** - small field validation helpers that give a reason text Origin: Python's pydantic package. Functions: `field_ok`, `check_required`, `check_length`, `check_range`, `check_email`, `check_url`, `check_ipv4`.
 - **`pydash`** - utility functions for text and numbers Origin: Python's pydash library. Functions: `is_empty`, `default_to`, `dup`, `clamp_num`, `digit_sum`, `pad_left`, `pad_right`.
-- **`pyfiglet`** - simple text banners (pyfiglet-inspired subset) Origin: pyfiglet. Functions: `border`, `stretch`, `repeat_line`, `full_banner`.
+- **`pyfiglet`** - simple text banners plus a built-in 4x5 block font for A-Z, 0-9, and punctuation Origin: pyfiglet. Functions: `border`, `stretch`, `repeat_line`, `full_banner`, `banner_with`, `banner`.
 - **`pyfinance`** - return, growth and risk measures for simple investments Origin: Python's pyfinance library. Functions: `simple_return`, `log_return`, `cagr`, `real_return`, `risk_premium`, `sharpe_ratio`, `compound_value`.
 - **`pygments`** - tiny token classifiers (Pygments-inspired subset) Origin: Pygments. Functions: `is_keyword`, `is_digit_char`, `is_alpha_char`, `is_number`, `is_identifier`, `token_kind`.
 - **`pyparsing`** - tiny scanning helpers (pyparsing-inspired subset) Origin: pyparsing. Functions: `skip_spaces`, `read_integer`, `read_identifier`, `count_digits`, `scan_keyword`.
@@ -244,13 +272,13 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`quantities`** - common length, mass, temperature, and volume conversions Origin: Python's quantities library. Functions: `km_to_miles`, `miles_to_km`, `kg_to_pounds`, `pounds_to_kg`, `celsius_to_fahrenheit`, `fahrenheit_to_celsius`, `liters_to_gallons`.
 - **`quopri`** - Encode and decode quoted-printable text Origin: Python's quopri module. Functions: `hex_digit`, `hex_value`, `encode`, `decode`, `is_encoded`, `quote_byte`.
 - **`radon`** - source code metrics: lines and cyclomatic complexity Origin: Python's radon library. Functions: `line_count`, `count_kind`, `blank_lines`, `comment_lines`, `code_lines`, `flat_lower`, `count_word`, `cyclomatic_complexity`, `is_simple`.
-- **`random`** - deterministic pseudo-random numbers without hidden state Origin: Python's random library. Functions: `next_seed`, `next_unit`, `randint`, `shuffle_index`, `seed_from_text`.
+- **`random`** - deterministic pseudo-random numbers, floats, ranges, choices, weights, and shuffles without hidden state Origin: Python's random library. Functions: `next_seed`, `next_unit`, `randint`, `randfloat`, `randrange`, `coin_flip`, `shuffle_index`, `seed_from_text`, `choice`, `weighted_index`, `gauss`, `shuffle_order`.
 - **`rapidfuzz`** - fast similarity scores between short texts Origin: Python's rapidfuzz library. Functions: `lev_rec`, `distance`, `ratio`, `partial_ratio`, `zeros`, `mark_at`, `jaro`, `jaro_winkler`, `hamming`.
 - **`re`** - small pattern and character-class helpers. Origin: Python's re module. Functions: `is_digit`, `is_alpha`, `matches`, `find_number`, `find_word`, `count_digits`.
 - **`regex`** - word, number, and escaped-pattern helpers. Origin: the regex package (word and number scanning). Functions: `is_word`, `is_number`, `escape_meta`, `find_all_digits`, `contains_word`, `count_word`.
 - **`reprlib`** - short repr helpers (Python reprlib-inspired subset) Origin: Python's reprlib module. Functions: `repr_text`, `shorten`, `repr_bool`, `default_maxlen`, `items_summary`.
 - **`requests`** - offline request text helpers (URLs, headers, status codes) Origin: Python's requests package. Functions: `hex_digit`, `is_safe`, `encode_query`, `header_value`, `status_class`, `is_success`, `join_query`, `has_json_content_type`.
-- **`rich`** - terminal text helpers (Rich-inspired subset, no printing) Origin: rich. Functions: `panel`, `bullet`, `table_row`, `heading`, `bar_chart`.
+- **`rich`** - terminal text helpers: panels, rules, tables, trees, bullet lists, and bar charts (no printing) Origin: rich. Functions: `panel`, `bullet`, `table_row`, `heading`, `bar_chart`, `rule`, `render_panel`, `render_table`, `render_tree`, `bullet_list`.
 - **`roman`** - Roman numeral text conversion Origin: Python's roman package. Functions: `to_roman`, `letter_value`, `from_roman`, `is_roman`, `add_roman`.
 - **`schema`** - small scalar validation rules Origin: Python's schema library. Functions: `required`, `length_between`, `in_choices`, `is_numeric_text`, `is_integer_text`, `in_range`, `int_text_in_range`.
 - **`scipy`** - numerical integration and statistics helpers Origin: the scipy package. Functions: `trapezoid`, `simpson`, `sigmoid`, `softplus`, `zscore`, `gaussian`.
@@ -258,13 +286,13 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`semver`** - Parse, compare, and bump semantic version strings Origin: Python's semver package. Functions: `all_digits`, `core_part`, `prerelease`, `seg`, `valid`, `switch_sep`, `major`, `minor`, `patch`, `compare`, `bump_major`, `bump_minor`, `bump_patch`.
 - **`shlex`** - shell-like quoting helpers (Python shlex-inspired subset) Origin: Python's shlex module. Functions: `is_safe_char`, `quote`, `unquote`, `is_quoted`, `word_count`, `first_word`.
 - **`shortuuid`** - short alphabet encoding and UUID text formatting Origin: Python's shortuuid library. Functions: `alphabet`, `encode`, `decode`, `is_valid`, `is_hex_char`, `uuid_like`, `compact`, `seeded_token`.
-- **`shutil`** - file name and size text helpers (offline) Origin: Python's shutil module. Functions: `copy_name`, `duplicate_name`, `exists_in`, `disk_usage_text`, `is_empty_list`.
+- **`shutil`** - real file copy, move, touch, and byte-size calls plus file name and size text helpers Origin: Python's shutil module. Functions: `copy_name`, `duplicate_name`, `exists_in`, `disk_usage_text`, `is_empty_list`, `copy_file`, `copy_if_exists`, `move_file`, `touch_file`, `file_bytes`.
 - **`sklearn`** - distances and score helpers Origin: the scikit-learn package. Functions: `euclidean2`, `manhattan2`, `accuracy`, `mse2`, `precision`, `recall`.
 - **`slugify`** - URL-friendly slugs (python-slugify-inspired subset) Origin: python-slugify. Functions: `is_alnum_ascii`, `slug_with`, `slugify`, `is_slug`, `title_from_slug`.
 - **`sortedcontainers`** - sorted-range helpers (sortedcontainers-inspired subset) Origin: sortedcontainers. Functions: `insert_pos`, `count_less`, `contains_value`, `value_at`, `median_value`.
 - **`soundex`** - Soundex phonetic codes for English names Origin: Python's soundex library. Functions: `soundex_digit`, `is_hw`, `soundex_code`, `soundex_short`, `same_soundex`, `is_soundex_code`.
 - **`sqlparse`** - Small SQL text helpers: keywords, comments, and formatting Origin: Python's sqlparse library. Functions: `is_word_c`, `is_keyword`, `normalize_space`, `strip_comments`, `format_sql`, `keyword_count`, `quote_ident`.
-- **`statistics`** - mean, spread, and middle of three values Origin: Python's statistics library. Functions: `mean3`, `variance3`, `stddev3`, `median3`, `range3`.
+- **`statistics`** - mean, spread, middle, and order statistics for comma-separated number lists plus the three-value helpers Origin: Python's statistics library. Functions: `mean3`, `variance3`, `stddev3`, `median3`, `range3`, `value_count`, `mean`, `fmean`, `geometric_mean`, `harmonic_mean`, `median`, `mode`, `variance`, `pvariance`, `stdev`, `pstdev`, `range_span`, `quantile`.
 - **`statsmodels`** - summary statistics and simple linear regression helpers Origin: Python's statsmodels library. Functions: `mean`, `variance`, `covariance`, `correlation`, `ols_slope`, `ols_intercept`, `residual`.
 - **`string`** - constants and text helpers from Python's string module. Origin: Python's string module. Functions: `ascii_lowercase`, `ascii_uppercase`, `digits`, `hexdigits`, `punctuation`, `capwords`.
 - **`stringcase`** - Convert text between snake, camel, kebab, and title case Origin: Python's stringcase library. Functions: `is_upper_c`, `is_lower_c`, `is_sep_c`, `to_snake`, `to_camel`, `to_pascal`, `to_kebab`, `to_title`.
@@ -273,9 +301,9 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`sys`** - version and size facts from Python's sys module Origin: Python's sys module. Functions: `version`, `api_version`, `byteorder`, `max_int_bits`, `float_digits`, `implementation`.
 - **`ta`** - moving averages and momentum helpers Origin: Python's ta library. Functions: `sma`, `ema`, `macd`, `momentum`, `roc`, `rsi`, `stoch`.
 - **`tablib`** - export text rows as CSV, TSV, HTML, Markdown, LaTeX, JSON Origin: Python's tablib library. Functions: `esc_html`, `csv_escape`, `csv_row`, `tsv_row`, `html_row`, `markdown_row`, `latex_row`, `json_array`.
-- **`tabulate`** - align text into simple plain-text table cells. Origin: the tabulate package. Functions: `pad_right`, `pad_left`, `center_text`, `format_row2`, `format_row3`, `table2`.
+- **`tabulate`** - align text into plain, pipe, or grid tables with per-column widths and alignments. Origin: the tabulate package. Functions: `pad_right`, `pad_left`, `center_text`, `format_row2`, `format_row3`, `table2`, `align_text`, `format_table`.
 - **`termcolor`** - ANSI terminal colors for text Origin: Python's termcolor library. Functions: `color_index`, `color_code`, `bg_color_code`, `is_color_name`, `wrap_ansi`, `colored`, `on_color`, `bold`, `strip_ansi`.
-- **`terminaltables`** - ASCII table borders and rows Origin: Python's terminaltables library. Functions: `fill_char`, `pad_cell`, `border_with`, `width_safe`, `row_with`, `ascii_border`, `ascii_row`, `double_border`, `double_row`, `hash_border`, `table`.
+- **`terminaltables`** - ASCII table borders and rows with a general ascii, double, hash, or markdown renderer Origin: Python's terminaltables library. Functions: `fill_char`, `pad_cell`, `border_with`, `width_safe`, `row_with`, `ascii_border`, `ascii_row`, `double_border`, `double_row`, `hash_border`, `table`, `markdown_table`, `render`.
 - **`textblob`** - small lexicon sentiment scores for text Origin: Python's textblob library. Functions: `word_score`, `polarity`, `subjectivity`, `classify`, `is_positive`, `word_count`.
 - **`textdistance`** - string distance and similarity metrics Origin: Python's textdistance library. Functions: `lev_rec`, `levenshtein`, `hamming`, `common_substring_len`, `unique_chars`, `jaccard`, `ratio`, `zeros`, `mark_at`, `dice_coefficient`.
 - **`textstat`** - readability scores from words, sentences and syllables Origin: Python's textstat library. Functions: `is_vowel_char`, `syllable_count`, `word_count`, `sentence_count`, `total_syllables`, `flesch_reading_ease`, `flesch_kincaid_grade`.
@@ -284,7 +312,7 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`toml`** - read and write simple TOML key = value lines. Origin: Python's tomllib/toml handling. Functions: `strip_comment`, `get_value`, `get_section_value`, `parse_bool`, `parse_number`, `quote_string`.
 - **`tomlkit`** - Read values and sections from TOML-style config text Origin: Python's tomlkit library. Functions: `strip_comment`, `section_name`, `key_of`, `raw_value`, `has_key`, `get_raw`, `get_string`, `get_int`, `get_bool`, `get_value`, `list_sections`.
 - **`toolz`** - small functional helpers (toolz-inspired subset) Origin: toolz. Functions: `identity`, `clamp`, `between`, `lerp`, `sum_to`, `sign_of`.
-- **`tqdm`** - progress bar text (tqdm-inspired subset, no printing) Origin: tqdm. Functions: `bar`, `percent_text`, `clock`, `rate_text`, `progress_line`.
+- **`tqdm`** - progress bar text with rates, elapsed time, and ETA estimates (no printing) Origin: tqdm. Functions: `bar`, `percent_text`, `clock`, `rate_text`, `progress_line`, `elapsed_text`, `eta_text`, `rate_text_ms`, `format_progress`, `format_progress_label`.
 - **`traitlets`** - config trait helpers: booleans, identifiers, bounded ints Origin: Python's traitlets library. Functions: `is_bool_text`, `to_bool`, `is_letter`, `is_digit`, `is_identifier`, `clamp_int`, `is_int_text`, `int_text_in_range`, `is_choice`.
 - **`types`** - type-tag helpers inspired by Python's types module Origin: Python's types module. Functions: `kind_of`, `is_numeric`, `is_scalar`, `rank_of`, `describe`.
 - **`ulid`** - Crockford base32 time and counter encoding helpers Origin: Python's python-ulid library. Functions: `alphabet`, `char_value`, `encode_fixed`, `encode_time`, `encode_counter`, `decode_counter`, `is_valid`, `increment`.
@@ -351,7 +379,7 @@ call. It uses the v8.0 file calls and the v9.0 time and text calls. See
 - **`cs_collections`** - Hash and key packing helpers Origin: .NET System.Collections.Generic hashing helpers. Functions: `pair_key`, `pair_first`, `pair_second`, `combine_hash`, `next_capacity`.
 - **`cs_comparer`** - Three-way comparisons Origin: .NET System.Collections.Generic.Comparer. Functions: `compare_ints`, `compare_strings`, `compare_lengths`, `compare_bools`.
 - **`cs_convert`** - Number base conversions Origin: .NET Convert. Functions: `base_digit_char`, `digit_of_char`, `to_base`, `from_base`, `to_hex`, `to_binary`, `hex_to_int`, `bool_text`.
-- **`cs_crypto`** - Simple hashes and text ciphers Origin: .NET System.Security.Cryptography helpers (educational, non-cryptographic). Functions: `djb2_hash`, `fnv1a_hash`, `xor_text`, `caesar_text`.
+- **`cs_crypto`** - real SHA-256, SHA-1, MD5, and HMAC-SHA256 digests plus simple educational text ciphers. Origin: .NET System.Security.Cryptography helpers through hashlib and hmac; djb2, FNV-1a, XOR and Caesar stay educational. Functions: `djb2_hash`, `fnv1a_hash`, `xor_text`, `caesar_text`, `sha256_hex`, `sha1_hex`, `md5_hex`, `hmac_sha256_hex`.
 - **`cs_datetime`** - Calendar helpers Origin: .NET DateTime calendar methods. Functions: `is_leap_year`, `days_in_month`, `days_in_year`, `day_of_year`, `weekday_name`, `month_name`.
 - **`cs_decimal`** - Money rounding helpers Origin: .NET System.Decimal money arithmetic. Functions: `round_to_cents`, `dollars_to_cents`, `cents_to_dollars`, `percent_of`, `apply_percent`.
 - **`cs_double`** - Decimal number helpers Origin: .NET System.Double helpers. Functions: `approx_equal`, `is_integer_value`, `clamp_float`, `lerp`, `round_digits`.

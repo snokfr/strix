@@ -47,6 +47,19 @@ use logging
 use pytrie
 use bidict
 use frozendict
+use hashlib
+use hmac
+use cs_crypto
+use cmath
+use statistics
+use random
+use pathlib
+use pyfiglet
+use rich
+use tabulate
+use tqdm
+use prettytable
+use terminaltables
 
 fn check(ok: bool, label: str):
     if !ok:
@@ -293,5 +306,55 @@ check(read_file(logpath) == "ERROR:app:err\n1970-01-01 00:00:01,000 WARNING:app:
 check(logging.log_rotating(logpath, 25, 1, 0, 20, logging.basic_format(), "app", "rot1", 0, "f", 1), "logging rotate 1")
 check(logging.log_rotating(logpath, 25, 1, 0, 20, logging.basic_format(), "app", "rot2", 0, "f", 2), "logging rotate 2")
 check(read_file(logpath) == "INFO:app:rot2\n" && read_file(logpath + ".1") == "INFO:app:rot1\n", "logging rotated files")
+
+// v11.0 compiler built-ins and library architecture checks.
+check(abs(atan(1.0) - 0.785398) < 0.0001 && abs(atan2(1.0, 1.0) - 0.785398) < 0.0001, "v11 atan atan2")
+check(asin(0.0) == 0.0 && acos(1.0) == 0.0 && abs(degrees(3.141592653589793) - 180.0) < 0.0001 && abs(radians(180.0) - 3.141592653589793) < 0.0001, "v11 asin acos degrees radians")
+check(sinh(0.0) == 0.0 && cosh(0.0) == 1.0 && tanh(0.0) == 0.0, "v11 hyperbolic")
+check(trim_start("  hi  ") == "hi  " && trim_end("  hi  ") == "  hi" && trim_start("   ") == "" && trim_end("   ") == "", "v11 trim ends")
+check(hashlib.sha256_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "v11 sha256 empty")
+check(hashlib.sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "v11 sha256 abc")
+check(hashlib.sha256_hex(repeat("a", 100)) == "2816597888e4a0d3a36b82b83316ab32680eb8f00f8cd3b904d681246d285a0e", "v11 sha256 multi-block")
+check(hashlib.sha256_hex(chr(255) + "abc") == "47212fceb7977a877254b285e2a10338d62b5299b1b0da60ac2c4557886dcb87", "v11 sha256 high byte")
+check(hashlib.sha1_hex("abc") == "a9993e364706816aba3e25717850c26c9cd0d89d" && hashlib.sha1_hex(repeat("a", 100)) == "7f9000257a4918d7072655ea468540cdcbd42e0c", "v11 sha1")
+check(hashlib.sha1_hex(chr(255) + "abc") == "c736f5bc5eb09d04778f936dc9db1c39989db2b8", "v11 sha1 high byte")
+check(hashlib.md5_hex("abc") == "900150983cd24fb0d6963f7d28e17f72" && hashlib.md5_hex(repeat("a", 100)) == "36a92cc94a9e0fa21f625f8bfb007adf", "v11 md5")
+check(hashlib.md5_hex(chr(255) + "abc") == "7382756cf12a708a91d9fe42c0b11e9d", "v11 md5 high byte")
+check(hashlib.crc32_hex("abc") == "352441c2" && hashlib.adler32_hex("abc") == "024d0127", "v11 legacy checksums")
+hm1 = hmac.hmac_sha256_hex("key", "The quick brown fox jumps over the lazy dog")
+check(hm1 == "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8", "v11 hmac sha256")
+check(hmac.hmac_sha256_hex("", "") == "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad", "v11 hmac empty")
+check(hmac.hmac_sha256_hex("key", chr(255) + "abc") == "471d4f173663243295e347bd5c070c9993e64837c7046a8a9713ff0ac8dc5035", "v11 hmac high byte")
+check(hmac.verify_sha256("key", "The quick brown fox jumps over the lazy dog", hm1) && hmac.verify_sha256("key", "The quick brown fox jumps over the lazy dog", upper(hm1)) && hmac.verify_sha256("key", "The quick brown fox jumps over the lazy dog", substr(hm1, 0, 8) + " " + substr(hm1, 8, 56)) && !hmac.verify_sha256("key", "other", hm1), "v11 hmac verify")
+tk = hmac.hmac_sha256_hex("key", "abc")
+check(tk == "9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab" && cs_crypto.sha256_hex("abc") == hashlib.sha256_hex("abc") && cs_crypto.sha1_hex("abc") == hashlib.sha1_hex("abc") && cs_crypto.md5_hex("abc") == hashlib.md5_hex("abc") && cs_crypto.hmac_sha256_hex("key", "abc") == tk, "v11 cs_crypto digests")
+check(cmath.modulus(3.0, 4.0) == 5.0 && abs(cmath.arg(0.0, 1.0) - 1.5707963) < 0.0001 && cmath.mul_real(1.0, 2.0, 3.0, 4.0) == -5.0 && cmath.mul_imag(1.0, 2.0, 3.0, 4.0) == 10.0, "v11 cmath arithmetic")
+check(cmath.add_real(1.0, 2.0, 3.0, 4.0) == 4.0 && cmath.add_imag(1.0, 2.0, 3.0, 4.0) == 6.0 && cmath.sub_real(1.0, 2.0, 3.0, 4.0) == -2.0 && cmath.sub_imag(1.0, 2.0, 3.0, 4.0) == -2.0, "v11 cmath add sub")
+check(abs(cmath.div_real(1.0, 2.0, 3.0, 4.0) - 0.44) < 0.0001 && abs(cmath.div_imag(1.0, 2.0, 3.0, 4.0) - 0.08) < 0.0001 && cmath.div_real(1.0, 2.0, 0.0, 0.0) == 0.0, "v11 cmath div")
+check(cmath.conjugate_real(2.0, 3.0) == 2.0 && cmath.conjugate_imag(2.0, 3.0) == -3.0 && cmath.sqrt_real(-4.0, 0.0) == 0.0 && cmath.sqrt_imag(-4.0, 0.0) == 2.0, "v11 cmath conjugate sqrt")
+check(cmath.log_real(1.0, 0.0) == 0.0 && abs(cmath.log_imag(0.0, 1.0) - 1.5707963) < 0.0001 && abs(cmath.exp_real(0.0, 3.141592653589793) + 1.0) < 0.0001 && abs(cmath.exp_imag(0.0, 0.0)) < 0.0001, "v11 cmath log exp")
+check(abs(cmath.pow_real(0.0, 1.0, 2.0, 0.0) + 1.0) < 0.0001 && abs(cmath.pow_imag(0.0, 1.0, 2.0, 0.0)) < 0.0001 && cmath.pow_real(0.0, 0.0, 0.0, 0.0) == 1.0 && cmath.pow_imag(0.0, 0.0, 0.0, 0.0) == 0.0 && abs(cmath.polar_real(2.0, 0.0) - 2.0) < 0.0001 && abs(cmath.polar_imag(2.0, 0.0)) < 0.0001, "v11 cmath polar pow")
+check(statistics.value_count("1, 2, ,3") == 3 && statistics.mean("1,2,3,4") == 2.5 && statistics.fmean("1,2,3,4") == 2.5 && statistics.median("1,2,3,4") == 2.5 && statistics.mode("1,2,2,3") == 2.0, "v11 statistics center")
+check(statistics.geometric_mean("1,4") == 2.0 && statistics.harmonic_mean("1,4") == 1.6 && statistics.range_span("1,2,3,4") == 3.0 && statistics.quantile("1,2,3,4", 0.5) == 2.5 && statistics.mean("") == 0.0, "v11 statistics measures")
+check(abs(statistics.variance("1,2,3,4") - 1.6666667) < 0.0001 && abs(statistics.pvariance("1,2,3,4") - 1.25) < 0.0001 && abs(statistics.stdev("1,2,3,4") - 1.2909944) < 0.0001 && abs(statistics.pstdev("1,2,3,4") - 1.1180340) < 0.0001, "v11 statistics spread")
+check(statistics.mean3(1.0, 2.0, 6.0) == 3.0 && statistics.median3(3.0, 1.0, 2.0) == 2.0 && statistics.range3(3.0, 1.0, 2.0) == 2.0, "v11 statistics triples")
+check(random.next_unit(123) == random.next_unit(123) && random.randint(7, 5, 5) == 5 && random.randrange(7, 0, 10, 2) >= 0 && random.randrange(7, 0, 10, 2) <= 8 && random.choice(7, "a, b, c") == "b", "v11 random basic")
+check(random.coin_flip(7) && random.shuffle_order(7, 5) == "3,1,0,4,2" && random.weighted_index(7, "1,2,3") == 0 && random.randfloat(7, 2.0, 2.0) == 2.0 && random.gauss(7, 0.0, 1.0) == random.gauss(7, 0.0, 1.0), "v11 random advanced")
+check(random.randrange(7, 10, 0, 2) == 10 && random.randrange(7, 10, 10, -1) == 10 && random.randrange(7, 10, 0, 0) == 10 && random.randrange(7, 10, 0, -1) >= 1 && random.randrange(7, 10, 0, -1) <= 10 && random.randrange(11, -2147483647, 2147483647, 1) > -2147483647 && random.randrange(11, -2147483647, 2147483647, 1) < 2147483647 && random.randrange(12, -2147483647, 2147483647, 1) != random.randrange(11, -2147483647, 2147483647, 1), "v11 random randrange edge")
+jd = chr(123) + chr(34) + "k" + chr(34) + ":" + chr(34) + "a" + chr(92) + chr(34) + "b" + chr(34) + "," + chr(34) + "n" + chr(34) + ":2.5," + chr(34) + "ok" + chr(34) + ":true," + chr(34) + "arr" + chr(34) + ":[1,2,3]" + chr(125)
+check(json.extract_string(jd, "k") == "a" + chr(34) + "b" && json.extract_float(jd, "n", 0.0) == 2.5 && json.extract_bool(jd, "ok", false) && json.extract_value(jd, "arr") == "[1,2,3]", "v11 json extractors")
+check(json.array_length("[1,2,3]") == 3 && json.array_length("[]") == 0 && json.array_length("nope") == -1 && json.array_item("[1,2,3]", 1) == "2" && json.array_item("[1,2,3]", 9) == "" && json.array_item("[1,2", 0) == "" && json.extract_int(jd, "zz", 9) == 9, "v11 json arrays")
+esc = json.escape_string("a" + chr(1) + "b" + chr(10))
+check(esc == "a" + chr(92) + "u0001b" + chr(92) + "n" && json.unescape_string(esc) == "a" + chr(1) + "b" + chr(10) && json.unescape_string("x" + chr(92) + "u00e9") == "x" + chr(195) + chr(169), "v11 json escape unescape")
+check(pathlib.with_suffix("a/b.txt", "md") == "a/b.md" && pathlib.with_suffix("a/b.txt", "") == "a/b" && pathlib.as_posix("a" + chr(92) + "b") == "a/b" && pathlib.is_hidden("a/.env") && !pathlib.is_hidden("a/b"), "v11 pathlib suffixes")
+check(pathlib.part_count("a/b/c") == 3 && pathlib.change_folder("a/b.txt", "z") == "z/b.txt" && pathlib.with_suffix("a/b", ".md") == "a/b.md", "v11 pathlib parts")
+check(pyfiglet.banner("A") == " ##" + chr(10) + "#  #" + chr(10) + "####" + chr(10) + "#  #" + chr(10) + "#  #" && pyfiglet.banner_with("A", 0) == pyfiglet.banner("A"), "v11 pyfiglet banner")
+check(rich.rule("Hi", 8) == "-- Hi --" && rich.bullet_list("one" + chr(10) + "two") == "- one" + chr(10) + "- two" && contains(rich.render_table("Name,Age" + chr(10) + "Ada,30", "4,3"), "| Ada  | 30  |"), "v11 rich")
+check(rich.render_tree("0:root" + chr(10) + "1:child") == "root" + chr(10) + "  |-- child" && contains(rich.render_panel("Hi", "one", 12), "+-Hi-------+") && rich.render_panel("", "one" + chr(10), 12) == rich.render_panel("", "one", 12), "v11 rich panel tree")
+check(prettytable.align_cell("x", 3, "r") == "  x" && prettytable.align_cell("x", 3, "c") == " x " && prettytable.align_cell("abcd", 3, "l") == "abc" && contains(prettytable.render("Name,Age" + chr(10) + "Ada,30", "4,3", "l,r", true), "| NAME | AGE |"), "v11 prettytable")
+check(contains(terminaltables.render("Name,Age" + chr(10) + "Ada,30", "4,3", "double"), "+======+=====+") && contains(terminaltables.render("Name,Age" + chr(10) + "Ada,30", "4,3", "hash"), "#------#-----#") && contains(terminaltables.markdown_table("Name,Age" + chr(10) + "Ada,30", "4,3"), "| ---- | --- |"), "v11 terminaltables")
+check(contains(tabulate.format_table("Name,Age" + chr(10) + "Ada,30", "4,3", "l,r", "grid"), "| Ada  |  30 |") && contains(tabulate.format_table("Name,Age" + chr(10) + "Ada,30", "4,3", "l,r", "pipe"), "| ---- | --- |") && tabulate.align_text("x", 3, "r") == "  x", "v11 tabulate")
+check(tqdm.format_progress(5, 10, 10, 2500) == "[#####-----] 50% 5/10 2 it/s eta 0:02" && tqdm.elapsed_text(3725000) == "1:02:05" && tqdm.eta_text(5, 10, 2500) == "0:02" && tqdm.rate_text_ms(5, 2500) == "2 it/s" && tqdm.format_progress_label(1, 2, 4, 1000, "job") == "job: [##--] 50% 1/2 1 it/s eta 0:01", "v11 tqdm")
+check(tqdm.clock(65) == "1:05" && tqdm.rate_text(5, 2) == "2 it/s" && tqdm.percent_text(1, 3) == "33%", "v11 tqdm legacy")
 
 print("FIDELITY OK")
