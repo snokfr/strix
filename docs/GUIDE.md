@@ -3573,7 +3573,10 @@ binary/octal literals; `tests/cases/num_bases.st` checks them end to end.
 ranges (with E0346 checks), and the 8 new built-ins with type-error cases.
 `language_v15_test.go` tests the v15.0 features: text indexing, slices, and
 conditional values, with E0320/E0347/E0259/E0306/E0326/E0325/E0213/E0304 error
-checks. `block_comment_err` and `base_digits_err` lock the new error goldens.
+checks. `talk_game_test.go` builds and runs the endless talking game example
+`examples/talk_game.st` with a scripted conversation and checks the commands,
+riddle round, name memory, and clean goodbye on quit and end of input.
+`block_comment_err` and `base_digits_err` lock the new error goldens.
 
 What is where:
 

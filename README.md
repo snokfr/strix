@@ -260,6 +260,16 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the infinite talking game
+
+```bash
+strixc run examples/talk_game.st
+```
+
+Talk to Pip, a lighthouse sprite who never runs out of replies. Type `help`
+for commands, or `quit`, `bye`, or a blank line to leave. The game loops until
+you say goodbye. `talk_game_test.go` checks a scripted conversation.
+
 ## Try the v15.0 additions
 
 ```strix
@@ -426,7 +436,7 @@ section 17 covers block comments, and section 5 covers `++` and `--`.
   report (`go run ./tools/fidelity -rounds 100`).
 - **[docs/POLISH.md](docs/POLISH.md)** - the 100-round polish report
   (`go run ./tools/polish -rounds 100`): Go formatting, version markers,
-  docs, all 261 catalog entries, and all 20 examples.
+  docs, all 261 catalog entries, and all 21 examples.
 - **[docs/GUIDE.md](docs/GUIDE.md)** - the full guide: every part of the syntax
   with small examples. It starts with "Reading `fn fib(n: i32) -> i32 {`",
   which explains the function line and the letters and numbers in type names,
@@ -443,8 +453,9 @@ section 17 covers block comments, and section 5 covers `++` and `--`.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v15.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (21 in v15.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
-  libraries), a number guessing game (`guess.st`), the v8.0 examples
-  `files.st`, `web.st`, and `gui.st`, and the v9.0 example `data_tools.st`.
+  libraries), a number guessing game (`guess.st`), the infinite talking game
+  (`talk_game.st`), the v8.0 examples `files.st`, `web.st`, and `gui.st`, and
+  the v9.0 example `data_tools.st`.

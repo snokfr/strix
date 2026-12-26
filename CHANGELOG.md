@@ -46,13 +46,22 @@ working.
 - `tools/fidelity/fixture.st` gains 10 v15 assertions (284 per round); fixture
   scope text in `tools/fidelity/main.go` lists v15 syntax.
 - `tools/polish/main.go` version markers move to v15.0.0/v15.0 and report text
-  names text indexing, slices, and conditional values; 439 checks per round.
+  names text indexing, slices, and conditional values; 442 checks per round
+  after adding the talking game example.
 - All 27 existing `.c` goldens regenerated for the v15.0 header. Golden case
   count stays 41 (30 clean, 11 error files).
 - Reports regenerated after the release: fidelity 100 rounds, 261 libraries,
   **611,400 checks**, 0 failures (4m2.398s, 284 fixture assertions); polish
-  100 rounds, **43,900 checks**, 0 failures (9.17s). Reports live in
+  100 rounds, **44,200 checks**, 0 failures (21.478s). Reports live in
   [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+- Follow-up example: `examples/talk_game.st` is an endless interactive talking
+  game with Pip the lighthouse sprite. It loops until `quit`, `bye`, `exit`,
+  a blank line, or end of input, and supports `help`, `stats`, `mood`, `about`,
+  `riddle`, `joke`, `fact`, `story`, `sing`, `secret`, `echo`, `reverse`,
+  `spell`, `count`, and free conversation. `talk_game_test.go`
+  (`TestCLITalkGame`) builds it, runs a scripted conversation, and checks the
+  outputs and clean exits. Polish now covers 21 examples (442 checks per
+  round).
 
 **Docs**
 

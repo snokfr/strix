@@ -409,8 +409,9 @@ v15.0 addition is language syntax only: text indexing `text[i]`, text slices
 `text[start:end]`, and conditional values `a if cond else b`; the library
 catalog stays at 261. Sections
 4, 5, 6, 13, 14, 15, 17, and 23 of [GUIDE.md](GUIDE.md) and
-[LIBRARIES.md](LIBRARIES.md) describe them and their call rules. There are 20 examples in `examples/`, including
-`files.st`, `web.st`, `gui.st`, and `data_tools.st`.
+[LIBRARIES.md](LIBRARIES.md) describe them and their call rules. There are 21 examples in `examples/`, including
+`files.st`, `web.st`, `gui.st`, `data_tools.st`, and the endless interactive
+`talk_game.st`.
 
 ---
 
