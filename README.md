@@ -4,7 +4,14 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v13.0.0** (`strixc --version` prints `strixc 13.0.0`).
+Current version: **v14.0.0** (`strixc --version` prints `strixc 14.0.0`).
+
+v14.0 is a language release: the `not in` operator, `++` and `--` statements,
+range cases in `switch` (`case 1..5`, `case 1..=5`), and **8 new built-in
+functions**: inverse hyperbolics (`asinh`, `acosh`, `atanh`), `dist(a, b)`,
+`logn(x, base)`, 64-bit parsing (`parse_long`), `replace_once`, and
+`cap_first`. It keeps all 261 libraries and all old syntax. Fixes from v13.0
+(block-comment indentation, same-path copy and move) are included.
 
 v13.0 is a language release: block comments (`/* ... */`), digit separators in
 number literals (`1_000_000`), binary (`0b1010`) and octal (`0o17`) literals,
@@ -66,6 +73,12 @@ so the bundled libraries are found.
   move, a block-font banner, and general table/progress text renderers. v12.0
   expanded all 261 libraries with 1,740 new public functions; every library
   now has at least 9 public functions.
+- **Language additions since v14.0:** `not in` (`x not in items` is
+  `!(x in items)`), prefix and postfix `++` and `--` statements for whole
+  numbers, range cases in `switch` (`case 1..5` stops before 5, `case 1..=5`
+  includes 5; whole numbers only), and 8 new built-ins: `asinh`, `acosh`,
+  `atanh`, `dist(a, b)`, `logn(x, base)`, `parse_long(text)`,
+  `replace_once(text, old, new)`, and `cap_first(text)`.
 - **Language additions since v13.0:** block comments with `/* ... */` (they do
   not nest), underscores between digits in number literals, binary `0b` and
   octal `0o` prefixes, and 16 new built-ins: decimal math (`trunc`, `cbrt`,
@@ -235,6 +248,27 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v14.0 additions
+
+```strix
+nums = [10, 20, 30]
+print(5 not in nums, 20 not in nums, "cat" not in "the dog")
+n = 1
+n++
+++n
+print(n, dist(3.0, 4.0), logn(8.0, 2.0))
+print(parse_long("5000000000"), replace_once("a-b-c", "-", "+"), cap_first("hELLO"))
+switch n:
+    case 2..=5:
+        print("in range")
+    else:
+        print("other")
+```
+
+Run `strixc run v14_demo.st`. It prints `true false true`,
+`3 5 3`, `5000000000 a+b-c Hello`, and `in range`. Sections 5, 13, 14, and
+15 of the guide cover the new syntax and built-ins.
+
 ## Try the v13.0 additions
 
 ```strix
@@ -347,8 +381,9 @@ calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
 v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
 `logging` library, the v11.0 built-ins and library upgrades, and the v12.0
-expansion of all 261 libraries. Section 13 covers the v13.0 built-ins and
-section 17 covers block comments.
+expansion of all 261 libraries. Section 13 covers the v13.0 and v14.0 built-ins,
+section 14 covers switch range cases, section 15 covers `not in`, section 17
+covers block comments, and section 5 covers `++` and `--`.
 
 ## Learn more
 
@@ -378,7 +413,7 @@ section 17 covers block comments.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v13.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v14.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

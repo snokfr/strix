@@ -421,5 +421,37 @@ rm1 = remove_file(fv)
 check(w1 && c1 && mv && e1 && !e2 && rd == "v13 data" && rm1, "v13 copy move path")
 check(1_000_000 + 0b1010 + 0o17 + 0xFF_FF == 1065560 && 1_234.5_6 > 1234.5 && 1_234.5_6 < 1234.6, "v13 number literals")
 check(trunc(2.9) == 2.0, "v13 block comment")
+/* v14 language checks: not in, ++/--, switch ranges, and built-ins */
+check(1 not in [2, 3] && !(2 not in [2, 3]) && "z" not in "abc", "v14 not in")
+inc = 5
+inc++
+check(inc == 6, "v14 inc postfix")
+++inc
+check(inc == 7, "v14 inc prefix")
+inc--
+check(inc == 6, "v14 dec postfix")
+--inc
+check(inc == 5, "v14 dec prefix")
+rng = 0
+switch 4:
+    case 1..4:
+        rng = 1
+    case 4..=6:
+        rng = 2
+    else:
+        rng = 3
+check(rng == 2, "v14 switch range exclusive")
+rng2 = 0
+switch 5:
+    case 1..4:
+        rng2 = 1
+    case 4..=6:
+        rng2 = 2
+    else:
+        rng2 = 3
+check(rng2 == 2, "v14 switch range inclusive")
+check(asinh(0.0) == 0.0 && acosh(1.0) == 0.0 && atanh(0.0) == 0.0 && dist(3.0, 4.0) == 5.0, "v14 math helpers")
+check(logn(8.0, 2.0) == 3.0 && parse_long("5000000000") == 5000000000, "v14 logn parse_long")
+check(replace_once("a-b-c", "-", "+") == "a+b-c" && cap_first("hELLO") == "Hello", "v14 text helpers")
 
 print("FIDELITY OK")

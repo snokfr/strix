@@ -1,4 +1,4 @@
-# The Strix Guide (v13.0)
+# The Strix Guide (v14.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,17 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v13.0, and the
+Every example in this guide was compiled and run with `strixc` v14.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled and its safe fallback behavior was run, but its
-window was not opened, clicked, or typed into during the v8.0 through v13.0
+window was not opened, clicked, or typed into during the v8.0 through v14.0
 checks.
+
+**New in v14.0:** the `not in` operator, prefix and postfix `++` and `--`
+statements, range cases in `switch` (`case 1..5` and `case 1..=5`), and **8 new
+compiler built-ins**: inverse hyperbolics (`asinh`, `acosh`, `atanh`), `dist`,
+`logn`, `parse_long`, `replace_once`, and `cap_first`. There are no new
+libraries; the catalog stays at 261.
 
 **New in v13.0:** block comments with `/* ... */`, digit separators in number
 literals (`1_000_000`), binary (`0b1010`) and octal (`0o17`) literals, and
@@ -1536,8 +1542,8 @@ with a decimal point: `sqrt(16.0)`, not `sqrt(16)`.
 | `asinh(x)`    | inverse hyperbolic sine           | `asinh(0.0)` is `0`          |
 | `acosh(x)`    | inverse hyperbolic cosine         | `acosh(1.0)` is `0`          |
 | `atanh(x)`    | inverse hyperbolic tangent        | `atanh(0.0)` is `0`          |
-| `hypot(a, b)` | the length of the sides `a` and `b`: `sqrt(a*a + b*b)` without overflow | `hypot(3.0, 4.0)` is `5` |
-| `log_base(x, b)` | log of `x` in base `b`         | `log_base(8.0, 2.0)` is `3`  |
+| `dist(a, b)`  | the length of the sides `a` and `b`: `sqrt(a*a + b*b)` without overflow | `dist(3.0, 4.0)` is `5` |
+| `logn(x, b)`  | log of `x` in base `b`            | `logn(8.0, 2.0)` is `3`      |
 
 ```strix
 print(pow(2.0, 10.0))
@@ -1597,7 +1603,7 @@ The v14.0 inverse hyperbolic and logarithm calls need decimal numbers too:
 
 ```strix
 print(asinh(0.0), acosh(1.0), atanh(0.0))
-print(hypot(3.0, 4.0), log_base(8.0, 2.0))
+print(dist(3.0, 4.0), logn(8.0, 2.0))
 ```
 
 Output:
@@ -1625,8 +1631,8 @@ Output:
 | `ends_with(s, part)`   | `bool`: does `s` end with `part`?  | `ends_with("hello", "lo")` is `true` |
 | `index_of(s, part)`    | the position where `part` first starts in `s`, or `-1` | `index_of("hello", "l")` is `2` |
 | `last_index_of(s, part)` | the position where `part` last starts in `s`, or `-1`; an empty `part` gives `len(s)` | `last_index_of("aXbXc", "X")` is `3` |
-| `replace_first(s, old, new)` | a new `str` with only the first `old` changed to `new`; `old` empty gives a copy | `replace_first("a-b-c", "-", "+")` is `"a+b-c"` |
-| `capitalize(s)`       | a new `str` with the first letter in capitals and the rest in small letters | `capitalize("hELLO")` is `"Hello"` |
+| `replace_once(s, old, new)` | a new `str` with only the first `old` changed to `new`; `old` empty gives a copy | `replace_once("a-b-c", "-", "+")` is `"a+b-c"` |
+| `cap_first(s)`        | a new `str` with the first letter in capitals and the rest in small letters | `cap_first("hELLO")` is `"Hello"` |
 
 ```strix
 text = "  Hello World  "
@@ -1691,11 +1697,11 @@ print(last_index_of("aXbXc", "X"), last_index_of("abc", "zzz"), last_index_of("a
 3 -1 3
 ```
 
-- The v14.0 calls `replace_first` and `capitalize` work on text:
+- The v14.0 calls `replace_once` and `cap_first` work on text:
 
 ```strix
-print(replace_first("a-b-c", "-", "+"), replace_first("abc", "z", "x"))
-print(capitalize("hELLO wORLD"), capitalize(""), capitalize("a"))
+print(replace_once("a-b-c", "-", "+"), replace_once("abc", "z", "x"))
+print(cap_first("hELLO wORLD"), cap_first(""), cap_first("a"))
 ```
 
 ```text
@@ -1716,7 +1722,7 @@ numbers. They are used a lot by the bundled libraries.
 | `chr(n)`               | one-character text for a code from 1 to 255; `""` for 0 or other numbers | `chr(66)` is `"B"` |
 | `parse_int(s)`         | the whole number at the start of `s`, as `i32`; `0` when there is none | `parse_int("-17abc")` is `-17` |
 | `parse_float(s)`       | the decimal number at the start of `s`; `0.0` when there is none | `parse_float("2.5")` is `2.5` |
-| `parse_i64(s)`         | the 64-bit whole number at the start of `s` (`i64`); `0` when there is none | `parse_i64("5000000000")` is `5000000000` |
+| `parse_long(s)`        | the 64-bit whole number at the start of `s` (`i64`); `0` when there is none | `parse_long("5000000000")` is `5000000000` |
 
 ```strix
 s = "Hello, Strix!"
@@ -1725,7 +1731,7 @@ print(substr(s, 7, 5), substr(s, 0, 5), substr(s, 5, 100))
 print(ord("A"), chr(66))
 print(parse_int("42"), parse_int("-17abc"), parse_int("nope"))
 print(parse_float("2.5"), parse_float("nope"))
-print(parse_i64("5000000000"), parse_i64("-42abc"), parse_i64("nope"))
+print(parse_long("5000000000"), parse_long("-42abc"), parse_long("nope"))
 ```
 
 Output:
@@ -1927,7 +1933,7 @@ tiny tiny small small
 medium large large other large
 ```
 
-- Range cases are only for whole numbers (`i32` and `i64`). For `f64`
+- Range cases are only for whole numbers (`i32` and `i64`). For decimal
   values, `str`, or `bool`, list values with commas or use an `if` chain
   (E0346).
 - You can mix ranges and single values in one `case`, separated by commas.
@@ -2294,7 +2300,8 @@ New error codes in v1.1 (Python style):
 Error codes added in v13.0: E0108 is an unterminated block comment (missing
 `*/`). Lexer code E0103 covers hex, binary, and octal literals that need a
 digit or have a digit not allowed in that base (for example `0b102`), and E0104
-reports a letter stuck to the end of a number.
+reports a letter stuck to the end of a number. Error code added in v14.0:
+E0346 is a `case a..b` range on a switch value that is not a whole number.
 
 Here is a real example of the `def` hint (E0250):
 
@@ -2766,7 +2773,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v13.0 does not do yet
+## 22. Things Strix v14.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2792,10 +2799,10 @@ byte, so decode only text you trust.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 through v13.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v13.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v14.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v14.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v13.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v14.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
 | A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
 | Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control. v12.0 library calls also stay scalar: list-style input uses comma text, and there are no file, network, or binary features inside the new helpers. Some loops still run once per item in a range, so keep inputs reasonable. `math.comb`, `math.perm`, `cs_collections.next_capacity`, `cs_collections.capacity_for_load`, and `cs_linq.count_multiples_range` return `-1` when the result does not fit in the return type |
 | Nested block comments, a block comment inside a line comment, or secure random decimals | Block comments do not nest: `/* a /* b */` ends at the first `*/`. An unterminated block comment gives E0108. `random_float` uses the seeded 32-bit generator of `random`, so it is fast but not secure; if `hi <= lo` it gives `lo`. `copy_path` and `move_path` work on files, not folders, and return `false` on failure |
@@ -2804,7 +2811,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v13.0)
+## 23. Libraries and modules (since v3.0, catalog v14.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -3112,7 +3119,7 @@ strixc libs
 Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v13.0.0)
+Strix libraries (v14.0.0)
 
 Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
@@ -3349,7 +3356,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v13.0)
+strixc - the Strix compiler (v14.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -3384,7 +3391,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 13.0.0` |
+| `--version` | print `strixc 14.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -3397,7 +3404,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v13.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v14.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3471,7 +3478,7 @@ or, when `go` is on PATH:
 go test ./... -timeout 300s
 ```
 
-There are 38 golden cases: 29 clean programs and 9 error files. The clean cases
+There are 41 golden cases: 30 clean programs and 11 error files. The clean cases
 include `py_fn` (Python-style `fn` functions), `infer` (type inference),
 `nested_if` (which `if` takes an `else` or `elif`), `modules` (using bundled
 libraries), and `text_tools` (the new text built-ins); the error files include
@@ -3499,6 +3506,9 @@ and `TestV13BuiltinChecks`) builds and runs the v13.0 syntax additions and all
 16 new built-ins with real files, and checks their type errors and untyped
 inference; `lexer/lexer_test.go` covers block comments, digit separators, and
 binary/octal literals; `tests/cases/num_bases.st` checks them end to end.
+`language_v14_test.go` tests the v14.0 features: `not in`, `++`/`--`, switch
+ranges (with E0346 checks), and the 8 new built-ins with type-error cases.
+`block_comment_err` and `base_digits_err` lock the new error goldens.
 
 What is where:
 
@@ -3510,7 +3520,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go`, `language_features_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, the v12.0 library expansion across all 10 batches, and the v13.0 syntax and built-ins |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go`, `language_features_test.go`, `language_v14_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, the v12.0 library expansion across all 10 batches, and the v13.0/v14.0 syntax and built-ins |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

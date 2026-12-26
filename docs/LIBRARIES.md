@@ -1,6 +1,6 @@
-# Strix Libraries (v13.0.0)
+# Strix Libraries (v14.0.0)
 
-Strix v13.0 comes with **261 ready-made libraries**:
+Strix v14.0 comes with **261 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -17,11 +17,15 @@ and calendar arithmetic, fractions, validators, seeded utilities, C++-style
 algorithms, and C#-style collections. All calls stay scalar: list-style input
 uses comma-separated text where needed, some loops run once per item in a
 range (keep inputs reasonable), and library code has no arrays in public
-signatures. The v13.0 release adds 16 compiler built-ins and language syntax
-(block comments, digit separators, binary and octal literals); the library
-catalog and its 3,563 public functions do not change. Built-in names are
-reserved: a library function cannot use a name such as `sqrt`, `len`, or
-`path_name`. The v11.0 pass had already
+signatures. The v13.0 release added 16 compiler built-ins and language syntax
+(block comments, digit separators, binary and octal literals); the v14.0
+release adds 8 compiler built-ins (`asinh`, `acosh`, `atanh`, `dist`, `logn`,
+`parse_long`, `replace_once`, `cap_first`) and language syntax (`not in`,
+`++`/`--`, switch range cases). The library catalog and its 3,563 public
+functions do not change in either release. Built-in names are reserved: a
+library function cannot use a name such as `sqrt`, `len`, or `path_name`;
+new v14.0 built-ins were named to avoid existing library exports such as
+`hypot`, `log_base`, `parse_i64`, `replace_first`, and `capitalize`. The v11.0 pass had already
 deepened 16 libraries; see the v11.0 paragraph below for those details. The
 exception is `logging` (new in v10.0), a full stateless logging toolkit in the
 Python style:

@@ -153,16 +153,16 @@ func TestCLIv14Builtins(t *testing.T) {
 	}
 	dir := t.TempDir()
 	src := `print(asinh(0.0), acosh(1.0), atanh(0.0))
-print(hypot(3.0, 4.0), log_base(8.0, 2.0))
-print(parse_i64("9223372036854775807"), parse_i64("  -42abc"), parse_i64("nope"))
-print(parse_i64("99999999999999999999999") > 0, parse_i64("-99999999999999999999999") < 0)
-print(replace_first("a-b-c", "-", "+"), replace_first("abc", "z", "x"), replace_first("abc", "", "x"))
-print(capitalize("hELLO wORLD"), capitalize(""), capitalize("a"))
+print(dist(3.0, 4.0), logn(8.0, 2.0))
+print(parse_long("9223372036854775807"), parse_long("  -42abc"), parse_long("nope"))
+print(parse_long("99999999999999999999999") > 0, parse_long("-99999999999999999999999") < 0)
+print(replace_once("a-b-c", "-", "+"), replace_once("abc", "z", "x"), replace_once("abc", "", "x"))
+print(cap_first("hELLO wORLD"), cap_first(""), cap_first("a"))
 x = asinh(1.0)
 print(x > 0.88 && x < 0.89)
 fn twice(n: i64) -> i64:
     return n * 2
-print(twice(parse_i64("21")))
+print(twice(parse_long("21")))
 `
 	srcPath := writeFile(t, dir, "v14_builtins.st", src)
 	exe := filepath.Join(dir, "v14_builtins.exe")
@@ -193,11 +193,11 @@ print(twice(parse_i64("21")))
 	}
 	for i, bad := range []string{
 		"print(asinh(1))\n",
-		"print(hypot(3.0, 4))\n",
-		"print(log_base(8.0, 2))\n",
-		"print(parse_i64(5))\n",
-		"print(capitalize(5))\n",
-		"print(replace_first(\"a\", \"b\"))\n",
+		"print(dist(3.0, 4))\n",
+		"print(logn(8.0, 2))\n",
+		"print(parse_long(5))\n",
+		"print(cap_first(5))\n",
+		"print(replace_once(\"a\", \"b\"))\n",
 	} {
 		path := writeFile(t, dir, fmt.Sprintf("v14_bad_builtin_%d.st", i), bad)
 		if c, out1, err1 := runCLI(t, "check", path); c == 0 || !strings.Contains(out1+err1, "E035") {

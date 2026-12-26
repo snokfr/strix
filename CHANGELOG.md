@@ -4,6 +4,77 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v14.0.0 (2026-12-26)
+
+v14.0 is a language release. It adds **3 syntax additions**, **8 new compiler
+built-in functions**, and **2 bug fixes from v13.0**, without changing the
+library catalog (261 libraries, 3,563 public functions). Version `14.0.0`; C
+header `Strix v14.0`; usage says v14.0; WinHTTP user agent says `Strix/14.0`.
+Old syntax, examples, tests, and docs keep working.
+
+**Syntax**
+
+- `not in`: `x not in items` is the same as `!(x in items)` and has the same
+  precedence as `in`. It works for arrays, array literals, and text. A variable
+  named `not` still works when it is not followed by `in`.
+- `++` and `--` statements: `x++`, `++x`, `x--`, and `--x` add or subtract 1
+  for whole-number variables, array items, and struct fields. They lower to
+  `+= 1` / `-= 1`, reject constants and loop variables through the existing
+  assignment checks, and are statements, not values. Decimal values use
+  `+= 1.0`.
+- Switch range cases: `case lo..hi` stops before `hi` and `case lo..=hi`
+  includes `hi`, the same boundaries as `for` ranges. Ranges work for `i32` and
+  `i64` switch values in brace and Python-style switches, can mix with comma
+  values, and work with first-match order. A range on a non-whole-number switch
+  gives new error E0346; a mismatched range end gives E0343.
+- Bug fix: block comments before code on the same line no longer change the
+  statement indentation. Lexer tokens carry a logical line-indent value (block
+  comments and tabs count like whitespace) and the parser uses it for
+  indentation checks, while diagnostics keep the real source column.
+- Bug fix: `copy_path(src, src)` and `move_path(src, src)` no longer truncate
+  or remove the file; they return `true` for an existing regular file and leave
+  its bytes alone.
+
+**Built-ins (8)**
+
+- Math: `asinh(x)`, `acosh(x)`, `atanh(x)` (inverse hyperbolics), `dist(a, b)`
+  (Euclidean length; C `hypot` without overflow), and `logn(x, base)` (log of
+  `x` in base `base`).
+- Text: `replace_once(text, old, new)` (change only the first match; an empty
+  `old` gives a copy) and `cap_first(text)` (first letter capital, rest small).
+- Numbers: `parse_long(text)` parses the leading 64-bit whole number as `i64`,
+  with the same leading-space/sign/prefix rules and clamping as `parse_int`.
+- Names were chosen to avoid existing library exports: libraries already export
+  `math.hypot`, `cpp_cmath.log_base`, `cpp_charconv.parse_i64`,
+  `cpp_string.replace_first` / `copy.replace_first`, and
+  `cpp_string.capitalize` / `pydash.capitalize`, which stay working and are
+  reachable through their modules.
+
+**Tests, fixture, goldens, and reports**
+
+- New `language_v14_test.go` tests `not in`, `++`/`--`, switch ranges (with
+  E0346 and constant/loop/decimal error cases), and all 8 built-ins with
+  exact-output runs and type-error checks.
+- `tools/fidelity/fixture.st` gains 10 v14 assertions (274 per round); fixture
+  scope text in `tools/fidelity/main.go` lists v14 syntax and built-ins.
+- `tools/polish/main.go` guide built-in list adds the 8 new names (437 checks
+  per round; 438 checks per round, 43,800 in the 100-round report), version markers move to v14.0.0/v14.0, and report text names the
+  v14.0 built-ins.
+- All 27 existing `.c` goldens regenerated for the v14.0 header. Golden case
+  count stays 41 (30 clean, 11 error files).
+- Reports regenerated after the release: fidelity 100 rounds, 261 libraries,
+  **611,400 checks**, 0 failures (4m50.085s, 274 fixture assertions); polish
+  100 rounds, **43,800 checks**, 0 failures (14.602s). Reports live in
+  [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+
+**Docs**
+
+- README, GUIDE (v14.0 intro, `not in` section 15, `++`/`--` section 5, switch
+  range cases section 14, built-in tables and examples, E0346), COMPILING,
+  LIBRARIES (v14.0 built-ins and syntax note), CHANGELOG, and AGENT updated to
+  v14.0. The stale guide limitations for block comments, `not in`, `++`/`--`,
+  and switch range cases were removed.
+
 ## v13.0.0 (2026-12-26)
 
 v13.0 is a language release. It adds **3 syntax additions** and **16 new

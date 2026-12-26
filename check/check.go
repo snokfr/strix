@@ -94,14 +94,14 @@ var builtins = map[string]builtin{
 	"path_extension": {name: "path_extension", minArgs: 1, maxArgs: 1},
 
 	// More decimal math, text, and number helpers (v14.0).
-	"asinh":         {name: "asinh", minArgs: 1, maxArgs: 1},
-	"acosh":         {name: "acosh", minArgs: 1, maxArgs: 1},
-	"atanh":         {name: "atanh", minArgs: 1, maxArgs: 1},
-	"hypot":         {name: "hypot", minArgs: 2, maxArgs: 2},
-	"log_base":      {name: "log_base", minArgs: 2, maxArgs: 2},
-	"parse_i64":     {name: "parse_i64", minArgs: 1, maxArgs: 1},
-	"replace_first": {name: "replace_first", minArgs: 3, maxArgs: 3},
-	"capitalize":    {name: "capitalize", minArgs: 1, maxArgs: 1},
+	"asinh":        {name: "asinh", minArgs: 1, maxArgs: 1},
+	"acosh":        {name: "acosh", minArgs: 1, maxArgs: 1},
+	"atanh":        {name: "atanh", minArgs: 1, maxArgs: 1},
+	"dist":         {name: "dist", minArgs: 2, maxArgs: 2},
+	"logn":         {name: "logn", minArgs: 2, maxArgs: 2},
+	"parse_long":   {name: "parse_long", minArgs: 1, maxArgs: 1},
+	"replace_once": {name: "replace_once", minArgs: 3, maxArgs: 3},
+	"cap_first":    {name: "cap_first", minArgs: 1, maxArgs: 1},
 
 	"upper":       {name: "upper", minArgs: 1, maxArgs: 1},
 	"lower":       {name: "lower", minArgs: 1, maxArgs: 1},
@@ -250,9 +250,9 @@ var capBuiltins = map[string]capBuiltin{
 	"path_extension": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "path_extension(path)"},
 
 	// Text and number helpers (v14.0).
-	"parse_i64":     {args: []ast.TypeKind{ast.TypeStr}, ret: ast.I64Type, usage: `parse_i64("42")`},
-	"replace_first": {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr, ast.TypeStr}, ret: ast.StrType, usage: `replace_first(text, "a", "b")`},
-	"capitalize":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `capitalize("text")`},
+	"parse_long":   {args: []ast.TypeKind{ast.TypeStr}, ret: ast.I64Type, usage: `parse_long("42")`},
+	"replace_once": {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr, ast.TypeStr}, ret: ast.StrType, usage: `replace_once(text, "a", "b")`},
+	"cap_first":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `cap_first("text")`},
 }
 
 // IsBuiltin reports whether name is a built-in function. Library modules may
@@ -1525,7 +1525,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.F64Type, true
-	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign", "random_float", "hypot", "log_base":
+	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign", "random_float", "dist", "logn":
 		for i := 0; i < 2; i++ {
 			if argTypes[i].Kind != ast.TypeF64 {
 				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
