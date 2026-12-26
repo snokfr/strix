@@ -46,6 +46,10 @@ func (p *Parser) peek(n int) lexer.Token {
 
 func (p *Parser) at(k lexer.Kind) bool { return p.cur().Kind == k }
 
+// col gives the logical indentation column of a token: one plus the spaces
+// before the first code token on its line. Block comments do not change it.
+func (p *Parser) col(t lexer.Token) int { return t.Indent + 1 }
+
 func (p *Parser) next() lexer.Token {
 	t := p.cur()
 	if p.i < len(p.toks)-1 {
@@ -121,7 +125,7 @@ func (p *Parser) parseProgram() *ast.Program {
 	prog := &ast.Program{File: p.file}
 	p.skipNewlines()
 	for !p.at(lexer.EOF) {
-		if p.cur().Pos.Col > 1 {
+		if p.col(p.cur()) > 1 {
 			p.errorAt(p.cur(), "E0256", "unexpected indent: a top-level statement must start at the first column",
 				"remove the spaces before this line")
 		}
@@ -402,7 +406,7 @@ func (p *Parser) parseFn() *ast.FnDecl {
 		p.recover()
 		return nil
 	}
-	body := p.parseSuite(fmt.Sprintf("function `%s`", fn.Name), fnTok.Pos.Col)
+	body := p.parseSuite(fmt.Sprintf("function `%s`", fn.Name), p.col(fnTok))
 	if body == nil {
 		p.recover()
 		return nil
@@ -442,7 +446,7 @@ func (p *Parser) parseSuite(owner string, headerCol int) *ast.BlockStmt {
 	}
 	// Indented body: the first line below must be more indented.
 	p.skipNewlines()
-	if p.at(lexer.EOF) || p.cur().Pos.Col <= headerCol {
+	if p.at(lexer.EOF) || p.col(p.cur()) <= headerCol {
 		if p.at(lexer.EOF) {
 			p.errorAt(colon, "E0255", fmt.Sprintf("expected an indented body after `:` for %s", owner),
 				"put the body on the next line, indented by 4 spaces")
@@ -453,13 +457,13 @@ func (p *Parser) parseSuite(owner string, headerCol int) *ast.BlockStmt {
 		p.bad = true
 		return nil
 	}
-	blockCol := p.cur().Pos.Col
+	blockCol := p.col(p.cur())
 	block := &ast.BlockStmt{Pos: p.cur().Pos}
 	for !p.at(lexer.EOF) {
 		if p.at(lexer.RBRACE) {
 			break
 		}
-		col := p.cur().Pos.Col
+		col := p.col(p.cur())
 		if col < blockCol {
 			break // dedent: the block ends here
 		}
@@ -718,7 +722,7 @@ func (p *Parser) parseReturn() ast.Stmt {
 
 func (p *Parser) parseIf() *ast.IfStmt {
 	ifTok := p.next() // if
-	return p.parseIfAt(ifTok, ifTok.Pos.Col)
+	return p.parseIfAt(ifTok, p.col(ifTok))
 }
 
 // parseIfAt parses an `if` / `elif` / `else if` chain. headerCol is the
@@ -752,12 +756,12 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 		p.i = save
 		return st
 	}
-	if tok.Pos.Col < headerCol {
+	if p.col(tok) < headerCol {
 		// This keyword belongs to an outer `if` (or to a switch arm).
 		p.i = save
 		return st
 	}
-	if !braced && tok.Pos.Col > headerCol {
+	if !braced && p.col(tok) > headerCol {
 		kw := "else"
 		if tok.Kind == lexer.ELIF {
 			kw = "elif"
@@ -770,7 +774,7 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 		p.next()
 		elifTok := tok
 		// Keep Else a true nil when the inner `if` failed to parse.
-		if inner := p.parseIfAt(elifTok, elifTok.Pos.Col); inner != nil {
+		if inner := p.parseIfAt(elifTok, p.col(elifTok)); inner != nil {
 			st.Else = inner
 		}
 	case lexer.ELSE:
@@ -781,11 +785,11 @@ func (p *Parser) parseIfAt(ifTok lexer.Token, headerCol int) *ast.IfStmt {
 		case lexer.IF:
 			p.next()
 			// `else if` counts as one statement, so the body lines up with `else`.
-			if inner := p.parseIfAt(elseTok, elseTok.Pos.Col); inner != nil {
+			if inner := p.parseIfAt(elseTok, p.col(elseTok)); inner != nil {
 				st.Else = inner
 			}
 		case lexer.COLON, lexer.LBRACE:
-			if blk := p.parseSuite("`else`", elseTok.Pos.Col); blk != nil {
+			if blk := p.parseSuite("`else`", p.col(elseTok)); blk != nil {
 				st.Else = blk
 			} else {
 				p.recover()
@@ -809,7 +813,7 @@ func (p *Parser) parseWhile() *ast.WhileStmt {
 		return nil
 	}
 	st.Cond = cond
-	body := p.parseSuite("`while`", whileTok.Pos.Col)
+	body := p.parseSuite("`while`", p.col(whileTok))
 	if body == nil {
 		p.recover()
 		return nil
@@ -853,14 +857,14 @@ func (p *Parser) parseFor() ast.Stmt {
 				return nil
 			}
 		}
-		body := p.parseSuite("`for`", forTok.Pos.Col)
+		body := p.parseSuite("`for`", p.col(forTok))
 		if body == nil {
 			p.recover()
 			return nil
 		}
 		return &ast.ForRangeStmt{Pos: forTok.Pos, Var: name.Text, VarPos: name.Pos, Start: first, End: end, Step: step, Inclusive: inclusive, Body: body}
 	}
-	body := p.parseSuite("`for`", forTok.Pos.Col)
+	body := p.parseSuite("`for`", p.col(forTok))
 	if body == nil {
 		p.recover()
 		return nil
@@ -895,17 +899,17 @@ func (p *Parser) parseSwitch() ast.Stmt {
 			return st
 		}
 		p.skipNewlines()
-		if p.at(lexer.EOF) || p.cur().Pos.Col <= swTok.Pos.Col {
+		if p.at(lexer.EOF) || p.col(p.cur()) <= p.col(swTok) {
 			p.errorAt(p.cur(), "E0255", "expected an indented list of `case` arms after `:`",
 				"indent each `case` by 4 spaces")
 			return st
 		}
-		armCol := p.cur().Pos.Col
+		armCol := p.col(p.cur())
 		for !p.at(lexer.EOF) {
-			if p.cur().Pos.Col < armCol {
+			if p.col(p.cur()) < armCol {
 				break
 			}
-			if p.cur().Pos.Col > armCol {
+			if p.col(p.cur()) > armCol {
 				p.errorAt(p.cur(), "E0256", "unexpected indent in `switch`",
 					"line up this line with the `case` lines")
 			}
@@ -974,7 +978,7 @@ func (p *Parser) parseSwitchArm(st *ast.SwitchStmt) {
 			p.recover()
 			return
 		}
-		body := p.parseSuite("`case`", caseTok.Pos.Col)
+		body := p.parseSuite("`case`", p.col(caseTok))
 		if body == nil {
 			p.bad = false
 			return
@@ -989,7 +993,7 @@ func (p *Parser) parseSwitchArm(st *ast.SwitchStmt) {
 			p.recover()
 			return
 		}
-		body := p.parseSuite("`else`", elseTok.Pos.Col)
+		body := p.parseSuite("`else`", p.col(elseTok))
 		if body == nil {
 			return
 		}

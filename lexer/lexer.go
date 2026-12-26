@@ -17,6 +17,9 @@ type Lexer struct {
 	line        int
 	col         int
 	atLineStart bool // only spaces and `\r` seen since the last newline
+	lineIndent  int  // spaces before the first code token on this line
+	indentSet   bool
+	codeSeen    bool
 	errs        *diag.List
 }
 
@@ -35,6 +38,9 @@ func LexAt(file, src string, start diag.Pos, errs *diag.List) []Token {
 	var toks []Token
 	for {
 		tok, ok := lx.next()
+		if tok.Kind != NEWLINE && tok.Kind != EOF {
+			tok.Indent = lx.lineIndent
+		}
 		// Always append the EOF token: the parser uses it as the end marker.
 		toks = append(toks, tok)
 		if !ok || tok.Kind == EOF {
@@ -111,6 +117,9 @@ func (l *Lexer) next() (Token, bool) {
 			l.line++
 			l.col = 1
 			l.atLineStart = true
+			l.lineIndent = 0
+			l.indentSet = false
+			l.codeSeen = false
 			return Token{Kind: NEWLINE, Text: "\n", Pos: p, Len: 1}, true
 		case r == '/' && l.peekAt(1) == '/':
 			for l.off < len(l.src) && l.peek() != '\n' {
@@ -118,19 +127,23 @@ func (l *Lexer) next() (Token, bool) {
 			}
 			continue
 		case r == '/' && l.peekAt(1) == '*':
+			if !l.codeSeen && !l.indentSet {
+				l.lineIndent = l.col - 1
+				l.indentSet = true
+			}
 			l.scanBlockComment()
 			continue
 		case isIdentStart(r):
-			l.atLineStart = false
+			l.markCode()
 			return l.scanIdent(), true
 		case r >= '0' && r <= '9':
-			l.atLineStart = false
+			l.markCode()
 			return l.scanNumber(), true
 		case r == '"':
-			l.atLineStart = false
+			l.markCode()
 			return l.scanString(), true
 		default:
-			l.atLineStart = false
+			l.markCode()
 			return l.scanPunct(), true
 		}
 	}
@@ -160,6 +173,19 @@ func (l *Lexer) scanIdent() Token {
 		kind = k
 	}
 	return Token{Kind: kind, Text: text, Pos: p, Len: len([]rune(text))}
+}
+
+// markCode records the line indentation when the first code token of a line
+// starts. Block comments and spaces are not code, so they do not change it.
+func (l *Lexer) markCode() {
+	if !l.codeSeen {
+		if !l.indentSet {
+			l.lineIndent = l.col - 1
+			l.indentSet = true
+		}
+		l.codeSeen = true
+	}
+	l.atLineStart = false
 }
 
 // scanBlockComment skips a /* ... */ comment. Block comments do not nest and

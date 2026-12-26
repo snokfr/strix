@@ -50,9 +50,16 @@ tests, and docs keep working.
   built-ins, and real file copy/move checks with exact output;
   `TestV13BuiltinChecks` checks type/arity errors, bad literals, unterminated
   block comments, and untyped inference.
-- `lexer/lexer_test.go` adds block comment, separator, base, and unterminated
-  comment tests; new golden case `tests/cases/num_bases.st` + `.out` (39 golden
-  cases, 27 `.c` goldens).
+- `lexer/lexer_test.go` adds block comment, separator, base, indentation, and
+  unterminated comment tests; new golden case `tests/cases/num_bases.st` +
+  `.out` (39 golden cases, 27 `.c` goldens).
+- Follow-up fix: a block comment before code on the same line no longer changes
+  the statement indentation. Lexer tokens now carry a logical line-indent value
+  (block comments count as whitespace) and the parser uses it for top-level and
+  indented-body checks, while diagnostics keep the real source column. Leading
+  `/* ... */` comments now work at top level and inside indented bodies; tab
+  diagnostics and all existing goldens stay unchanged. Regression checks added
+  to `TestCLIv13LanguageFeatures` and `TestLexBlockCommentIndent`.
 - Fidelity fixture grows from 254 to **264 assertions** (10 new v13 checks).
   Fidelity 100-round report: 100 rounds, 261 libraries, **611,400 checks**, 0
   failures (4m31.394s, 264 fixture assertions per round). Polish 100-round

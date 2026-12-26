@@ -23,7 +23,7 @@ func TestCLIv13LanguageFeatures(t *testing.T) {
 	dataDir := t.TempDir()
 	src := `/* block comment
    over two lines */
-d = env("STRIX_V13_DIR")
+/* lead */ d = env("STRIX_V13_DIR")
 p1 = path_join(d, "a.txt")
 p2 = path_join(d, "b.txt")
 p3 = path_join(d, "c.txt")
@@ -42,6 +42,9 @@ c = copy_path(p1, p2)
 m = move_path(p2, p3)
 print(w, c, m, file_exists(p1), file_exists(p2), file_exists(p3), read_file(p3))
 print(dir_exists(d), dir_exists(path_join(d, "missing")), remove_file(p1), remove_file(p3))
+fn v13_double(n: i32) -> i32:
+    /* inner */ return n * 2
+print(v13_double(4))
 `
 	srcPath := writeFile(t, dir, "v13_use.st", src)
 	exe := filepath.Join(dir, "v13_use.exe")
@@ -69,6 +72,7 @@ print(dir_exists(d), dir_exists(path_join(d, "missing")), remove_file(p1), remov
 		"true",
 		"true true true true false true hello v13",
 		"true false true true",
+		"8",
 	}, "\n") + "\n"
 	if got != want {
 		t.Errorf("output differs\n--- got ---\n%s--- want ---\n%s", got, want)

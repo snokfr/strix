@@ -141,6 +141,34 @@ func TestLexBlockCommentSeparatorsAndBases(t *testing.T) {
 	}
 }
 
+func TestLexBlockCommentIndent(t *testing.T) {
+	src := "    /* c */ x = 1\n/* d */ y = 2\n"
+	errs := diag.NewList("t.st", src)
+	toks := lexer.Lex("t.st", src, errs)
+	if errs.Len() != 0 {
+		t.Fatalf("unexpected errors: %s", errs.Format(false))
+	}
+	var xs, ys int
+	foundX, foundY := false, false
+	for i, tk := range toks {
+		if tk.Kind == lexer.IDENT && tk.Text == "x" && i+1 < len(toks) && toks[i+1].Kind == lexer.ASSIGN {
+			xs, foundX = tk.Indent, true
+			if tk.Pos.Col != 13 {
+				t.Errorf("x visual column = %d, want 13", tk.Pos.Col)
+			}
+		}
+		if tk.Kind == lexer.IDENT && tk.Text == "y" && i+1 < len(toks) && toks[i+1].Kind == lexer.ASSIGN {
+			ys, foundY = tk.Indent, true
+		}
+	}
+	if !foundX || !foundY {
+		t.Fatal("did not find x and y tokens")
+	}
+	if xs != 4 || ys != 0 {
+		t.Errorf("logical indents = x:%d y:%d, want 4 and 0", xs, ys)
+	}
+}
+
 func TestLexUnterminatedBlockComment(t *testing.T) {
 	src := "x = 1\n/* never closed\ny = 2\n"
 	errs := diag.NewList("t.st", src)

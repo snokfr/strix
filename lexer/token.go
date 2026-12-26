@@ -104,6 +104,10 @@ type Token struct {
 	Text string
 	Pos  diag.Pos
 	Len  int
+	// Indent is the number of spaces before the first code token on this
+	// line. Block comments count as whitespace, so a comment before code
+	// does not change the indentation.
+	Indent int
 }
 
 // keywords maps fixed words to their token kind.
