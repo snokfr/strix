@@ -562,6 +562,8 @@ func (p *Parser) parseStmt() ast.Stmt {
 		return p.parseFor()
 	case lexer.SWITCH:
 		return p.parseSwitch()
+	case lexer.PLUSPLUS, lexer.MINUSMINUS:
+		return p.parseIncDec()
 	case lexer.FN:
 		p.errorAt(t, "E0221", "functions must be declared at the top level",
 			"move this `fn` out of the block, to the top of the file")
@@ -1121,11 +1123,42 @@ func assignOp(k lexer.Kind) string {
 // parseAssignOrExpr parses an expression statement, or an assignment when an
 // assignment operator follows the expression: `x = 1`, `x += 1`, `p.x = 2`,
 // `items[0] = 5`.
+// parseIncDec parses prefix `++x` / `--x` and turns it into `x += 1` or
+// `x -= 1`. It is a statement, not a value.
+func (p *Parser) parseIncDec() ast.Stmt {
+	opTok := p.next()
+	target := p.parsePostfix()
+	if p.bad {
+		p.endStmt()
+		return nil
+	}
+	op := "+="
+	if opTok.Kind == lexer.MINUSMINUS {
+		op = "-="
+	}
+	st := &ast.AssignStmt{Pos: opTok.Pos, Target: target, Op: op, OpPos: opTok.Pos,
+		Value: &ast.IntLitExpr{Pos: opTok.Pos, Value: 1, Raw: "1"}}
+	p.endStmt()
+	return st
+}
+
 func (p *Parser) parseAssignOrExpr() ast.Stmt {
 	x := p.parseExpr()
 	if p.bad {
 		p.endStmt()
 		return nil
+	}
+	if p.at(lexer.PLUSPLUS) || p.at(lexer.MINUSMINUS) {
+		// Postfix `x++` / `x--` is `x += 1` / `x -= 1`.
+		opTok := p.next()
+		op := "+="
+		if opTok.Kind == lexer.MINUSMINUS {
+			op = "-="
+		}
+		st := &ast.AssignStmt{Pos: ast.PosOf(x), Target: x, Op: op, OpPos: opTok.Pos,
+			Value: &ast.IntLitExpr{Pos: opTok.Pos, Value: 1, Raw: "1"}}
+		p.endStmt()
+		return st
 	}
 	if op := assignOp(p.cur().Kind); op != "" {
 		opTok := p.next()

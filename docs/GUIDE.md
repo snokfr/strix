@@ -601,6 +601,35 @@ flags = 4
 1099511627776 4
 ```
 
+### `++` and `--`
+
+`x++` and `++x` add 1 to a whole-number variable; `x--` and `--x` subtract 1.
+Both forms do the same thing, and they are statements, not values. They work
+on variables, fields, and array items:
+
+```strix
+x = 5
+x++
+++x
+print(x)
+nums = [1, 2, 3]
+nums[1]++
+print(nums[1])
+```
+
+Output:
+
+```text
+7
+3
+```
+
+- They are short forms of `x += 1` and `x -= 1`. Use them on `i32` and `i64`
+  values. For a decimal value, write `x += 1.0` instead.
+- They are not expressions: `print(x++)` is an error. Put the `x++` on its own
+  line, then print `x`.
+- Constants and `for` loop variables cannot change (E0301).
+
 ---
 
 ## 6. Strings and print
@@ -2683,7 +2712,7 @@ byte, so decode only text you trust.
 | Array bounds checks | Keep indexes between `0` and `len - 1` |
 | `print("n = " + number)` | Use `print("n = {number}")` or `str(number)` |
 | Quote marks inside `{...}` in a string | Store the text in a variable first |
-| `case 1..5`, `++`, `--` | Write an `if` chain, and `x += 1` |
+| Range cases like `case 1..5` | Write an `if` chain or list the values: `case 1, 2, 3` |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, `read_file`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |

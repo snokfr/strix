@@ -424,6 +424,9 @@ func (l *Lexer) scanPunct() Token {
 		}
 		return one(PERCENT, "%")
 	case '+':
+		if l.peekAt(1) == '+' {
+			return two(PLUSPLUS, "++")
+		}
 		if l.peekAt(1) == '=' {
 			return two(PLUS_ASSIGN, "+=")
 		}
@@ -431,6 +434,9 @@ func (l *Lexer) scanPunct() Token {
 	case '-':
 		if l.peekAt(1) == '>' {
 			return two(ARROW, "->")
+		}
+		if l.peekAt(1) == '-' {
+			return two(MINUSMINUS, "--")
 		}
 		if l.peekAt(1) == '=' {
 			return two(MINUS_ASSIGN, "-=")
