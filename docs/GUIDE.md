@@ -1866,6 +1866,39 @@ Another day
   do not need `break` to stop a case, and there is no `default` word: write
   `else`.
 
+### Range cases: `case 1..5` and `case 1..=5`
+
+A range case matches a whole-number value in a span. `..` stops before the
+second value and `..=` includes it, the same rules as `for` ranges:
+
+```strix
+fn size_name(n: i32) -> str:
+    switch n {
+        case 0..3 { return "tiny" }
+        case 3..=6 { return "small" }
+        case 7, 8 { return "medium" }
+        case 9..20, 30 { return "large" }
+        else { return "other" }
+    }
+print(size_name(0), size_name(2), size_name(3), size_name(6))
+print(size_name(7), size_name(9), size_name(19), size_name(20), size_name(30))
+```
+
+Output:
+
+```text
+tiny tiny small small
+medium large large other large
+```
+
+- Range cases are only for whole numbers (`i32` and `i64`). For `f64`
+  values, `str`, or `bool`, list values with commas or use an `if` chain
+  (E0346).
+- You can mix ranges and single values in one `case`, separated by commas.
+- `case 5..1` is allowed but matches nothing. Write the smaller value first.
+- The `..` and `..=` words follow `for` ranges: `1..4` matches 1, 2, and 3;
+  `1..=4` matches 1, 2, 3, and 4.
+
 ### Python style switch
 
 Since v1.1, `switch` also works with `:` and indented `case` lines. Each arm
@@ -1964,9 +1997,11 @@ item 3
   not matter, because the loop already stopped at 4.
 
 Limits: `switch` does not work on arrays or structs (use a field or an
-`if` chain). An empty `switch x { }` is allowed and does nothing. There is no
-range case like `case 1..5`. Errors: E0342 (switch value is not a simple
-value), E0343 (case value has the wrong type).
+`if` chain). An empty `switch x { }` is allowed and does nothing. Range
+cases like `case 1..5` work only on whole numbers (see the range cases
+section above). Errors: E0342 (switch value is not a simple value), E0343
+(case value has the wrong type), E0346 (range case on a non-whole-number
+switch).
 
 ---
 
@@ -2712,7 +2747,6 @@ byte, so decode only text you trust.
 | Array bounds checks | Keep indexes between `0` and `len - 1` |
 | `print("n = " + number)` | Use `print("n = {number}")` or `str(number)` |
 | Quote marks inside `{...}` in a string | Store the text in a variable first |
-| Range cases like `case 1..5` | Write an `if` chain or list the values: `case 1, 2, 3` |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, `read_file`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |

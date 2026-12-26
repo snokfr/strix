@@ -289,7 +289,7 @@ big: i64 = 5       // literals adapt: big += 1000, big - -1, max(3, big) work
 - `while c { }` — also `while c:` + indented body.
 - `for i in a..b { }`, `for i in a..=b { }`, `for i in a..b step n { }` (also `..=` with step). `i`, start, end, step are `i32`. Positive step counts up, negative counts down (runtime sign; literal `step 0` is E0345). `for i in 0..10 step 2` → 0,2,4,6,8. `for i in 5..0 step -1` → 5,4,3,2,1. Also `for i in a..b:` + indented body.
 - `for item in arr { }` — `item` is a read-only copy of each array item. Also `for item in arr:` + indented body.
-- `switch value { case 1 { ... } case 2, 3 { ... } else { ... } }` — value: i32/i64/f64/bool/str; cases do not fall through; `case` values are expressions of the value's type; at most one `else`; empty switch allowed; value evaluated once.
+- `switch value { case 1 { ... } case 2, 3 { ... } else { ... } }` — value: i32/i64/f64/bool/str; cases do not fall through; `case` values are expressions of the value's type; at most one `else`; empty switch allowed; value evaluated once. `case lo..hi` / `case lo..=hi` range cases work for i32/i64 switch values only (same boundary rules as `for` ranges; can mix with comma values; non-whole-number switch is E0346; mismatched end type E0343).
 - Python-style `switch value:` with indented `case 1, 2:` / `else:` arms. Arm bodies can be `:` + indented, one statement after `:`, or `{ ... }`.
 - Suites: `{ ... }`, `:` + indented block, or `:` + one statement on the same line. Indentation uses spaces only (tab in indentation is E0107); the block indent is the column of its first line (4 spaces per level by convention); top-level code starts at column 1 (E0256). A missing indented body is E0255; a line more indented than the block is E0256 (the help shows the block column). Classic `{` blocks and indented blocks can be nested in each other. An indented `if` takes an `else`/`elif` only at its own column: a nested `if` leaves an `else` that is further left for the outer `if` (or switch arm); an `else`/`elif` to the right of its `if` is E0258.
 - `break`, `continue` — only inside `while`/`for` (E0335/E0336); `for` variables are read-only (E0301). In a switch case they belong to the enclosing loop.
@@ -572,7 +572,7 @@ check each function → check top-level statements in `main` scope.
 | E0335 / E0336 | break / continue outside a loop |
 | E0340 | cannot print an array or struct; value inside `{...}` is not a primitive |
 | E0341 | expression has no value (void) |
-| E0342 / E0343 | `switch` value type not allowed / `case` value type mismatch |
+| E0342 / E0343 / E0346 | `switch` value type not allowed / `case` value type mismatch / range case on a non-whole-number switch |
 | E0344 / E0345 | `for` step is not i32 / literal step is 0 |
 | E0350–E0354 | unknown function, wrong arg count, wrong arg type, builtin type, builtin mix |
 | E0258 | `else`/`elif` not lined up with its `if` (parser `parseIfAt`), or `else` with no matching `if` |

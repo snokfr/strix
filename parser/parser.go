@@ -966,7 +966,20 @@ func (p *Parser) parseSwitchArm(st *ast.SwitchStmt) {
 				p.recover()
 				return
 			}
-			c.Values = append(c.Values, v)
+			if p.at(lexer.DOTDOT) || p.at(lexer.DOTDOT_EQ) {
+				r := ast.CaseRange{Pos: ast.PosOf(v), Lo: v, Inclusive: p.at(lexer.DOTDOT_EQ)}
+				p.next()
+				hi := p.parseCondExpr()
+				if p.bad {
+					p.bad = false
+					p.recover()
+					return
+				}
+				r.Hi = hi
+				c.Ranges = append(c.Ranges, r)
+			} else {
+				c.Values = append(c.Values, v)
+			}
 			if p.accept(lexer.COMMA) {
 				p.skipNewlines()
 				continue

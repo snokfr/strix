@@ -997,6 +997,24 @@ func (c *Checker) checkSwitch(s *ast.SwitchStmt) {
 					valueHint(ct, vt))
 			}
 		}
+		for _, r := range cs.Ranges {
+			if vok && vt.Kind != ast.TypeInvalid && vt.Kind != ast.TypeI32 && vt.Kind != ast.TypeI64 {
+				c.errAt(r.Pos, 1, "E0346",
+					fmt.Sprintf("`case a..b` needs a whole-number `switch` value, not `%s`", vt),
+					"list the values with commas, or use `if` with `<` and `>`")
+			}
+			for _, e := range []ast.Expr{r.Lo, r.Hi} {
+				ct, cok := c.checkValueExpect(e, vt)
+				if !cok || !vok || vt.Kind == ast.TypeInvalid {
+					continue
+				}
+				if !ct.Equal(vt) {
+					c.errAt(e.ExprPos(), 1, "E0343",
+						fmt.Sprintf("`case` range end has type `%s`, but the `switch` value has type `%s`", ct, vt),
+						valueHint(ct, vt))
+				}
+			}
+		}
 		c.push()
 		c.checkStmts(cs.Body.Stmts)
 		c.pop()

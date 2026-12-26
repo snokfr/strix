@@ -70,7 +70,16 @@ type ForEachStmt struct {
 type SwitchCase struct {
 	Pos    Pos
 	Values []Expr
+	Ranges []CaseRange
 	Body   *BlockStmt
+}
+
+// CaseRange is one `case lo..hi` or `case lo..=hi` item. `..` stops before
+// hi; `..=` includes hi, the same boundaries as `for` ranges.
+type CaseRange struct {
+	Pos       Pos
+	Lo, Hi    Expr
+	Inclusive bool
 }
 
 // SwitchStmt is:

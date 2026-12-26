@@ -1732,6 +1732,15 @@ func (g *Generator) switchStmt(s *ast.SwitchStmt) {
 				conds = append(conds, v+" == "+ve)
 			}
 		}
+		for _, r := range cs.Ranges {
+			lo := g.expr(r.Lo, 0)
+			hi := g.expr(r.Hi, 0)
+			cmp := " < "
+			if r.Inclusive {
+				cmp = " <= "
+			}
+			conds = append(conds, "("+v+" >= "+lo+" && "+v+cmp+hi+")")
+		}
 		if i == 0 {
 			g.line("if (%s) {", strings.Join(conds, " || "))
 		} else {
