@@ -418,6 +418,22 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 		return ast.F64Type, true
 	case "exit":
 		return ast.VoidType, true
+	case "join_text":
+		if len(args) == 2 && args[0].Kind == ast.TypeArray && args[0].Elem != nil &&
+			args[0].Elem.Kind == ast.TypeStr && args[1].Kind == ast.TypeStr {
+			return ast.StrType, true
+		}
+	case "sum":
+		if len(args) == 1 && args[0].Kind == ast.TypeArray && args[0].Elem != nil && args[0].Elem.IsNumber() {
+			return *args[0].Elem, true
+		}
+	case "sort":
+		if len(args) == 1 && args[0].Kind == ast.TypeArray && args[0].Elem != nil {
+			switch args[0].Elem.Kind {
+			case ast.TypeI32, ast.TypeI64, ast.TypeF64, ast.TypeStr:
+				return ast.VoidType, true
+			}
+		}
 	}
 	if cb, ok := capBuiltins[name]; ok {
 		return cb.ret, true

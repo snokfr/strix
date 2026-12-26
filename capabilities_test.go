@@ -242,9 +242,9 @@ func TestCLINewBuiltinChecks(t *testing.T) {
     return file_exists(p)
 fn load(p):
     return read_file(p)
-fn count():
+fn how_many():
     return arg_count()
-print(has_file("/nope_xyz"), load("/nope_xyz") == "", count())
+print(has_file("/nope_xyz"), load("/nope_xyz") == "", how_many())
 `)
 	code, out, errOut := runCLI(t, "run", inferSrc)
 	if code != 0 || strings.TrimSpace(out) != "false true 0" || errOut != "" {

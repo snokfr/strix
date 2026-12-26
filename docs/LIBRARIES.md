@@ -1,6 +1,6 @@
-# Strix Libraries (v8.0.0)
+# Strix Libraries (v9.0.0)
 
-Strix v8.0 comes with **260 ready-made libraries**:
+Strix v9.0 comes with **260 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -77,7 +77,7 @@ Other ways to load code:
 - Library functions cannot take or return arrays, and structs from libraries
   share one global type name space (use unique struct names).
 - More about the rules and the error codes (E0500 to E0509) is in
-  [GUIDE.md](GUIDE.md), section 22.
+  [GUIDE.md](GUIDE.md), section 23.
 
 The rest of this page lists every library, its origin, and its functions.
 Functions whose names start with `_` are helpers inside the library and are
@@ -88,9 +88,10 @@ this catalog, generated symbols, and a runtime fixture) is recorded in
 [FIDELITY.md](FIDELITY.md). The tool that runs it is `go run ./tools/fidelity
 -rounds 100`; it lives in `tools/fidelity/`.
 
-The v8.0 file, command-line, environment, HTTP, and window calls are built in
-to the compiler. They do not add or change library modules, so the counts
-above stay the same. See [GUIDE.md](GUIDE.md), section 20, for those calls.
+The v8.0 file, command-line, environment, HTTP, and window calls and the v9.0
+time, random, text, array, folder, path, and URL calls are built into the
+compiler. They do not add or change library modules, so the counts above stay
+the same. See [GUIDE.md](GUIDE.md), sections 20 and 21, for those calls.
 
 
 ## Python-inspired (200)

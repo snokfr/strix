@@ -1,4 +1,4 @@
-# The Strix Guide (v8.0)
+# The Strix Guide (v9.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,18 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v8.0, and the
+Every example in this guide was compiled and run with `strixc` v9.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled, but its window was not opened or clicked. The exception is the window interaction:
 gui programs were compile-tested and their safe fallback behavior was run, but
-no window was clicked or typed into during the v8.0 checks.
+no window was clicked or typed into during the v8.0 and v9.0 checks.
+
+**New in v9.0:** time and sleep (`time_now`, `time_ms`, `sleep_ms`), random
+numbers (`random`, `random_seed`, `random_int`), more text and array tools
+(`replace`, `count`, `split_get`, `split_count`, `pad_start`, `pad_end`,
+`join_text`, `sum`, `sort`), folder and path calls (`read_dir`, `file_size`,
+`current_dir`, `path_join`, `remove_dir`), and URL text calls (`url_escape`,
+`url_unescape`). See section 21.
 
 **New in v8.0:** built-ins for practical programs: command-line arguments
 (`arg_count`, `arg_at`), `env`, files (`read_file`, `write_file`,
@@ -35,7 +42,7 @@ Use `strixc libs` and see [LIBRARIES.md](LIBRARIES.md) for the full catalog.
 
 **Libraries since v3.0:** write `use math` at the top of a file, then call
 `math.gcd(48, 18)`. You can also load your own library file with
-`use "helpers.st"`. Section 22 explains libraries, modules, and the library
+`use "helpers.st"`. Section 23 explains libraries, modules, and the library
 error codes E0500 to E0509. Text tools (`char_at`, `substr`, `ord`, `chr`,
 `parse_int`, `parse_float`) are in section 13.
 
@@ -1578,7 +1585,7 @@ before
 ```
 
 `exit` is a built-in name, so a library cannot export a function named
-`exit` (see section 22).
+`exit` (see section 23).
 
 ### Input from the keyboard: `read_line`, `read_int`
 
@@ -2043,7 +2050,7 @@ error: found 1 error in main.st
 ```
 
 The code is in `badlib.st`, so the error points there. The last line names the
-program you asked `strixc` to compile. Section 22 shows more library errors.
+program you asked `strixc` to compile. Section 23 shows more library errors.
 
 Exit codes: `0` means success, `1` means compile errors or C compile failed,
 `2` means wrong command line usage. With `strixc run`, the exit code is the
@@ -2267,7 +2274,188 @@ calls (an unknown id and `gui_wait()` with no window) were run-tested.
 
 ---
 
-## 21. Things Strix v8.0 does not do yet
+## 21. Time, random numbers, text, arrays, folders, and URLs (v9.0)
+
+These calls are built in. They need no `use` line. This release was built and
+tested on Windows only: the C code for other systems exists, but it was not
+compiled or run for v9.0. Like other built-ins (`len`, `sqrt`), these names are
+reserved: user functions and library exports cannot reuse them, but variables
+with those names still work. Names were chosen so no bundled library export
+collides with them.
+
+### Time and sleep
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `time_now()` | `i64` | seconds since 1 January 1970 (UTC) |
+| `time_ms()` | `i64` | milliseconds since 1 January 1970 (UTC) |
+| `sleep_ms(ms)` | nothing | waits `ms` milliseconds; 0 or less returns at once |
+
+```strix
+print(time_now() > 1700000000, time_ms() > 0)
+sleep_ms(50)
+print("done")
+```
+
+Output:
+
+```text
+true true
+done
+```
+
+Values change with the clock. `time_now` and `time_ms` are whole numbers
+(`i64`), so they can hold large values.
+
+### Random numbers
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `random_seed(seed)` | nothing | sets the starting state; the same seed repeats the same numbers |
+| `random()` | `i32` | a pseudo-random number from 0 to 2147483647 |
+| `random_int(lo, hi)` | `i32` | a pseudo-random number from `lo` to `hi`, including both ends; gives `lo` when `lo >= hi` |
+
+```strix
+random_seed(42)
+a = random_int(1, 6)
+b = random()
+print(a >= 1 && a <= 6, b >= 0)
+```
+
+Output:
+
+```text
+true true
+```
+
+The generator is xorshift64*: fast and repeatable, not secure. Do not use
+it for passwords or keys. Without a `random_seed` call, the first number is
+seeded from the clock.
+
+One literal rule also applies here: a plain `-2147483648` is read as `i64`
+before the call. To use the full range, write `lo = i32(-2147483648)`, then
+`random_int(lo, 2147483647)`.
+
+### More text calls
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `replace(text, old, new)` | `str` | replaces every non-overlapping `old` with `new`; empty `old` gives a copy of `text` |
+| `count(text, part)` | `i32` | counts non-overlapping `part`; empty `part` gives 0 |
+| `split_get(text, sep, index)` | `str` | the piece at 0-based `index`; `""` when out of range; empty `sep` gives all of `text` for index 0 |
+| `split_count(text, sep)` | `i32` | number of pieces; empty `sep` gives 1 |
+| `pad_start(text, width, fill)` | `str` | adds `fill` on the left up to `width` bytes; returns `text` when already wide enough or `fill` is empty |
+| `pad_end(text, width, fill)` | `str` | the same on the right |
+
+```strix
+line = "red,green,blue"
+print(split_count(line, ","), split_get(line, ",", 1))
+print(replace(line, "green", "yellow"), count(line, ","))
+print(pad_start("7", 3, "0"), pad_end("hi", 5, "."))
+```
+
+Output:
+
+```text
+3 green
+red,yellow,blue 2
+007 hi...
+```
+
+`replace`, `split_get`, and padding make new strings; like other Strix
+strings their memory is not freed.
+
+### Arrays: join, sum, and sort
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `join_text(items, sep)` | `str` | joins an array of `str` with `sep` between items |
+| `sum(items)` | same item type | adds an array of whole numbers or decimal numbers |
+| `sort(items)` | nothing | sorts an array in place, from small to large; works on arrays of whole numbers, decimal numbers, or `str` |
+
+```strix
+names = ["Ada", "Bob", "Cy"]
+print(join_text(names, ", "))
+numbers = [5, 2, 9, 1]
+sort(numbers)
+print(numbers[0], numbers[3], sum(numbers))
+words = ["pear", "apple", "fig"]
+sort(words)
+print(join_text(words, "|"))
+```
+
+Output:
+
+```text
+Ada, Bob, Cy
+1 9 17
+apple|fig|pear
+```
+
+`sort` changes the array you pass; it returns nothing. A whole-number `sum`
+keeps the item type: an `i32` array can overflow, and a large literal makes
+the array `i64`. `sort` works only on local arrays (array parameters and
+returns are still not allowed). Do not sort decimal arrays that contain NaN
+(not a number): the order of NaN values is not defined.
+
+### Folders, paths, and file size
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `read_dir(path)` | `str` | names in the folder, sorted, one per line; `""` when empty or missing; no `.` or `..` |
+| `file_size(path)` | `i64` | size in bytes for a file; `-1` when missing or when `path` is a folder |
+| `current_dir()` | `str` | the current working folder |
+| `path_join(folder, name)` | `str` | joins two path parts with `/`; does not add a second slash if one is already there |
+| `remove_dir(path)` | `bool` | removes an empty folder; `false` when missing or not empty |
+
+```strix
+folder = "strix_dir_demo"
+print(make_dir(folder))
+path = path_join(folder, "note.txt")
+write_file(path, "hello")
+print(file_size(path), read_dir(folder))
+remove_file(path)
+print(remove_dir(folder))
+```
+
+Output:
+
+```text
+true
+5 note.txt
+true
+```
+
+`read_dir` lists one folder only; it does not walk into subfolders. Folder
+names are bytes from the system. `path_join("", "a")` gives `"a"`, and
+`path_join("a", "")` gives `"a"`. `path_join("a/", "/b")` gives `"a/b"`:
+slashes at the join point are never doubled.
+
+### URL text
+
+| Call | Gives back | Notes |
+|------|------------|-------|
+| `url_escape(text)` | `str` | replaces bytes outside letters, digits, `-`, `_`, `.`, `~` with `%XX`; a space becomes `%20` |
+| `url_unescape(text)` | `str` | turns `%XX` back into a byte; a `+` becomes a space |
+
+```strix
+print(url_escape("a b+c"), url_unescape("a%20b+c"))
+```
+
+Output:
+
+```text
+a%20b%2Bc a b c
+```
+
+Use `url_escape` for query values before you add them to a URL for
+`http_get`. The output is UTF-8 bytes, encoded one byte at a time.
+`url_unescape("%00")` makes a zero byte, and Strix text ends at the first zero
+byte, so decode only text you trust.
+
+---
+
+## 22. Things Strix v9.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2295,13 +2483,16 @@ calls (an unknown id and `gui_wait()` with no window) were run-tested.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 260 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 and v9.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 or v9.0 |
+| Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 was compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| Sorting only part of an array, or sorting by a custom key | `sort` sorts the whole array from small to large; copy the part you want into a new array first |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 22. Libraries and modules (since v3.0, catalog v8.0)
+## 23. Libraries and modules (since v3.0, catalog v9.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2356,7 +2547,8 @@ numbers only, `jinja2`/`chevron` only substitute simple variables, and
 `geopy`/`geographiclib` use a spherical Earth model. [LIBRARIES.md](LIBRARIES.md)
 lists the limits in one place, and [FIDELITY.md](FIDELITY.md) records the
 100-round fidelity pass that checks every library. The v8.0 file, HTTP, and
-window calls are built in and do not change the number of libraries.
+window calls and the v9.0 time, random, text, array, folder, and URL calls are
+built in and do not change the number of libraries.
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
@@ -2453,7 +2645,7 @@ strixc libs
 Shortened output (the real list has all 260 names):
 
 ```text
-Strix libraries (v8.0.0)
+Strix libraries (v9.0.0)
 
 Python-inspired (200):
 aniso8601  anytree  argparse  array  arrow
@@ -2690,7 +2882,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v8.0)
+strixc - the Strix compiler (v9.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -2738,7 +2930,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v8.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v9.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -2824,6 +3016,8 @@ library, and checks local libraries and the library error messages.
 `capabilities_test.go` tests the v8.0 file, argument, and environment calls, real
 HTTP GET and POST through a local Go test server, safe GUI fallbacks, warning-free
 compilation of every `gui_*` call, new built-in type errors, and type inference.
+`toolkit_test.go` tests the v9.0 time, random, text, array, folder, URL, and path
+calls, their type errors, and their type inference.
 
 What is where:
 
@@ -2835,7 +3029,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 260 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, and the v8.0 built-ins |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, and the v8.0 and v9.0 built-ins |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

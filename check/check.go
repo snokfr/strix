@@ -115,6 +115,33 @@ var builtins = map[string]builtin{
 	"gui_text":     {name: "gui_text", minArgs: 1, maxArgs: 1},
 	"gui_wait":     {name: "gui_wait", minArgs: 0, maxArgs: 0},
 	"gui_close":    {name: "gui_close", minArgs: 0, maxArgs: 0},
+
+	// Time, random numbers, more text, arrays, folders, and URLs (v9.0).
+	"time_now":    {name: "time_now", minArgs: 0, maxArgs: 0},
+	"time_ms":     {name: "time_ms", minArgs: 0, maxArgs: 0},
+	"sleep_ms":    {name: "sleep_ms", minArgs: 1, maxArgs: 1},
+	"random":      {name: "random", minArgs: 0, maxArgs: 0},
+	"random_seed": {name: "random_seed", minArgs: 1, maxArgs: 1},
+	"random_int":  {name: "random_int", minArgs: 2, maxArgs: 2},
+
+	"replace":     {name: "replace", minArgs: 3, maxArgs: 3},
+	"count":       {name: "count", minArgs: 2, maxArgs: 2},
+	"split_get":   {name: "split_get", minArgs: 3, maxArgs: 3},
+	"split_count": {name: "split_count", minArgs: 2, maxArgs: 2},
+	"pad_start":   {name: "pad_start", minArgs: 3, maxArgs: 3},
+	"pad_end":     {name: "pad_end", minArgs: 3, maxArgs: 3},
+	"join_text":   {name: "join_text", minArgs: 2, maxArgs: 2},
+	"sum":         {name: "sum", minArgs: 1, maxArgs: 1},
+	"sort":        {name: "sort", minArgs: 1, maxArgs: 1},
+
+	"read_dir":    {name: "read_dir", minArgs: 1, maxArgs: 1},
+	"file_size":   {name: "file_size", minArgs: 1, maxArgs: 1},
+	"current_dir": {name: "current_dir", minArgs: 0, maxArgs: 0},
+	"path_join":   {name: "path_join", minArgs: 2, maxArgs: 2},
+	"remove_dir":  {name: "remove_dir", minArgs: 1, maxArgs: 1},
+
+	"url_escape":   {name: "url_escape", minArgs: 1, maxArgs: 1},
+	"url_unescape": {name: "url_unescape", minArgs: 1, maxArgs: 1},
 }
 
 // capBuiltin describes a v8.0 built-in with fixed argument types (only `str`
@@ -149,6 +176,29 @@ var capBuiltins = map[string]capBuiltin{
 	"gui_text":     {args: []ast.TypeKind{ast.TypeI32}, ret: ast.StrType, usage: "gui_text(widget)"},
 	"gui_wait":     {ret: ast.I32Type, usage: "gui_wait()"},
 	"gui_close":    {ret: ast.VoidType, usage: "gui_close()"},
+
+	"time_now":    {ret: ast.I64Type, usage: "time_now()"},
+	"time_ms":     {ret: ast.I64Type, usage: "time_ms()"},
+	"sleep_ms":    {args: []ast.TypeKind{ast.TypeI32}, ret: ast.VoidType, usage: "sleep_ms(100)"},
+	"random":      {ret: ast.I32Type, usage: "random()"},
+	"random_seed": {args: []ast.TypeKind{ast.TypeI32}, ret: ast.VoidType, usage: "random_seed(42)"},
+	"random_int":  {args: []ast.TypeKind{ast.TypeI32, ast.TypeI32}, ret: ast.I32Type, usage: "random_int(1, 6)"},
+
+	"replace":     {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr, ast.TypeStr}, ret: ast.StrType, usage: `replace(text, "a", "b")`},
+	"count":       {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.I32Type, usage: `count(text, "x")`},
+	"split_get":   {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr, ast.TypeI32}, ret: ast.StrType, usage: `split_get(text, ",", 0)`},
+	"split_count": {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.I32Type, usage: `split_count(text, ",")`},
+	"pad_start":   {args: []ast.TypeKind{ast.TypeStr, ast.TypeI32, ast.TypeStr}, ret: ast.StrType, usage: `pad_start("7", 3, "0")`},
+	"pad_end":     {args: []ast.TypeKind{ast.TypeStr, ast.TypeI32, ast.TypeStr}, ret: ast.StrType, usage: `pad_end("7", 3, "0")`},
+
+	"read_dir":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "read_dir(path)"},
+	"file_size":   {args: []ast.TypeKind{ast.TypeStr}, ret: ast.I64Type, usage: "file_size(path)"},
+	"current_dir": {ret: ast.StrType, usage: "current_dir()"},
+	"path_join":   {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.StrType, usage: `path_join(folder, "name.txt")`},
+	"remove_dir":  {args: []ast.TypeKind{ast.TypeStr}, ret: ast.BoolType, usage: "remove_dir(path)"},
+
+	"url_escape":   {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `url_escape("a b")`},
+	"url_unescape": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `url_unescape("a%20b")`},
 }
 
 // IsBuiltin reports whether name is a built-in function. Library modules may
@@ -156,6 +206,17 @@ var capBuiltins = map[string]capBuiltin{
 func IsBuiltin(name string) bool {
 	_, ok := builtins[name]
 	return ok
+}
+
+// BuiltinNames returns every built-in function name (unsorted). The tooling
+// and consistency tests use it to check that all compiler layers cover the
+// same set of names.
+func BuiltinNames() []string {
+	names := make([]string, 0, len(builtins))
+	for name := range builtins {
+		names = append(names, name)
+	}
+	return names
 }
 
 // fnLabel is the name of a function in error messages. Library functions
@@ -1524,6 +1585,46 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.F64Type, true
+	case "join_text":
+		at := argTypes[0]
+		if at.Kind != ast.TypeArray || at.Elem == nil || at.Elem.Kind != ast.TypeStr {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`join_text` needs an array of `str`, found `%s`", at),
+				`write `+"`join_text([\"a\", \"b\"], \",\")`")
+			return ast.InvalidType, false
+		}
+		if argTypes[1].Kind != ast.TypeStr {
+			c.errAt(x.Args[1].ExprPos(), 1, "E0353",
+				fmt.Sprintf("the separator of `join_text` must be `str`, found `%s`", argTypes[1]),
+				`write `+"`join_text(items, \",\")`")
+			return ast.InvalidType, false
+		}
+		return ast.StrType, true
+	case "sum":
+		at := argTypes[0]
+		if at.Kind != ast.TypeArray || at.Elem == nil || !at.Elem.IsNumber() {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`sum` needs an array of numbers, found `%s`", at),
+				"write `sum(numbers)` where `numbers` is an array of whole or decimal numbers")
+			return ast.InvalidType, false
+		}
+		return *at.Elem, true
+	case "sort":
+		at := argTypes[0]
+		if at.Kind != ast.TypeArray || at.Elem == nil {
+			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+				fmt.Sprintf("`sort` needs an array, found `%s`", at),
+				"write `sort(items)` where `items` is an array of numbers or `str`")
+			return ast.InvalidType, false
+		}
+		switch at.Elem.Kind {
+		case ast.TypeI32, ast.TypeI64, ast.TypeF64, ast.TypeStr:
+			return ast.VoidType, true
+		}
+		c.errAt(x.Args[0].ExprPos(), 1, "E0353",
+			fmt.Sprintf("`sort` works on arrays of numbers or `str`, found `%s`", at),
+			"write `sort(items)` where `items` is an array of whole numbers, decimal numbers, or text")
+		return ast.InvalidType, false
 	case "min", "max":
 		a, bb := argTypes[0], argTypes[1]
 		if !a.IsNumber() || !bb.IsNumber() {

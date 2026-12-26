@@ -75,10 +75,21 @@ var reservedNames = map[string]bool{
 	"fopen":     true, "fclose": true, "fread": true, "fwrite": true, "fseek": true,
 	"ftell": true, "rewind": true, "remove": true, "getenv": true, "realloc": true,
 	"mkdir": true, "_mkdir": true, "stat": true,
+	// v9.0 built-ins and the C functions their helpers call.
+	"time_now": true, "time_ms": true, "sleep_ms": true, "random": true,
+	"random_seed": true, "random_int": true, "replace": true, "count": true,
+	"split_get": true, "split_count": true, "pad_start": true, "pad_end": true,
+	"join_text": true, "sum": true, "sort": true, "read_dir": true, "file_size": true,
+	"current_dir": true, "path_join": true, "remove_dir": true,
+	"url_escape": true, "url_unescape": true,
+	"qsort": true, "time": true, "usleep": true, "getcwd": true, "_getcwd": true,
+	"rmdir": true, "_rmdir": true, "_stat64": true, "FindFirstFileA": true,
+	"FindNextFileA": true, "FindClose": true, "opendir": true, "readdir": true,
+	"closedir": true,
 }
 
 // Version is written into the generated C header comment.
-const Version = "8.0"
+const Version = "9.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -162,8 +173,11 @@ func Generate(prog *ast.Program) string {
 
 	helpers := g.helperText()
 	usesFiles := g.used["files"]
+	usesDirs := g.used["dirs"]
 	usesHttp := g.used["http"]
 	usesGui := g.used["gui"]
+	usesTime := g.used["time"]
+	usesRandom := g.used["random"]
 
 	var out bytes.Buffer
 	file := prog.File
@@ -179,10 +193,22 @@ func Generate(prog *ast.Program) string {
 	out.WriteString("#include <stdlib.h>\n")
 	out.WriteString("#include <ctype.h>\n")
 	out.WriteString("#include <math.h>\n")
+	if usesFiles || usesTime {
+		out.WriteString("#ifndef _WIN32\n#include <unistd.h>\n#endif\n")
+	}
+	if usesTime {
+		out.WriteString("#ifndef _WIN32\n#include <sys/time.h>\n#endif\n")
+	}
+	if usesTime || usesRandom {
+		out.WriteString("#include <time.h>\n")
+	}
 	if usesFiles {
 		out.WriteString("#ifdef _WIN32\n#include <direct.h>\n#endif\n#include <sys/stat.h>\n")
 	}
-	if usesHttp || usesGui {
+	if usesDirs {
+		out.WriteString("#ifndef _WIN32\n#include <dirent.h>\n#endif\n")
+	}
+	if usesHttp || usesGui || usesDirs || usesTime {
 		out.WriteString("#ifdef _WIN32\n#define WIN32_LEAN_AND_MEAN\n#define NOMINMAX\n#include <windows.h>\n#endif\n")
 	}
 	if usesHttp {
@@ -248,12 +274,12 @@ func (g *Generator) need(name string) { g.used[name] = true }
 
 // helperOrder is the order helper functions appear in the C file.
 var helperOrder = []string{
-	"args", "files", "http", "gui",
+	"args", "files", "dirs", "http", "gui", "time", "random",
 	"concat", "fmt",
-	"upper", "lower", "trim", "reverse", "repeat",
+	"upper", "lower", "trim", "reverse", "repeat", "strings2", "url",
 	"starts_with", "ends_with", "index_of",
 	"char_at", "substr", "ord", "chr", "parse_int", "parse_float",
-	"in_i32", "in_i64", "in_f64", "in_bool", "in_str",
+	"in_i32", "in_i64", "in_f64", "in_bool", "in_str", "arrays",
 	"read_line", "read_int", "read_f64",
 	"min_i32", "min_i64", "min_f64", "max_i32", "max_i64", "max_f64",
 }
@@ -532,7 +558,389 @@ static __attribute__((unused)) bool strix_make_dir(const char *path) {
 static __attribute__((unused)) const char *strix_env(const char *name) {
     const char *v = getenv(name);
     return v == NULL ? "" : v;
+}
+static __attribute__((unused)) int64_t strix_file_size(const char *path) {
+#ifdef _WIN32
+    struct _stat64 st;
+    if (_stat64(path, &st) != 0) return -1;
+#else
+    struct stat st;
+    if (stat(path, &st) != 0) return -1;
+#endif
+    if ((st.st_mode & S_IFMT) != S_IFREG) return -1;
+    return (int64_t)st.st_size;
+}
+static __attribute__((unused)) const char *strix_current_dir(void) {
+    char buf[4096];
+#ifdef _WIN32
+    if (_getcwd(buf, (int)sizeof buf) == NULL) return "";
+#else
+    if (getcwd(buf, sizeof buf) == NULL) return "";
+#endif
+    size_t n = strlen(buf) + 1;
+    char *out = (char *)malloc(n);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, buf, n);
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_path_join(const char *a, const char *b) {
+    size_t la = (a == NULL) ? 0 : strlen(a);
+    size_t lb = (b == NULL) ? 0 : strlen(b);
+    if (la == 0) return (b == NULL) ? "" : b;
+    if (lb == 0) return a;
+    size_t skip = 0;
+    while (skip < lb && (b[skip] == '/' || b[skip] == '\\')) skip++;
+    if (skip == lb) return a;
+    bool a_sep = a[la - 1] == '/' || a[la - 1] == '\\';
+    size_t tail = lb - skip;
+    char *out = (char *)malloc(la + (a_sep ? 0 : 1) + tail + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, a, la);
+    size_t at = la;
+    if (!a_sep) out[at++] = '/';
+    memcpy(out + at, b + skip, tail + 1);
+    return (const char *)out;
+}
+static __attribute__((unused)) bool strix_remove_dir(const char *path) {
+#ifdef _WIN32
+    return _rmdir(path) == 0;
+#else
+    return rmdir(path) == 0;
+#endif
 }`,
+
+	"dirs": `// Folder listing (v9.0): names sorted and joined by newline. Memory is not freed.
+static __attribute__((unused)) int strix_dir_name_cmp(const void *a, const void *b) {
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+static __attribute__((unused)) const char *strix_read_dir(const char *path) {
+    if (path == NULL || path[0] == '\0') path = ".";
+    char **names = NULL;
+    size_t count = 0, cap = 0;
+#ifdef _WIN32
+    size_t plen = strlen(path);
+    bool need_sep = plen > 0 && path[plen - 1] != '/' && path[plen - 1] != '\\';
+    char *pattern = (char *)malloc(plen + (need_sep ? 2 : 1) + 1);
+    if (pattern == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(pattern, path, plen);
+    if (need_sep) pattern[plen++] = '\\';
+    pattern[plen++] = '*';
+    pattern[plen] = '\0';
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    free(pattern);
+    if (h == INVALID_HANDLE_VALUE) return "";
+    do {
+        if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+        if (count == cap) {
+            size_t ncap = cap == 0 ? 16 : cap * 2;
+            char **grown = (char **)realloc(names, ncap * sizeof(char *));
+            if (grown == NULL) { FindClose(h); fputs("error: out of memory\n", stderr); exit(1); }
+            names = grown;
+            cap = ncap;
+        }
+        size_t len = strlen(fd.cFileName);
+        char *copy = (char *)malloc(len + 1);
+        if (copy == NULL) { FindClose(h); fputs("error: out of memory\n", stderr); exit(1); }
+        memcpy(copy, fd.cFileName, len + 1);
+        names[count++] = copy;
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+#else
+    DIR *d = opendir(path);
+    if (d == NULL) return "";
+    struct dirent *entry;
+    while ((entry = readdir(d)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+        if (count == cap) {
+            size_t ncap = cap == 0 ? 16 : cap * 2;
+            char **grown = (char **)realloc(names, ncap * sizeof(char *));
+            if (grown == NULL) { closedir(d); fputs("error: out of memory\n", stderr); exit(1); }
+            names = grown;
+            cap = ncap;
+        }
+        size_t len = strlen(entry->d_name);
+        char *copy = (char *)malloc(len + 1);
+        if (copy == NULL) { closedir(d); fputs("error: out of memory\n", stderr); exit(1); }
+        memcpy(copy, entry->d_name, len + 1);
+        names[count++] = copy;
+    }
+    closedir(d);
+#endif
+    if (count == 0) { free(names); return ""; }
+    qsort(names, count, sizeof(char *), strix_dir_name_cmp);
+    size_t total = 0;
+    for (size_t i = 0; i < count; i++) total += strlen(names[i]) + 1;
+    char *out = (char *)malloc(total);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    size_t at = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (i > 0) out[at++] = '\n';
+        size_t len = strlen(names[i]);
+        memcpy(out + at, names[i], len);
+        at += len;
+        free(names[i]);
+    }
+    out[at] = '\0';
+    free(names);
+    return (const char *)out;
+}`,
+
+	"time": `// Time and sleep (v9.0): Unix time in seconds/milliseconds, sleep in milliseconds.
+static __attribute__((unused)) int64_t strix_time_now(void) {
+    return (int64_t)time(NULL);
+}
+static __attribute__((unused)) int64_t strix_time_ms(void) {
+#ifdef _WIN32
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULARGE_INTEGER t;
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (int64_t)((t.QuadPart - 116444736000000000ULL) / 10000ULL);
+#else
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (int64_t)tv.tv_sec * 1000 + (int64_t)(tv.tv_usec / 1000);
+#endif
+}
+static __attribute__((unused)) void strix_sleep_ms(int32_t ms) {
+    if (ms <= 0) return;
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    while (ms > 0) {
+        int32_t chunk = ms > 1000 ? 1000 : ms;
+        usleep((unsigned int)chunk * 1000u);
+        ms -= chunk;
+    }
+#endif
+}`,
+
+	"random": `// Pseudo-random numbers (v9.0): xorshift64* with a 64-bit state.
+static uint64_t strix_rand_state = 0;
+static __attribute__((unused)) void strix_random_seed(int32_t seed) {
+    strix_rand_state = (uint64_t)(uint32_t)seed;
+    if (strix_rand_state == 0) strix_rand_state = 0x9E3779B97F4A7C15ULL;
+}
+static __attribute__((unused)) uint32_t strix_rand_next(void) {
+    if (strix_rand_state == 0) strix_random_seed((int32_t)time(NULL));
+    uint64_t x = strix_rand_state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    strix_rand_state = x;
+    return (uint32_t)((x * 2685821657736338717ULL) >> 32);
+}
+static __attribute__((unused)) int32_t strix_random(void) {
+    return (int32_t)(strix_rand_next() & 0x7fffffffU);
+}
+static __attribute__((unused)) int32_t strix_random_int(int32_t lo, int32_t hi) {
+    if (lo >= hi) return lo;
+    uint64_t span = (uint64_t)((int64_t)hi - (int64_t)lo) + 1ULL;
+    return (int32_t)((int64_t)lo + (int64_t)((uint64_t)strix_rand_next() % span));
+}`,
+
+	"strings2": `// More text helpers (v9.0): replace, count, split, and padding. Memory is not freed.
+static __attribute__((unused)) const char *strix_copy_text(const char *s) {
+    size_t n = strlen(s) + 1;
+    char *out = (char *)malloc(n);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, s, n);
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_replace(const char *s, const char *old, const char *repl) {
+    size_t ls = strlen(s), lo = strlen(old), lr = strlen(repl);
+    if (lo == 0) return strix_copy_text(s);
+    size_t count = 0;
+    const char *p = s;
+    while ((p = strstr(p, old)) != NULL) { count++; p += lo; }
+    size_t total = ls;
+    if (lr >= lo) total += count * (lr - lo);
+    else total -= count * (lo - lr);
+    char *out = (char *)malloc(total + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    char *o = out;
+    p = s;
+    for (;;) {
+        const char *hit = strstr(p, old);
+        if (hit == NULL) break;
+        size_t piece = (size_t)(hit - p);
+        memcpy(o, p, piece);
+        o += piece;
+        memcpy(o, repl, lr);
+        o += lr;
+        p = hit + lo;
+    }
+    size_t rest = strlen(p);
+    memcpy(o, p, rest + 1);
+    return (const char *)out;
+}
+static __attribute__((unused)) int32_t strix_count(const char *s, const char *part) {
+    size_t n = strlen(part);
+    if (n == 0) return 0;
+    int32_t count = 0;
+    const char *p = s;
+    while ((p = strstr(p, part)) != NULL) { count++; p += n; }
+    return count;
+}
+static __attribute__((unused)) int32_t strix_split_count(const char *s, const char *sep) {
+    size_t n = strlen(sep);
+    if (n == 0) return 1;
+    return strix_count(s, sep) + 1;
+}
+static __attribute__((unused)) const char *strix_split_get(const char *s, const char *sep, int32_t index) {
+    if (index < 0) return "";
+    size_t n = strlen(sep);
+    if (n == 0) return index == 0 ? strix_copy_text(s) : "";
+    const char *start = s;
+    for (int32_t i = 0; i < index; i++) {
+        const char *hit = strstr(start, sep);
+        if (hit == NULL) return "";
+        start = hit + n;
+    }
+    const char *hit = strstr(start, sep);
+    size_t len = hit == NULL ? strlen(start) : (size_t)(hit - start);
+    char *out = (char *)malloc(len + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, start, len);
+    out[len] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_pad_side(const char *s, int32_t width, const char *fill, bool left) {
+    size_t ls = strlen(s), lf = strlen(fill);
+    if (width <= (int32_t)ls || lf == 0) return strix_copy_text(s);
+    size_t pad = (size_t)width - ls;
+    char *out = (char *)malloc((size_t)width + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    if (left) {
+        for (size_t i = 0; i < pad; i++) out[i] = fill[i % lf];
+        memcpy(out + pad, s, ls);
+    } else {
+        memcpy(out, s, ls);
+        for (size_t i = 0; i < pad; i++) out[ls + i] = fill[i % lf];
+    }
+    out[width] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_pad_start(const char *s, int32_t width, const char *fill) {
+    return strix_pad_side(s, width, fill, true);
+}
+static __attribute__((unused)) const char *strix_pad_end(const char *s, int32_t width, const char *fill) {
+    return strix_pad_side(s, width, fill, false);
+}`,
+
+	"url": `// URL percent-encoding (v9.0). Spaces encode as %20; decode turns + into space.
+static __attribute__((unused)) bool strix_url_plain(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~';
+}
+static __attribute__((unused)) const char *strix_url_escape(const char *s) {
+    static const char hex[] = "0123456789ABCDEF";
+    size_t n = strlen(s);
+    char *out = (char *)malloc(n * 3 + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    size_t o = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (strix_url_plain(c)) {
+            out[o++] = (char)c;
+        } else {
+            out[o++] = '%';
+            out[o++] = hex[c >> 4];
+            out[o++] = hex[c & 15];
+        }
+    }
+    out[o] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) int strix_hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+static __attribute__((unused)) const char *strix_url_unescape(const char *s) {
+    size_t n = strlen(s);
+    char *out = (char *)malloc(n + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    size_t o = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] == '+') {
+            out[o++] = ' ';
+        } else if (s[i] == '%' && i + 2 < n) {
+            int hi = strix_hex_digit(s[i + 1]);
+            int lo = strix_hex_digit(s[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out[o++] = (char)((hi << 4) | lo);
+                i += 2;
+            } else {
+                out[o++] = s[i];
+            }
+        } else {
+            out[o++] = s[i];
+        }
+    }
+    out[o] = '\0';
+    return (const char *)out;
+}`,
+
+	"arrays": `// Array helpers (v9.0): join text items, sum numbers, and sort in place.
+static __attribute__((unused)) const char *strix_join(const char *const *items, int32_t n, const char *sep) {
+    if (n <= 0) return "";
+    size_t ls = strlen(sep);
+    size_t total = ls * (size_t)(n - 1);
+    for (int32_t i = 0; i < n; i++) total += strlen(items[i]);
+    char *out = (char *)malloc(total + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    size_t at = 0;
+    for (int32_t i = 0; i < n; i++) {
+        if (i > 0) { memcpy(out + at, sep, ls); at += ls; }
+        size_t len = strlen(items[i]);
+        memcpy(out + at, items[i], len);
+        at += len;
+    }
+    out[at] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) int32_t strix_sum_i32(const int32_t *items, int32_t n) {
+    int32_t total = 0;
+    for (int32_t i = 0; i < n; i++) total += items[i];
+    return total;
+}
+static __attribute__((unused)) int64_t strix_sum_i64(const int64_t *items, int32_t n) {
+    int64_t total = 0;
+    for (int32_t i = 0; i < n; i++) total += items[i];
+    return total;
+}
+static __attribute__((unused)) double strix_sum_f64(const double *items, int32_t n) {
+    double total = 0.0;
+    for (int32_t i = 0; i < n; i++) total += items[i];
+    return total;
+}
+static __attribute__((unused)) int strix_cmp_i32(const void *a, const void *b) {
+    int32_t x = *(const int32_t *)a;
+    int32_t y = *(const int32_t *)b;
+    return (x > y) - (x < y);
+}
+static __attribute__((unused)) int strix_cmp_i64(const void *a, const void *b) {
+    int64_t x = *(const int64_t *)a;
+    int64_t y = *(const int64_t *)b;
+    return (x > y) - (x < y);
+}
+static __attribute__((unused)) int strix_cmp_f64(const void *a, const void *b) {
+    double x = *(const double *)a;
+    double y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+static __attribute__((unused)) int strix_cmp_str(const void *a, const void *b) {
+    const char *x = *(const char *const *)a;
+    const char *y = *(const char *const *)b;
+    return strcmp(x, y);
+}
+static __attribute__((unused)) void strix_sort_i32(int32_t *items, int32_t n) { qsort(items, (size_t)n, sizeof(int32_t), strix_cmp_i32); }
+static __attribute__((unused)) void strix_sort_i64(int64_t *items, int32_t n) { qsort(items, (size_t)n, sizeof(int64_t), strix_cmp_i64); }
+static __attribute__((unused)) void strix_sort_f64(double *items, int32_t n) { qsort(items, (size_t)n, sizeof(double), strix_cmp_f64); }
+static __attribute__((unused)) void strix_sort_str(const char **items, int32_t n) { qsort(items, (size_t)n, sizeof(const char *), strix_cmp_str); }`,
 
 	"http": `// HTTP and HTTPS client (v8.0). Uses WinHTTP on Windows; other systems get a stub.
 static int32_t strix_http_status_value = 0;
@@ -608,7 +1016,7 @@ static __attribute__((unused)) const char *strix_http_request(const char *method
     HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
     char *out = NULL;
     const char *result = "";
-    hSession = WinHttpOpen(L"Strix/8.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    hSession = WinHttpOpen(L"Strix/9.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
     WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
     hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
@@ -1419,13 +1827,28 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.F64Type
 		case "exit":
 			return ast.VoidType
+		case "sum":
+			if len(x.Args) == 1 {
+				at := g.typeOf(x.Args[0])
+				if at.Kind == ast.TypeArray && at.Elem != nil {
+					return *at.Elem
+				}
+			}
 		case "arg_at", "read_file", "env", "http_get", "http_post", "http_error", "gui_text":
+			return ast.StrType
+		case "read_dir", "current_dir", "path_join", "url_escape", "url_unescape", "replace", "split_get", "pad_start", "pad_end", "join_text":
 			return ast.StrType
 		case "arg_count", "http_status", "gui_label", "gui_button", "gui_entry", "gui_wait":
 			return ast.I32Type
+		case "random", "random_int", "count", "split_count":
+			return ast.I32Type
+		case "time_now", "time_ms", "file_size":
+			return ast.I64Type
 		case "write_file", "append_file", "file_exists", "remove_file", "make_dir", "gui_open", "gui_set_text":
 			return ast.BoolType
-		case "gui_close":
+		case "remove_dir":
+			return ast.BoolType
+		case "gui_close", "sleep_ms", "random_seed", "sort":
 			return ast.VoidType
 		}
 	}
@@ -1867,6 +2290,118 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		if len(x.Args) == 4 {
 			g.need("gui")
 			return "strix_gui_entry(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ", " + g.expr(x.Args[3], 0) + ")"
+		}
+	case "replace":
+		if len(x.Args) == 3 {
+			g.need("strings2")
+			return "strix_replace(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "count", "split_count":
+		if len(x.Args) == 2 {
+			g.need("strings2")
+			name := "strix_count"
+			if x.Name == "split_count" {
+				name = "strix_split_count"
+			}
+			return name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "split_get":
+		if len(x.Args) == 3 {
+			g.need("strings2")
+			return "strix_split_get(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "pad_start", "pad_end":
+		if len(x.Args) == 3 {
+			g.need("strings2")
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+		}
+	case "url_escape", "url_unescape":
+		if len(x.Args) == 1 {
+			g.need("url")
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "read_dir":
+		if len(x.Args) == 1 {
+			g.need("dirs")
+			return "strix_read_dir(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "current_dir":
+		if len(x.Args) == 0 {
+			g.need("files")
+			return "strix_current_dir()"
+		}
+	case "path_join":
+		if len(x.Args) == 2 {
+			g.need("files")
+			return "strix_path_join(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "file_size", "remove_dir":
+		if len(x.Args) == 1 {
+			g.need("files")
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "time_now", "time_ms":
+		if len(x.Args) == 0 {
+			g.need("time")
+			return "strix_" + x.Name + "()"
+		}
+	case "sleep_ms":
+		if len(x.Args) == 1 {
+			g.need("time")
+			return "strix_sleep_ms(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "random_seed":
+		if len(x.Args) == 1 {
+			g.need("random")
+			return "strix_random_seed(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "random":
+		if len(x.Args) == 0 {
+			g.need("random")
+			return "strix_random()"
+		}
+	case "random_int":
+		if len(x.Args) == 2 {
+			g.need("random")
+			return "strix_random_int(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "join_text":
+		if len(x.Args) == 2 {
+			g.need("arrays")
+			n := g.typeOf(x.Args[0]).Len
+			return fmt.Sprintf("strix_join(%s, %d, %s)", g.expr(x.Args[0], 0), n, g.expr(x.Args[1], 0))
+		}
+	case "sum":
+		if len(x.Args) == 1 {
+			at := g.typeOf(x.Args[0])
+			if at.Kind == ast.TypeArray && at.Elem != nil {
+				kind := "i32"
+				switch at.Elem.Kind {
+				case ast.TypeI64:
+					kind = "i64"
+				case ast.TypeF64:
+					kind = "f64"
+				}
+				g.need("arrays")
+				return fmt.Sprintf("strix_sum_%s(%s, %d)", kind, g.expr(x.Args[0], 0), at.Len)
+			}
+		}
+	case "sort":
+		if len(x.Args) == 1 {
+			at := g.typeOf(x.Args[0])
+			if at.Kind == ast.TypeArray && at.Elem != nil {
+				kind := "i32"
+				switch at.Elem.Kind {
+				case ast.TypeI64:
+					kind = "i64"
+				case ast.TypeF64:
+					kind = "f64"
+				case ast.TypeStr:
+					kind = "str"
+				}
+				g.need("arrays")
+				return fmt.Sprintf("strix_sort_%s(%s, %d)", kind, g.expr(x.Args[0], 0), at.Len)
+			}
 		}
 	}
 	var args []string

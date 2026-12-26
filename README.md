@@ -4,12 +4,15 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v8.0.0** (`strixc --version` prints `strixc 8.0.0`).
+Current version: **v9.0.0** (`strixc --version` prints `strixc 9.0.0`).
 
-v8.0 adds the built-ins a practical program needs: command-line arguments,
-environment variables, file read/write, HTTP/HTTPS requests (Windows), and a
-small window kit with labels, buttons, and text boxes (Windows). It keeps the
-260 bundled libraries and all earlier language features. v7.0 added 100 more
+v9.0 adds more built-ins for real programs: time and sleep, pseudo-random
+numbers, text replace/count/split/pad helpers, `join_text`, `sum`, in-place `sort`,
+folder listing, file size, current folder, path joining, folder removal, and
+URL encoding/decoding. v8.0 added command-line arguments, environment
+variables, file read/write, HTTP/HTTPS requests (Windows), and a small window
+kit (Windows). It keeps the 260 bundled libraries and all earlier language
+features. v7.0 added 100 more
 libraries, the `exit(code)` built-in, the `strixc check` command, and the build
 flags (`--opt`, `--native`, `--debug`).
 Programs build with gcc `-O3` by default. Benchmarks against C and Python are
@@ -87,6 +90,16 @@ so the bundled libraries are found.
   open. A console window stays open next to the window. The GUI is
   compile-tested and its safe fallback behavior is tested, but window clicks
   and typing were not visually tested yet. Other systems get stubs.
+- **Time, random, text, arrays, folders, and URLs (v9.0):** `time_now()` and
+  `time_ms()` give Unix time in seconds and milliseconds; `sleep_ms(ms)` waits;
+  `random()`, `random_seed(seed)`, and `random_int(lo, hi)` make pseudo-random
+  numbers. Text calls `replace`, `count`, `split_get`, `split_count`,
+  `pad_start`, and `pad_end` work on strings. `join_text(items, sep)` joins an
+  array of text; `sum(items)` adds an array of numbers; `sort(items)` sorts an
+  array in place. Folder and path calls are `read_dir`, `file_size`,
+  `current_dir`, `path_join`, and `remove_dir`. `url_escape` and `url_unescape`
+  handle URL text. These names are reserved like other built-ins: user
+  functions cannot reuse them, but variables with those names still work.
 - **Early exit:** `exit(code)` stops the program at once with a whole-number
   exit code (`exit(0)` means success). `strixc run` returns that code.
 - **`print`:** `print("x = {x}")`, `print(value)`, and `print(a, b, ...)` with
@@ -169,6 +182,21 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v9.0 additions
+
+```strix
+nums = [5, 2, 9, 1]
+sort(nums)
+total = sum(nums)
+print(nums[0], total)
+print(join_text(["red", "green"], "-"))
+print(url_escape("a b"))
+```
+
+Run `strixc run data_demo.st`. It prints `1 17`, `red-green`, and `a%20b`.
+`examples/data_tools.st` shows all the v9.0 calls. The guide's section 21
+covers them.
+
 ## Try the v8.0 additions
 
 Files and environment:
@@ -184,8 +212,8 @@ print(remove_file("strix_demo.txt"))
 Run `strixc run files_demo.st`. It prints `true`, `hello`, and `true`.
 On Windows, `http_get("https://example.com")` fetches a page, and the `gui_*`
 calls make a window. Full examples are in `examples/files.st`,
-`examples/web.st`, and `examples/gui.st`. The guide's section 20 covers all of
-the new calls.
+`examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
+v8.0 calls and section 21 covers the v9.0 calls.
 
 ## Learn more
 
@@ -198,12 +226,13 @@ the new calls.
   report (`go run ./tools/fidelity -rounds 100`).
 - **[docs/POLISH.md](docs/POLISH.md)** - the 100-round polish report
   (`go run ./tools/polish -rounds 100`): Go formatting, version markers,
-  docs, all 260 catalog entries, and all 19 examples.
+  docs, all 260 catalog entries, and all 20 examples.
 - **[docs/GUIDE.md](docs/GUIDE.md)** - the full guide: every part of the syntax
   with small examples. It starts with "Reading `fn fib(n: i32) -> i32 {`",
   which explains the function line and the letters and numbers in type names,
   section 10 shows the shorter Python-style `fn fib(n):`, section 20 covers
-  files, the internet, and windows, and section 22 explains libraries and
+  files, the internet, and windows, section 21 covers time, random numbers,
+  text, arrays, folders, and URLs, and section 23 explains libraries and
   modules.
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
@@ -213,8 +242,8 @@ the new calls.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (19 in v8.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v9.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
-  libraries), a number guessing game (`guess.st`), and the v8.0 examples
-  `files.st`, `web.st`, and `gui.st`.
+  libraries), a number guessing game (`guess.st`), the v8.0 examples
+  `files.st`, `web.st`, and `gui.st`, and the v9.0 example `data_tools.st`.

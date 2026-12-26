@@ -4,6 +4,80 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v9.0.0 (2026-12-25)
+
+v9.0 is a toolkit release for real programs. It adds time and random calls,
+more text and array tools, folder and path calls, and URL text calls. There is
+no new syntax or keyword, and the 260 bundled libraries are unchanged. Old
+programs keep working, with one rule to know: the new names are reserved for
+built-ins, so a user function named `count`, `sum`, `sort`, `random`, `replace`,
+or any other new built-in gets the usual built-in-name error. Variables with
+those names still work. The new names were chosen so no bundled library export
+is affected.
+
+**Time and random numbers**
+
+- `time_now() -> i64` gives Unix time in seconds; `time_ms() -> i64` gives Unix
+  time in milliseconds; `sleep_ms(ms: i32)` waits for `ms` milliseconds (0 or
+  less returns at once).
+- `random_seed(seed: i32)` sets the generator state; `random() -> i32` gives a
+  number from 0 to 2147483647; `random_int(lo: i32, hi: i32) -> i32` gives a
+  number from `lo` to `hi`, including both ends (`lo` when `lo >= hi`). The
+  generator is xorshift64*: repeatable with a seed, seedable from the clock by
+  default, and not secure for passwords or keys.
+
+**Text and arrays**
+
+- `replace(text, old, new) -> str` replaces all non-overlapping `old` pieces
+  (empty `old` gives a copy); `count(text, part) -> i32` counts non-overlapping
+  pieces (empty `part` gives 0); `split_get(text, sep, index) -> str` gives a
+  0-based piece or `""`; `split_count(text, sep) -> i32` counts pieces (empty
+  `sep` gives 1).
+- `pad_start(text, width, fill) -> str` and `pad_end(...)` pad to `width`
+  bytes with repeating `fill` (empty `fill` or already wide enough returns a
+  copy).
+- `join_text(items: [str], sep) -> str` joins text items; `sum(items)` adds an array
+  of whole or decimal numbers and keeps the item type; `sort(items)` sorts a
+  local array in place (whole numbers, decimal numbers, or `str`) and returns
+  nothing. Arrays still cannot be passed to or returned from user functions.
+
+**Folders, paths, and URLs**
+
+- `read_dir(path) -> str` gives sorted names joined by newlines (no `.` or
+  `..`; `""` when missing or empty); `file_size(path) -> i64` gives bytes for a
+  regular file and `-1` for a missing path or folder; `current_dir() -> str`
+  gives the working folder; `path_join(folder, name) -> str` joins with `/`
+  without doubling a slash; `remove_dir(path) -> bool` removes an empty folder.
+- `url_escape(text) -> str` percent-encodes bytes outside letters, digits,
+  `-`, `_`, `.`, `~` (space becomes `%20`); `url_unescape(text) -> str` decodes
+  `%XX` and turns `+` into a space.
+
+**Compiler, tests, examples, and docs**
+
+- Version `9.0.0`; C header `Strix v9.0`; usage says v9.0; WinHTTP user agent
+  says `Strix/9.0`. New helper groups (`time`, `random`, `strings2`, `url`,
+  `arrays`, `dirs`) are emitted only when used and marked unused-safe. New
+  headers are added only when needed. All existing helpers and old programs are
+  unchanged in behavior.
+- New `toolkit_test.go`: builds and runs a program that checks every v9.0
+  built-in (text, padding, join/sum/sort on i32/i64/decimal/str, URL, folders,
+  paths, file size, seeded random repeat, random range, time, sleep), checks 19
+  type-error cases, and checks inference of new built-ins.
+- 20 examples now: new `examples/data_tools.st`; the polish pass checks all 20.
+  All 27 existing golden C files are regenerated for the v9.0 header.
+- The fidelity fixture grows to 164 assertions. The 100-round fidelity pass
+  result for v9.0: 260 libraries, 407,800 checks, 0 failures (~4 min). The
+  100-round polish pass result: 39,700 checks, 0 failures (about 6–8 s). Reports
+  are regenerated in [docs/FIDELITY.md](docs/FIDELITY.md) and
+  [docs/POLISH.md](docs/POLISH.md).
+- Docs: README, GUIDE (new section 21; old sections 21 and 22 are now 22 and
+  23), COMPILING, LIBRARIES, and CHANGELOG updated to v9.0. Limits kept in
+  view: v9.0 was compiled and run on Windows only (the C code for other systems
+  exists but was not tested), the random generator is not secure, there is no
+  date formatting or recursive folder walk, strings are still not freed, arrays
+  still cannot be passed or returned, and there are still no dynamic lists or
+  maps.
+
 ## v8.0.0 (2026-12-25)
 
 v8.0 is a capabilities release for practical programs. It adds files,
