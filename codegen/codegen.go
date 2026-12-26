@@ -62,8 +62,10 @@ var reservedNames = map[string]bool{
 	"exp": true, "upper": true, "lower": true, "trim": true, "trim_start": true, "trim_end": true, "reverse": true,
 	"atan": true, "asin": true, "acos": true, "sinh": true, "cosh": true, "tanh": true,
 	"degrees": true, "radians": true, "atan2": true,
+	"trunc": true, "cbrt": true, "log1p": true, "expm1": true, "fmod": true,
+	"fmin": true, "fmax": true, "copysign": true, "random_float": true,
 	"repeat": true, "contains": true, "starts_with": true, "ends_with": true,
-	"index_of": true, "len": true, "str": true,
+	"index_of": true, "last_index_of": true, "len": true, "str": true,
 	"char_at": true, "substr": true, "ord": true, "chr": true,
 	"parse_int": true, "parse_float": true, "strtoll": true,
 	"read_line": true, "read_int": true, "read_f64": true,
@@ -84,6 +86,8 @@ var reservedNames = map[string]bool{
 	"join_text": true, "sum": true, "sort": true, "read_dir": true, "file_size": true,
 	"current_dir": true, "path_join": true, "remove_dir": true,
 	"url_escape": true, "url_unescape": true,
+	"dir_exists": true, "copy_path": true, "move_path": true, "path_name": true,
+	"path_folder": true, "path_extension": true, "rename": true,
 	"qsort": true, "time": true, "usleep": true, "getcwd": true, "_getcwd": true,
 	"rmdir": true, "_rmdir": true, "_stat64": true, "FindFirstFileA": true,
 	"FindNextFileA": true, "FindClose": true, "opendir": true, "readdir": true,
@@ -91,7 +95,7 @@ var reservedNames = map[string]bool{
 }
 
 // Version is written into the generated C header comment.
-const Version = "12.0"
+const Version = "13.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -279,7 +283,7 @@ var helperOrder = []string{
 	"args", "files", "dirs", "http", "gui", "time", "random",
 	"concat", "fmt",
 	"upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "strings2", "url",
-	"starts_with", "ends_with", "index_of",
+	"starts_with", "ends_with", "index_of", "last_index_of",
 	"char_at", "substr", "ord", "chr", "parse_int", "parse_float",
 	"in_i32", "in_i64", "in_f64", "in_bool", "in_str", "arrays",
 	"read_line", "read_int", "read_f64",
@@ -398,6 +402,19 @@ static const char *strix_str_format(const char *fmt, ...) {
     const char *p = strstr(s, part);
     if (p == NULL) return -1;
     return (int32_t)(p - s);
+}`,
+
+	"last_index_of": `static inline int32_t strix_last_index_of(const char *s, const char *part) {
+    size_t ls = strlen(s);
+    size_t lp = strlen(part);
+    if (lp == 0) return (int32_t)ls;
+    if (lp > ls) return -1;
+    size_t i = ls - lp + 1;
+    while (i > 0) {
+        i--;
+        if (strncmp(s + i, part, lp) == 0) return (int32_t)i;
+    }
+    return -1;
 }`,
 
 	"in_i32": `static inline bool strix_in_i32(int32_t x, const int32_t *items, int32_t n) {
@@ -629,6 +646,73 @@ static __attribute__((unused)) bool strix_remove_dir(const char *path) {
 #else
     return rmdir(path) == 0;
 #endif
+}
+static __attribute__((unused)) bool strix_dir_exists(const char *path) {
+    if (path == NULL || path[0] == '\0') return false;
+    struct stat st;
+    if (stat(path, &st) != 0) return false;
+    return (st.st_mode & S_IFMT) == S_IFDIR;
+}
+static __attribute__((unused)) bool strix_copy_path(const char *src, const char *dst) {
+    FILE *in = fopen(src, "rb");
+    if (in == NULL) return false;
+    FILE *out = fopen(dst, "wb");
+    if (out == NULL) { fclose(in); return false; }
+    char buf[4096];
+    size_t n;
+    bool ok = true;
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n) { ok = false; break; }
+    }
+    if (ferror(in)) ok = false;
+    if (fclose(out) != 0) ok = false;
+    fclose(in);
+    if (!ok) remove(dst);
+    return ok;
+}
+static __attribute__((unused)) bool strix_move_path(const char *src, const char *dst) {
+    if (rename(src, dst) == 0) return true;
+    if (!strix_copy_path(src, dst)) return false;
+    if (remove(src) != 0) return false;
+    return true;
+}
+static __attribute__((unused)) const char *strix_path_name(const char *path) {
+    size_t end = (path == NULL) ? 0 : strlen(path);
+    while (end > 0 && (path[end - 1] == '/' || path[end - 1] == '\\')) end--;
+    if (end == 0) return "";
+    size_t start = end;
+    while (start > 0 && path[start - 1] != '/' && path[start - 1] != '\\') start--;
+    size_t n = end - start;
+    char *out = (char *)malloc(n + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, path + start, n);
+    out[n] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_path_folder(const char *path) {
+    size_t end = (path == NULL) ? 0 : strlen(path);
+    while (end > 0 && (path[end - 1] == '/' || path[end - 1] == '\\')) end--;
+    while (end > 0 && path[end - 1] != '/' && path[end - 1] != '\\') end--;
+    while (end > 0 && (path[end - 1] == '/' || path[end - 1] == '\\')) end--;
+    if (end == 0) {
+        if (path != NULL && strlen(path) > 0 && (path[0] == '/' || path[0] == '\\')) return "/";
+        return "";
+    }
+    char *out = (char *)malloc(end + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, path, end);
+    out[end] = '\0';
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_path_extension(const char *path) {
+    const char *base = strix_path_name(path);
+    size_t n = strlen(base);
+    size_t i = n;
+    while (i > 1) {
+        i--;
+        if (base[i] == '.') return base + i;
+    }
+    return "";
 }`,
 
 	"dirs": `// Folder listing (v9.0): names sorted and joined by newline. Memory is not freed.
@@ -761,6 +845,11 @@ static __attribute__((unused)) int32_t strix_random_int(int32_t lo, int32_t hi) 
     if (lo >= hi) return lo;
     uint64_t span = (uint64_t)((int64_t)hi - (int64_t)lo) + 1ULL;
     return (int32_t)((int64_t)lo + (int64_t)((uint64_t)strix_rand_next() % span));
+}
+static __attribute__((unused)) double strix_random_float(double lo, double hi) {
+    if (!(hi > lo)) return lo;
+    double u = (double)strix_rand_next() / 4294967296.0;
+    return lo + (hi - lo) * u;
 }`,
 
 	"strings2": `// More text helpers (v9.0): replace, count, split, and padding. Memory is not freed.
@@ -1038,7 +1127,7 @@ static __attribute__((unused)) const char *strix_http_request(const char *method
     HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
     char *out = NULL;
     const char *result = "";
-    hSession = WinHttpOpen(L"Strix/12.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    hSession = WinHttpOpen(L"Strix/13.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
     WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
     hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
@@ -1821,7 +1910,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) > 0 {
 				return g.typeOf(x.Args[0])
 			}
-		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2":
+		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2", "trunc", "cbrt", "log1p", "expm1", "fmod", "fmin", "fmax", "copysign", "random_float":
 			return ast.F64Type
 		case "min", "max":
 			// An integer literal next to an i64 value makes the result i64,
@@ -1843,7 +1932,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.StrType
 		case "contains", "starts_with", "ends_with":
 			return ast.BoolType
-		case "index_of", "len", "read_int", "ord", "parse_int":
+		case "index_of", "last_index_of", "len", "read_int", "ord", "parse_int":
 			return ast.I32Type
 		case "read_f64", "parse_float":
 			return ast.F64Type
@@ -1858,7 +1947,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			}
 		case "arg_at", "read_file", "env", "http_get", "http_post", "http_error", "gui_text":
 			return ast.StrType
-		case "read_dir", "current_dir", "path_join", "url_escape", "url_unescape", "replace", "split_get", "pad_start", "pad_end", "join_text":
+		case "read_dir", "current_dir", "path_join", "path_name", "path_folder", "path_extension", "url_escape", "url_unescape", "replace", "split_get", "pad_start", "pad_end", "join_text":
 			return ast.StrType
 		case "arg_count", "http_status", "gui_label", "gui_button", "gui_entry", "gui_wait":
 			return ast.I32Type
@@ -1866,7 +1955,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.I32Type
 		case "time_now", "time_ms", "file_size":
 			return ast.I64Type
-		case "write_file", "append_file", "file_exists", "remove_file", "make_dir", "gui_open", "gui_set_text":
+		case "write_file", "append_file", "file_exists", "remove_file", "make_dir", "dir_exists", "copy_path", "move_path", "gui_open", "gui_set_text":
 			return ast.BoolType
 		case "remove_dir":
 			return ast.BoolType
@@ -2166,7 +2255,7 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		default:
 			return "abs(" + arg + ")"
 		}
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "trunc", "cbrt", "log1p", "expm1":
 		if len(x.Args) == 1 {
 			return x.Name + "(" + g.expr(x.Args[0], 0) + ")"
 		}
@@ -2178,7 +2267,7 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		if len(x.Args) == 1 {
 			return "((" + g.expr(x.Args[0], 0) + ") * 3.141592653589793 / 180.0)"
 		}
-	case "pow", "atan2":
+	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign":
 		if len(x.Args) == 2 {
 			return x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
 		}
@@ -2219,9 +2308,24 @@ func (g *Generator) call(x *ast.CallExpr) string {
 			g.need("repeat")
 			return "strix_repeat(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
 		}
-	case "starts_with", "ends_with", "index_of":
+	case "starts_with", "ends_with", "index_of", "last_index_of":
 		if len(x.Args) == 2 {
 			g.need(x.Name)
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "random_float":
+		if len(x.Args) == 2 {
+			g.need("random")
+			return "strix_random_float(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "dir_exists", "path_name", "path_folder", "path_extension":
+		if len(x.Args) == 1 {
+			g.need("files")
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"
+		}
+	case "copy_path", "move_path":
+		if len(x.Args) == 2 {
+			g.need("files")
 			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
 		}
 	case "contains":

@@ -1,6 +1,6 @@
-# Strix Libraries (v12.0.0)
+# Strix Libraries (v13.0.0)
 
-Strix v12.0 comes with **261 ready-made libraries**:
+Strix v13.0 comes with **261 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -15,8 +15,13 @@ before, 3,563 now; every library has at least 9 public functions). New calls
 cover math and number theory, regex and text helpers, CSV and JSON tools, date
 and calendar arithmetic, fractions, validators, seeded utilities, C++-style
 algorithms, and C#-style collections. All calls stay scalar: list-style input
-uses comma-separated text where needed, large algorithms are bounded, and
-library code has no arrays in public signatures. The v11.0 pass had already
+uses comma-separated text where needed, some loops run once per item in a
+range (keep inputs reasonable), and library code has no arrays in public
+signatures. The v13.0 release adds 16 compiler built-ins and language syntax
+(block comments, digit separators, binary and octal literals); the library
+catalog and its 3,563 public functions do not change. Built-in names are
+reserved: a library function cannot use a name such as `sqrt`, `len`, or
+`path_name`. The v11.0 pass had already
 deepened 16 libraries; see the v11.0 paragraph below for those details. The
 exception is `logging` (new in v10.0), a full stateless logging toolkit in the
 Python style:

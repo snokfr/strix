@@ -1,4 +1,4 @@
-# The Strix Guide (v12.0)
+# The Strix Guide (v13.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,19 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v12.0, and the
+Every example in this guide was compiled and run with `strixc` v13.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled and its safe fallback behavior was run, but its
-window was not opened, clicked, or typed into during the v8.0 through v12.0
+window was not opened, clicked, or typed into during the v8.0 through v13.0
 checks.
+
+**New in v13.0:** block comments with `/* ... */`, digit separators in number
+literals (`1_000_000`), binary (`0b1010`) and octal (`0o17`) literals, and
+**16 new compiler built-ins**: decimal math (`trunc`, `cbrt`, `log1p`, `expm1`,
+`fmod`, `fmin`, `fmax`, `copysign`), seeded decimals (`random_float`), text
+(`last_index_of`), and paths/files (`path_name`, `path_folder`,
+`path_extension`, `dir_exists`, `copy_path`, `move_path`). There are no new
+libraries; the catalog stays at 261.
 
 **New in v12.0:** all 261 bundled libraries were expanded with **1,740 new
 public functions** (1,823 before, 3,563 now; every library has at least 9
@@ -392,6 +400,26 @@ Output:
 ```text
 5000000001
 ```
+
+**Number forms (v13.0).** Put underscores between digits to make long numbers
+easier to read. Write binary numbers with `0b` and octal numbers with `0o`;
+hexadecimal numbers still use `0x`. Underscores also work in decimal numbers
+and in hex, binary, and octal digits:
+
+```strix
+a = 1_000_000 + 0b1010 + 0o17 + 0xFF_FF
+print(a, 1_234.5_6)
+```
+
+Output:
+
+```text
+1065560 1234.56
+```
+
+An underscore must sit between two digits (`1_000`, not `1_` or `1__0`), and
+binary digits must be `0` or `1` (octal digits `0` to `7`). A bad digit gives
+E0103.
 
 ---
 
@@ -1468,6 +1496,14 @@ with a decimal point: `sqrt(16.0)`, not `sqrt(16)`.
 | `sinh(x)`     | hyperbolic sine                   | `sinh(0.0)` is `0`           |
 | `cosh(x)`     | hyperbolic cosine                 | `cosh(0.0)` is `1`           |
 | `tanh(x)`     | hyperbolic tangent                | `tanh(0.0)` is `0`           |
+| `trunc(x)`    | drop the decimal part, toward zero | `trunc(-2.7)` is `-2`        |
+| `cbrt(x)`     | cube root                         | `cbrt(27.0)` is `3`          |
+| `log1p(x)`    | natural log of `1 + x`            | `log1p(0.0)` is `0`          |
+| `expm1(x)`    | e to the power `x`, minus 1       | `expm1(0.0)` is `0`          |
+| `fmod(a, b)`  | remainder of `a / b` with the sign of `a` | `fmod(7.0, 3.0)` is `1` |
+| `fmin(a, b)`  | the smaller value                 | `fmin(2.0, 5.0)` is `2`      |
+| `fmax(a, b)`  | the bigger value                  | `fmax(2.0, 5.0)` is `5`      |
+| `copysign(a, b)` | `abs(a)` with the sign of `b`  | `copysign(2.0, -1.0)` is `-2` |
 
 ```strix
 print(pow(2.0, 10.0))
@@ -1504,6 +1540,25 @@ Output:
 0 0 0 1 0
 ```
 
+The v13.0 decimal calls work the same way. `random_float(lo, hi)` gives a
+seeded decimal number in `[lo, hi)`; if `hi <= lo` it gives `lo`:
+
+```strix
+print(trunc(-2.7), cbrt(27.0), log1p(0.0), expm1(0.0))
+print(fmod(7.0, 3.0), fmin(2.0, 5.0), fmax(2.0, 5.0), copysign(2.0, -1.0))
+random_seed(3)
+r = random_float(1.5, 2.5)
+print(r >= 1.5 && r < 2.5)
+```
+
+Output:
+
+```text
+-2 3 0 0
+1 2 5 -2
+true
+```
+
 ### Text: `str`, `len`, and string functions
 
 | Call                   | Gives back | Example |
@@ -1521,6 +1576,7 @@ Output:
 | `starts_with(s, part)` | `bool`: does `s` start with `part`? | `starts_with("hello", "he")` is `true` |
 | `ends_with(s, part)`   | `bool`: does `s` end with `part`?  | `ends_with("hello", "lo")` is `true` |
 | `index_of(s, part)`    | the position where `part` first starts in `s`, or `-1` | `index_of("hello", "l")` is `2` |
+| `last_index_of(s, part)` | the position where `part` last starts in `s`, or `-1`; an empty `part` gives `len(s)` | `last_index_of("aXbXc", "X")` is `3` |
 
 ```strix
 text = "  Hello World  "
@@ -1575,6 +1631,16 @@ print("[" + trim_start("  hi  ") + "]", "[" + trim_end("  hi  ") + "]")
 [hi  ] [  hi]
 ```
 
+- The v13.0 call `last_index_of` finds the last match instead of the first:
+
+```strix
+print(last_index_of("aXbXc", "X"), last_index_of("abc", "zzz"), last_index_of("abc", ""))
+```
+
+```text
+3 -1 3
+```
+
 ### Text positions, characters, and numbers
 
 Since v3.0 there are helpers to look inside text and to turn text into
@@ -1623,6 +1689,52 @@ Good to know:
   `parse_int("-17abc")` is `-17`.
 - `!contains(s, part)` and `contains(s, part) == false` work too: the
   comparison is one value, so `!` flips the whole answer.
+
+### Paths and files (v13.0)
+
+These calls work on path text and real files. The path text rules match the
+`pathlib` library: `path_name` is its `basename`, `path_folder` is its
+`dirname`, and `path_extension` is its `extension` (with the dot, or `""` when
+there is none; a hidden name such as `.bashrc` has no extension).
+
+| Call                      | Gives back | Example |
+|---------------------------|------------|---------|
+| `path_name(path)`         | the last part of a path (`str`) | `path_name("a/b/c.txt")` is `"c.txt"` |
+| `path_folder(path)`       | the folder part of a path (`str`) | `path_folder("a/b/c.txt")` is `"a/b"` |
+| `path_extension(path)`    | the extension with its dot, or `""` (`str`) | `path_extension("a/b/c.txt")` is `".txt"` |
+| `dir_exists(path)`        | `bool`: is there a folder at `path`? | `dir_exists(".")` is `true` |
+| `copy_path(src, dst)`     | `bool`: copy all bytes from `src` to `dst` | `copy_path("a.txt", "b.txt")` |
+| `move_path(src, dst)`     | `bool`: rename `src` to `dst`, or copy then remove `src` | `move_path("a.txt", "b.txt")` |
+
+```strix
+print(path_name("docs/GUIDE.md"), path_folder("docs/GUIDE.md"), path_extension("docs/GUIDE.md"))
+print(path_name("/"), path_folder("/a"), path_extension(".bashrc"), path_extension("a.tar.gz"))
+print(dir_exists("."), dir_exists("no_such_folder"))
+w = write_file("v13_a.txt", "hello")
+c = copy_path("v13_a.txt", "v13_b.txt")
+m = move_path("v13_b.txt", "v13_c.txt")
+rd = read_file("v13_c.txt")
+print(w, c, m, rd, remove_file("v13_a.txt"), remove_file("v13_c.txt"))
+```
+
+Output:
+
+```text
+GUIDE.md docs .md
+ /  .gz
+true false
+true true true hello true true
+```
+
+Good to know:
+
+- `copy_path` copies bytes, not only text, and returns `false` if the source
+  cannot be read or the destination cannot be written. It removes a partial
+  destination on failure.
+- `move_path` tries a rename first and falls back to `copy_path` then
+  `remove_file`. It returns `false` if either step fails.
+- `path_name("/")` is `""` and `path_folder("/a")` is `"/"`. Both `/` and
+  `\` count as path separators on every system.
 
 ### Stopping early: `exit(code)`
 
@@ -1948,15 +2060,26 @@ bit 0 is off
 
 ## 17. Comments
 
-`//` starts a comment. The rest of the line is ignored by the compiler.
+`//` starts a comment that runs to the end of the line. Since v13.0, `/*`
+starts a block comment that ends at the next `*/`. A block comment can span
+lines, and it can sit between two parts of an expression:
 
 ```strix
-// This is a comment.
-x = 5 // a comment can also come after code.
-print(x)
+/* This comment spans
+   two lines. */
+// This is a line comment.
+x = 5 /* between tokens */ + 1
+print(x) // a comment can also come after code.
 ```
 
-There are no `/* ... */` block comments in Strix today. Use `//` on each line.
+Output:
+
+```text
+6
+```
+
+Block comments do not nest: `/* a /* b */` ends at the first `*/`. A block
+comment with no closing `*/` gives error E0108.
 
 ---
 
@@ -2045,6 +2168,11 @@ New error codes in v1.1 (Python style):
 | E0355 | a parameter gets two different types from its calls |
 | E0357 | a parameter type cannot be worked out (never called with a value) |
 | E0358 | the return type of a `fn` cannot be worked out |
+
+Error codes added in v13.0: E0108 is an unterminated block comment (missing
+`*/`). Lexer code E0103 covers hex, binary, and octal literals that need a
+digit or have a digit not allowed in that base (for example `0b102`), and E0104
+reports a letter stuck to the end of a number.
 
 Here is a real example of the `def` hint (E0250):
 
@@ -2516,7 +2644,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v12.0 does not do yet
+## 22. Things Strix v13.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2544,18 +2672,19 @@ byte, so decode only text you trust.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 through v12.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v12.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v13.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v13.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v12.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v13.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
 | A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
 | Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control. v12.0 library calls also stay scalar: list-style input uses comma text, and there are no file, network, or binary features inside the new helpers. Some loops still run once per item in a range, so keep inputs reasonable. `math.comb`, `math.perm`, `cs_collections.next_capacity`, `cs_collections.capacity_for_load`, and `cs_linq.count_multiples_range` return `-1` when the result does not fit in the return type |
+| Nested block comments, a block comment inside a line comment, or secure random decimals | Block comments do not nest: `/* a /* b */` ends at the first `*/`. An unterminated block comment gives E0108. `random_float` uses the seeded 32-bit generator of `random`, so it is fast but not secure; if `hi <= lo` it gives `lo`. `copy_path` and `move_path` work on files, not folders, and return `false` on failure |
 | Sorting only part of an array, or sorting by a custom key | `sort` sorts the whole array from small to large; copy the part you want into a new array first |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v12.0)
+## 23. Libraries and modules (since v3.0, catalog v13.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2863,7 +2992,7 @@ strixc libs
 Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v12.0.0)
+Strix libraries (v13.0.0)
 
 Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
@@ -3100,7 +3229,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v12.0)
+strixc - the Strix compiler (v13.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -3135,7 +3264,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 12.0.0` |
+| `--version` | print `strixc 13.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -3148,7 +3277,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v12.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v13.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3245,7 +3374,11 @@ runs a 27-library sample of the v12.0 expansion across all 10 batches;
 `TestLibraryDocsMatchExports` in `tests/modules_test.go` checks that each
 catalog entry's Functions list matches its public exports, and
 `TestLibraryArchitectureScale` enforces the 3,500-public-function total and
-9-per-library minimum.
+9-per-library minimum. `language_features_test.go` (`TestCLIv13LanguageFeatures`
+and `TestV13BuiltinChecks`) builds and runs the v13.0 syntax additions and all
+16 new built-ins with real files, and checks their type errors and untyped
+inference; `lexer/lexer_test.go` covers block comments, digit separators, and
+binary/octal literals; `tests/cases/num_bases.st` checks them end to end.
 
 What is where:
 
@@ -3257,7 +3390,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, and the v12.0 library expansion across all 10 batches |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go`, `language_features_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, the v12.0 library expansion across all 10 batches, and the v13.0 syntax and built-ins |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

@@ -391,7 +391,7 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 		if len(args) == 1 && args[0].IsNumber() {
 			return args[0], true
 		}
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2", "trunc", "cbrt", "log1p", "expm1", "fmod", "fmin", "fmax", "copysign", "random_float":
 		return ast.F64Type, true
 	case "min", "max":
 		if len(args) == 2 && args[0].Kind != ast.TypeInvalid && args[1].Kind != ast.TypeInvalid &&
@@ -412,7 +412,7 @@ func inferBuiltinType(name string, args []ast.Type) (ast.Type, bool) {
 		return ast.StrType, true
 	case "contains", "starts_with", "ends_with":
 		return ast.BoolType, true
-	case "index_of", "len", "read_int", "ord", "parse_int":
+	case "index_of", "last_index_of", "len", "read_int", "ord", "parse_int":
 		return ast.I32Type, true
 	case "read_f64", "parse_float":
 		return ast.F64Type, true

@@ -75,6 +75,24 @@ var builtins = map[string]builtin{
 	"radians": {name: "radians", minArgs: 1, maxArgs: 1},
 	"atan2":   {name: "atan2", minArgs: 2, maxArgs: 2},
 
+	// More decimal math, text, and path helpers (v13.0).
+	"trunc":          {name: "trunc", minArgs: 1, maxArgs: 1},
+	"cbrt":           {name: "cbrt", minArgs: 1, maxArgs: 1},
+	"log1p":          {name: "log1p", minArgs: 1, maxArgs: 1},
+	"expm1":          {name: "expm1", minArgs: 1, maxArgs: 1},
+	"fmod":           {name: "fmod", minArgs: 2, maxArgs: 2},
+	"fmin":           {name: "fmin", minArgs: 2, maxArgs: 2},
+	"fmax":           {name: "fmax", minArgs: 2, maxArgs: 2},
+	"copysign":       {name: "copysign", minArgs: 2, maxArgs: 2},
+	"random_float":   {name: "random_float", minArgs: 2, maxArgs: 2},
+	"last_index_of":  {name: "last_index_of", minArgs: 2, maxArgs: 2},
+	"dir_exists":     {name: "dir_exists", minArgs: 1, maxArgs: 1},
+	"copy_path":      {name: "copy_path", minArgs: 2, maxArgs: 2},
+	"move_path":      {name: "move_path", minArgs: 2, maxArgs: 2},
+	"path_name":      {name: "path_name", minArgs: 1, maxArgs: 1},
+	"path_folder":    {name: "path_folder", minArgs: 1, maxArgs: 1},
+	"path_extension": {name: "path_extension", minArgs: 1, maxArgs: 1},
+
 	"upper":       {name: "upper", minArgs: 1, maxArgs: 1},
 	"lower":       {name: "lower", minArgs: 1, maxArgs: 1},
 	"trim":        {name: "trim", minArgs: 1, maxArgs: 1},
@@ -212,6 +230,14 @@ var capBuiltins = map[string]capBuiltin{
 
 	"url_escape":   {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `url_escape("a b")`},
 	"url_unescape": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: `url_unescape("a%20b")`},
+
+	// Path and file helpers (v13.0).
+	"dir_exists":     {args: []ast.TypeKind{ast.TypeStr}, ret: ast.BoolType, usage: "dir_exists(path)"},
+	"copy_path":      {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.BoolType, usage: "copy_path(src, dst)"},
+	"move_path":      {args: []ast.TypeKind{ast.TypeStr, ast.TypeStr}, ret: ast.BoolType, usage: "move_path(src, dst)"},
+	"path_name":      {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "path_name(path)"},
+	"path_folder":    {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "path_folder(path)"},
+	"path_extension": {args: []ast.TypeKind{ast.TypeStr}, ret: ast.StrType, usage: "path_extension(path)"},
 }
 
 // IsBuiltin reports whether name is a built-in function. Library modules may
@@ -1457,7 +1483,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return t, true
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "trunc", "cbrt", "log1p", "expm1":
 		t := argTypes[0]
 		if t.Kind != ast.TypeF64 {
 			c.errAt(x.Args[0].ExprPos(), 1, "E0353",
@@ -1466,7 +1492,7 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.F64Type, true
-	case "pow", "atan2":
+	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign", "random_float":
 		for i := 0; i < 2; i++ {
 			if argTypes[i].Kind != ast.TypeF64 {
 				c.errAt(x.Args[i].ExprPos(), 1, "E0353",
@@ -1511,14 +1537,14 @@ func (c *Checker) checkBuiltin(x *ast.CallExpr, b builtin) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return ast.StrType, true
-	case "contains", "starts_with", "ends_with", "index_of":
+	case "contains", "starts_with", "ends_with", "index_of", "last_index_of":
 		if argTypes[0].Kind != ast.TypeStr || argTypes[1].Kind != ast.TypeStr {
 			c.errAt(x.Pos, len(x.Name), "E0353",
 				fmt.Sprintf("`%s` needs two `str` values, found `%s` and `%s`", b.name, argTypes[0], argTypes[1]),
 				fmt.Sprintf("`%s(text, part)` works on text", b.name))
 			return ast.InvalidType, false
 		}
-		if b.name == "index_of" {
+		if b.name == "index_of" || b.name == "last_index_of" {
 			return ast.I32Type, true
 		}
 		return ast.BoolType, true

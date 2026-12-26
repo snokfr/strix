@@ -117,6 +117,9 @@ func (l *Lexer) next() (Token, bool) {
 				l.advance()
 			}
 			continue
+		case r == '/' && l.peekAt(1) == '*':
+			l.scanBlockComment()
+			continue
 		case isIdentStart(r):
 			l.atLineStart = false
 			return l.scanIdent(), true
@@ -159,40 +162,123 @@ func (l *Lexer) scanIdent() Token {
 	return Token{Kind: kind, Text: text, Pos: p, Len: len([]rune(text))}
 }
 
+// scanBlockComment skips a /* ... */ comment. Block comments do not nest and
+// do not produce newline tokens for the lines inside them.
+func (l *Lexer) scanBlockComment() {
+	p := l.pos()
+	l.advance() // /
+	l.advance() // *
+	for {
+		if l.off >= len(l.src) {
+			l.errorAt(p, 2, "E0108", "unterminated block comment: missing `*/`",
+				"close the comment with `*/`")
+			l.atLineStart = false
+			return
+		}
+		if l.peek() == '*' && l.peekAt(1) == '/' {
+			l.advance()
+			l.advance()
+			l.atLineStart = false
+			return
+		}
+		if l.peek() == '\n' {
+			l.advance()
+			l.line++
+			l.col = 1
+			continue
+		}
+		l.advance()
+	}
+}
+
+// scanDigitRun reads digits accepted by ok. An underscore is allowed between
+// digits, so 1_000 and 0xFF_FF work. It returns the number of digits read.
+func (l *Lexer) scanDigitRun(ok func(rune) bool) int {
+	digits := 0
+	for l.off < len(l.src) {
+		r := l.peek()
+		if ok(r) {
+			l.advance()
+			digits++
+			continue
+		}
+		if r == '_' && digits > 0 && ok(l.peekAt(1)) {
+			l.advance()
+			continue
+		}
+		break
+	}
+	return digits
+}
+
 func (l *Lexer) scanNumber() Token {
 	p := l.pos()
 	start := l.off
+	isDecimal := func(r rune) bool { return r >= '0' && r <= '9' }
 
 	if l.peek() == '0' && (l.peekAt(1) == 'x' || l.peekAt(1) == 'X') {
 		l.advance() // 0
 		l.advance() // x
-		digits := 0
-		for l.off < len(l.src) && isHexDigit(l.peek()) {
-			l.advance()
-			digits++
-		}
+		digits := l.scanDigitRun(isHexDigit)
 		if digits == 0 {
 			text := l.src[start:l.off]
 			l.errorAt(p, len([]rune(text)), "E0103",
 				fmt.Sprintf("hex literal `%s` needs at least one digit after `0x`", text),
 				"write a hex number like `0xFF`")
+			l.checkNumberSuffix(p)
+			return Token{Kind: BAD, Text: text, Pos: p, Len: len([]rune(text))}
 		}
 		text := l.src[start:l.off]
 		l.checkNumberSuffix(p)
 		return Token{Kind: INT, Text: text, Pos: p, Len: len([]rune(text))}
 	}
 
-	for l.off < len(l.src) && l.peek() >= '0' && l.peek() <= '9' {
-		l.advance()
+	if l.peek() == '0' && (l.peekAt(1) == 'b' || l.peekAt(1) == 'B' || l.peekAt(1) == 'o' || l.peekAt(1) == 'O') {
+		prefix := l.peekAt(1)
+		l.advance() // 0
+		l.advance() // b or o
+		kindName, example := "binary", "0b1010"
+		accept := func(r rune) bool { return r == '0' || r == '1' }
+		if prefix == 'o' || prefix == 'O' {
+			kindName, example = "octal", "0o755"
+			accept = func(r rune) bool { return r >= '0' && r <= '7' }
+		}
+		digits := l.scanDigitRun(accept)
+		if digits == 0 {
+			text := l.src[start:l.off]
+			l.errorAt(p, len([]rune(text)), "E0103",
+				fmt.Sprintf("%s literal `%s` needs at least one digit after `0%c`", kindName, text, prefix),
+				fmt.Sprintf("write a %s number like `%s`", kindName, example))
+			l.checkNumberSuffix(p)
+			return Token{Kind: BAD, Text: text, Pos: p, Len: len([]rune(text))}
+		}
+		if l.peek() >= '0' && l.peek() <= '9' {
+			for l.off < len(l.src) && ((l.peek() >= '0' && l.peek() <= '9') || l.peek() == '_') {
+				l.advance()
+			}
+			text := l.src[start:l.off]
+			valid := "0 and 1"
+			if prefix == 'o' || prefix == 'O' {
+				valid = "0 to 7"
+			}
+			l.errorAt(p, len([]rune(text)), "E0103",
+				fmt.Sprintf("invalid digit in %s literal `%s`", kindName, text),
+				fmt.Sprintf("use only digits %s after `0%c`", valid, prefix))
+			l.checkNumberSuffix(p)
+			return Token{Kind: BAD, Text: text, Pos: p, Len: len([]rune(text))}
+		}
+		text := l.src[start:l.off]
+		l.checkNumberSuffix(p)
+		return Token{Kind: INT, Text: text, Pos: p, Len: len([]rune(text))}
 	}
+
+	l.scanDigitRun(isDecimal)
 	kind := INT
 	// A '.' starts a fraction only when a digit follows and it is not `..`.
 	if l.peek() == '.' && l.peekAt(1) != '.' && l.peekAt(1) >= '0' && l.peekAt(1) <= '9' {
 		kind = FLOAT
 		l.advance() // .
-		for l.off < len(l.src) && l.peek() >= '0' && l.peek() <= '9' {
-			l.advance()
-		}
+		l.scanDigitRun(isDecimal)
 	}
 	text := l.src[start:l.off]
 	l.checkNumberSuffix(p)

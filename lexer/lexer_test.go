@@ -1,6 +1,7 @@
 package lexer_test
 
 import (
+	"strings"
 	"testing"
 
 	"strix/diag"
@@ -108,6 +109,47 @@ func TestLexBadCharacterKeepsGoing(t *testing.T) {
 	}
 	if ints != 1 {
 		t.Errorf("lexer stopped after the bad character: found %d numbers, want 1", ints)
+	}
+}
+
+func TestLexBlockCommentSeparatorsAndBases(t *testing.T) {
+	src := "a = 1_000 + 0b1010 + 0o17 + 0xFF_FF /* mid */\nb = 1_234.5_6\n/* two\nlines */\nc = 1\n"
+	errs := diag.NewList("t.st", src)
+	toks := lexer.Lex("t.st", src, errs)
+	if errs.Len() != 0 {
+		t.Fatalf("unexpected errors: %s", errs.Format(false))
+	}
+	var texts []string
+	cLine, cCol := 0, 0
+	for i, tk := range toks {
+		if tk.Kind == lexer.EOF {
+			break
+		}
+		if tk.Kind == lexer.IDENT && tk.Text == "c" && i+1 < len(toks) && toks[i+1].Kind == lexer.ASSIGN {
+			cLine, cCol = tk.Pos.Line, tk.Pos.Col
+		}
+		if tk.Kind == lexer.INT || tk.Kind == lexer.FLOAT {
+			texts = append(texts, tk.Text)
+		}
+	}
+	want := []string{"1_000", "0b1010", "0o17", "0xFF_FF", "1_234.5_6", "1"}
+	if strings.Join(texts, "|") != strings.Join(want, "|") {
+		t.Errorf("number tokens = %v, want %v", texts, want)
+	}
+	if cLine != 5 || cCol != 1 {
+		t.Errorf("token after block comment at %d:%d, want 5:1", cLine, cCol)
+	}
+}
+
+func TestLexUnterminatedBlockComment(t *testing.T) {
+	src := "x = 1\n/* never closed\ny = 2\n"
+	errs := diag.NewList("t.st", src)
+	lexer.Lex("t.st", src, errs)
+	if errs.Len() != 1 {
+		t.Fatalf("got %d errors, want 1:\n%s", errs.Len(), errs.Format(false))
+	}
+	if text := errs.Format(false); !strings.Contains(text, "unterminated block comment") {
+		t.Errorf("error text = %s, want unterminated block comment", text)
 	}
 }
 

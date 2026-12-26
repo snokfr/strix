@@ -4,6 +4,64 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v13.0.0 (2026-12-26)
+
+v13.0 is a language release. It adds **3 syntax additions** and **16 new
+compiler built-in functions**, without changing the library catalog (261
+libraries, 3,563 public functions). Version `13.0.0`; C header `Strix v13.0`;
+usage says v13.0; WinHTTP user agent says `Strix/13.0`. Old syntax, examples,
+tests, and docs keep working.
+
+**Syntax**
+
+- Block comments `/* ... */`. They may span lines, may sit between tokens, and
+  do not nest. An unterminated block comment reports E0108.
+- Digit separators: `_` is allowed between digits in decimal, hex, binary,
+  octal, and decimal-point literals (`1_000_000`, `0xFF_FF`, `1_234.5_6`).
+- Binary literals `0b1010` / `0B1010` and octal literals `0o17` / `0O17`.
+  An invalid digit (for example `0b102`) reports E0103; a missing digit after
+  `0x`, `0b`, or `0o` reports E0103 and does not cause a second parser error.
+
+**Built-ins (16)**
+
+- Decimal math: `trunc(x)`, `cbrt(x)`, `log1p(x)`, `expm1(x)` (one decimal),
+  `fmod(a, b)`, `fmin(a, b)`, `fmax(a, b)`, `copysign(a, b)` (two decimals).
+  All need decimal arguments written with a decimal point and return a
+  decimal.
+- Random: `random_float(lo, hi)` returns a seeded decimal in `[lo, hi)` from
+  the same generator as `random`; `hi <= lo` returns `lo`. Not for security.
+- Text: `last_index_of(text, part)` returns the last byte position of `part`
+  in `text`, `-1` when missing, and `len(text)` for an empty `part`.
+- Paths and files: `path_name(path)`, `path_folder(path)`,
+  `path_extension(path)` follow the `pathlib` library rules (`basename`,
+  `dirname`, `extension`; extension keeps its dot; hidden names have none).
+  `dir_exists(path)` tests a folder; `copy_path(src, dst)` copies bytes and
+  returns `bool`; `move_path(src, dst)` renames, or copies then removes `src`,
+  and returns `bool`.
+- All 16 names are in `check/check.go` (arity, type checks, `capBuiltins` for
+  the fixed-argument path/file calls), `check/infer.go`, and
+  `codegen/codegen.go` (reserved names, type inference, C calls and helper
+  definitions). No new libraries or library exports.
+
+**Tests, docs, and reports**
+
+- New `language_features_test.go`: `TestCLIv13LanguageFeatures` builds and runs
+  a program with block comments, separators, binary/octal literals, all 16
+  built-ins, and real file copy/move checks with exact output;
+  `TestV13BuiltinChecks` checks type/arity errors, bad literals, unterminated
+  block comments, and untyped inference.
+- `lexer/lexer_test.go` adds block comment, separator, base, and unterminated
+  comment tests; new golden case `tests/cases/num_bases.st` + `.out` (39 golden
+  cases, 27 `.c` goldens).
+- Fidelity fixture grows from 254 to **264 assertions** (10 new v13 checks).
+  Fidelity 100-round report: 100 rounds, 261 libraries, **611,400 checks**, 0
+  failures (4m31.394s, 264 fixture assertions per round). Polish 100-round
+  report: 100 rounds, **42,900 checks**, 0 failures (13.076s). Reports live in
+  [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+- README, GUIDE (v13.0 intro, number forms, built-in tables, path/file section,
+  comments, limits), COMPILING, LIBRARIES, CHANGELOG, and AGENT updated to
+  v13.0; all 27 existing `.c` goldens regenerated for the v13.0 header.
+
 ## v12.0.0 (2026-12-26)
 
 v12.0 is a library expansion release. Ten parallel subagents added **1,740 new

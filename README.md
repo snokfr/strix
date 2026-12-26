@@ -4,9 +4,17 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v12.0.0** (`strixc --version` prints `strixc 12.0.0`).
+Current version: **v13.0.0** (`strixc --version` prints `strixc 13.0.0`).
 
-v12.0 is the largest library release so far: every one of the 261 bundled
+v13.0 is a language release: block comments (`/* ... */`), digit separators in
+number literals (`1_000_000`), binary (`0b1010`) and octal (`0o17`) literals,
+and **16 new built-in functions** for decimal math (`trunc`, `cbrt`, `log1p`,
+`expm1`, `fmod`, `fmin`, `fmax`, `copysign`), seeded decimals (`random_float`),
+text (`last_index_of`), and paths/files (`path_name`, `path_folder`,
+`path_extension`, `dir_exists`, `copy_path`, `move_path`). It keeps all 261
+libraries and all old syntax.
+
+v12.0 expanded the standard library: every one of the 261 bundled
 libraries gained new working functions, **1,740 new public functions** in total
 (1,823 before, 3,563 now). New calls cover math and number theory, text and
 regex helpers, CSV and JSON tools, dates and calendars, fractions, colors,
@@ -58,6 +66,12 @@ so the bundled libraries are found.
   move, a block-font banner, and general table/progress text renderers. v12.0
   expanded all 261 libraries with 1,740 new public functions; every library
   now has at least 9 public functions.
+- **Language additions since v13.0:** block comments with `/* ... */` (they do
+  not nest), underscores between digits in number literals, binary `0b` and
+  octal `0o` prefixes, and 16 new built-ins: decimal math (`trunc`, `cbrt`,
+  `log1p`, `expm1`, `fmod`, `fmin`, `fmax`, `copysign`), `random_float(lo, hi)`,
+  `last_index_of(text, part)`, and path/file calls (`path_name`, `path_folder`,
+  `path_extension`, `dir_exists`, `copy_path`, `move_path`).
   `zxcvbn`, deterministic `secrets`, and the legacy checksum/cipher helpers are
   teaching tools, not security tools; the digests in `hashlib`, `hmac`, and
   `cs_crypto` are real one-shot SHA/HMAC values.
@@ -221,6 +235,31 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v13.0 additions
+
+```strix
+/* v13: block comments, digit separators, binary and octal literals */
+a = 1_000_000 + 0b1010 + 0o17 + 0xFF_FF
+print(a, 1_234.5_6)
+print(trunc(-2.7), cbrt(27.0), fmod(7.0, 3.0), fmin(2.0, 5.0), fmax(2.0, 5.0), copysign(2.0, -1.0))
+print(last_index_of("aXbXc", "X"), last_index_of("abc", "zzz"))
+print(path_name("docs/GUIDE.md"), path_folder("docs/GUIDE.md"), path_extension("docs/GUIDE.md"))
+print(dir_exists("docs"), dir_exists("nope"))
+random_seed(3)
+r = random_float(1.5, 2.5)
+print(r >= 1.5 && r < 2.5)
+w = write_file("v13_demo.txt", "hello")
+c = copy_path("v13_demo.txt", "v13_copy.txt")
+m = move_path("v13_copy.txt", "v13_moved.txt")
+rd = read_file("v13_moved.txt")
+print(w, c, m, rd, remove_file("v13_demo.txt"), remove_file("v13_moved.txt"))
+```
+
+Run `strixc run v13_demo.st`. It prints `1065560 1234.56`, `-2 3 1 2 5 -2`,
+`3 -1`, `GUIDE.md docs .md`, `true false`, `true`, and
+`true true true hello true true`. Section 13 and section 17 of the guide
+cover the new built-ins, comments, and number forms.
+
 ## Try the v12.0 additions
 
 ```strix
@@ -308,7 +347,8 @@ calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
 v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
 `logging` library, the v11.0 built-ins and library upgrades, and the v12.0
-expansion of all 261 libraries.
+expansion of all 261 libraries. Section 13 covers the v13.0 built-ins and
+section 17 covers block comments.
 
 ## Learn more
 
@@ -338,7 +378,7 @@ expansion of all 261 libraries.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v12.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v13.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

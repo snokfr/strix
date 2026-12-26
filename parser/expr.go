@@ -141,7 +141,14 @@ func (p *Parser) parsePrimary() ast.Expr {
 		if strings.HasPrefix(raw, "0x") || strings.HasPrefix(raw, "0X") {
 			base = 16
 			digits = raw[2:]
+		} else if strings.HasPrefix(raw, "0b") || strings.HasPrefix(raw, "0B") {
+			base = 2
+			digits = raw[2:]
+		} else if strings.HasPrefix(raw, "0o") || strings.HasPrefix(raw, "0O") {
+			base = 8
+			digits = raw[2:]
 		}
+		digits = strings.ReplaceAll(digits, "_", "")
 		v, err := strconv.ParseInt(digits, base, 64)
 		if err != nil {
 			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is too big for `i64`", raw),
@@ -149,18 +156,25 @@ func (p *Parser) parsePrimary() ast.Expr {
 			p.bad = true
 			return p.badExpr(t)
 		}
-		return &ast.IntLitExpr{Pos: t.Pos, Value: v, Raw: raw}
+		cRaw := raw
+		if base == 2 || base == 8 {
+			cRaw = strconv.FormatInt(v, 10)
+		} else if strings.Contains(cRaw, "_") {
+			cRaw = strings.ReplaceAll(cRaw, "_", "")
+		}
+		return &ast.IntLitExpr{Pos: t.Pos, Value: v, Raw: cRaw}
 
 	case lexer.FLOAT:
 		p.next()
-		v, err := strconv.ParseFloat(t.Text, 64)
+		text := strings.ReplaceAll(t.Text, "_", "")
+		v, err := strconv.ParseFloat(text, 64)
 		if err != nil {
 			p.errorAt(t, "E0310", fmt.Sprintf("number `%s` is not a valid decimal number", t.Text),
 				"write a float like `3.14`")
 			p.bad = true
 			return p.badExpr(t)
 		}
-		return &ast.FloatLitExpr{Pos: t.Pos, Value: v, Raw: t.Text}
+		return &ast.FloatLitExpr{Pos: t.Pos, Value: v, Raw: text}
 
 	case lexer.TRUE, lexer.FALSE:
 		p.next()
