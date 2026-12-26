@@ -60,6 +60,11 @@ tests, and docs keep working.
   `/* ... */` comments now work at top level and inside indented bodies; tab
   diagnostics and all existing goldens stay unchanged. Regression checks added
   to `TestCLIv13LanguageFeatures` and `TestLexBlockCommentIndent`.
+- Follow-up fix: `copy_path(src, src)` and `move_path(src, src)` no longer
+  truncate the file or remove it; they return `true` for an existing regular
+  file and leave its bytes alone. `random_float(lo, hi)` edge cases (`hi <= lo`)
+  are covered by tests too. Regression checks added to
+  `TestCLIv13LanguageFeatures`.
 - Fidelity fixture grows from 254 to **264 assertions** (10 new v13 checks).
   Fidelity 100-round report: 100 rounds, 261 libraries, **611,400 checks**, 0
   failures (4m31.394s, 264 fixture assertions per round). Polish 100-round

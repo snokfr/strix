@@ -653,7 +653,13 @@ static __attribute__((unused)) bool strix_dir_exists(const char *path) {
     if (stat(path, &st) != 0) return false;
     return (st.st_mode & S_IFMT) == S_IFDIR;
 }
+static __attribute__((unused)) bool strix_same_regular_file(const char *src, const char *dst) {
+    if (strcmp(src, dst) != 0) return false;
+    struct stat st;
+    return stat(src, &st) == 0 && (st.st_mode & S_IFMT) == S_IFREG;
+}
 static __attribute__((unused)) bool strix_copy_path(const char *src, const char *dst) {
+    if (strcmp(src, dst) == 0) return strix_same_regular_file(src, dst);
     FILE *in = fopen(src, "rb");
     if (in == NULL) return false;
     FILE *out = fopen(dst, "wb");
@@ -671,6 +677,7 @@ static __attribute__((unused)) bool strix_copy_path(const char *src, const char 
     return ok;
 }
 static __attribute__((unused)) bool strix_move_path(const char *src, const char *dst) {
+    if (strcmp(src, dst) == 0) return strix_same_regular_file(src, dst);
     if (rename(src, dst) == 0) return true;
     if (!strix_copy_path(src, dst)) return false;
     if (remove(src) != 0) return false;

@@ -42,6 +42,12 @@ c = copy_path(p1, p2)
 m = move_path(p2, p3)
 print(w, c, m, file_exists(p1), file_exists(p2), file_exists(p3), read_file(p3))
 print(dir_exists(d), dir_exists(path_join(d, "missing")), remove_file(p1), remove_file(p3))
+w2 = write_file(p1, "same path")
+c2 = copy_path(p1, p1)
+m2 = move_path(p1, p1)
+rd2 = read_file(p1)
+print(w2, c2, m2, rd2, remove_file(p1))
+print(random_float(0.0, 0.0), random_float(3.0, 1.0))
 fn v13_double(n: i32) -> i32:
     /* inner */ return n * 2
 print(v13_double(4))
@@ -72,6 +78,8 @@ print(v13_double(4))
 		"true",
 		"true true true true false true hello v13",
 		"true false true true",
+		"true true true same path true",
+		"0 3",
 		"8",
 	}, "\n") + "\n"
 	if got != want {
