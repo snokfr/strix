@@ -17,15 +17,16 @@ working.
 - Text indexing `text[i]`: gives the character at position `i` as one-character
   `str`, using the same rules as `char_at`: a negative or out-of-range index
   gives `""`. Indices must be `i32` (E0326). It works on any `str` value,
-  including literals, variables, calls, and `{...}` results. Text is read-only:
-  `text[0] = "x"` gives E0306.
+  including literals, variables, calls, and `{...}` results. Positions count
+  bytes, like `char_at` and `substr`, so non-ASCII text can split a character.
+  Text is read-only: `text[0] = "x"` gives E0306.
 - Text slices `text[start:end]`: gives the text from `start` up to `end` (`end`
   not included). Either side may be empty (`text[:3]`, `text[2:]`, `text[:]`).
   Positions must be `i32`; a negative position counts as 0, an end past the text
   stops at the end, and `end <= start` gives `""`. Slices are read-only
   (assigning gives E0304); a step (`text[1:5:2]`) is not supported (E0213).
-  Slicing a non-`str` value gives E0325. A new `strings2` C helper
-  `strix_slice` handles clamping.
+  Slicing a non-`str` value gives E0325. A new `slice` C helper group
+  (`strix_slice`) handles clamping with explicit `has_start`/`has_end` flags.
 - Conditional value `a if cond else b`: Python-style expression with the lowest
   precedence (below `||`), right-associative (`a if c else b if d else e` is
   `a if c else (b if d else e)`). The condition must be `bool` (E0320); both
@@ -42,15 +43,15 @@ working.
 - New `language_v15_test.go` (`TestCLIv15TextIndexSlice`, `TestCLIv15CondExpr`,
   `TestCLIv15Errors`): exact-output CLI programs plus error checks for E0320,
   E0347, E0259, E0306, E0326, E0325, E0213, and E0304.
-- `tools/fidelity/fixture.st` gains 9 v15 assertions (283 per round); fixture
+- `tools/fidelity/fixture.st` gains 10 v15 assertions (284 per round); fixture
   scope text in `tools/fidelity/main.go` lists v15 syntax.
 - `tools/polish/main.go` version markers move to v15.0.0/v15.0 and report text
   names text indexing, slices, and conditional values; 439 checks per round.
 - All 27 existing `.c` goldens regenerated for the v15.0 header. Golden case
   count stays 41 (30 clean, 11 error files).
 - Reports regenerated after the release: fidelity 100 rounds, 261 libraries,
-  **611,400 checks**, 0 failures (4m12.602s, 283 fixture assertions); polish
-  100 rounds, **43,900 checks**, 0 failures (9.103s). Reports live in
+  **611,400 checks**, 0 failures (4m2.398s, 284 fixture assertions); polish
+  100 rounds, **43,900 checks**, 0 failures (9.17s). Reports live in
   [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
 
 **Docs**

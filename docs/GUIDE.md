@@ -538,7 +538,7 @@ Good to know:
 - `!=` and `==` bind tighter than `&`, `^`, and `|`. So `flags & 1 != 0`
   means `flags & (1 != 0)`, which is an error. Write `(flags & 1) != 0`.
 
-### Conditional value: `a if cond else b`
+### 4.1 Conditional value: `a if cond else b`
 
 Since v15.0, `a if cond else b` gives `a` when `cond` is `true`, and `b`
 otherwise. It is a value, so you can use it in `=`, `return`, call arguments,
@@ -569,7 +569,7 @@ Good to know:
 - `a if c else b if d else e` is right-associative: it means
   `a if c else (b if d else e)`. Use parentheses to choose a different shape.
 - A condition that is not `bool` gives E0320. Branches with different types
-  give E0347. A missing `else` gives E0259.
+  give E0347. A missing `else` or a missing value after `else` gives E0259.
 
 ---
 
@@ -1795,7 +1795,9 @@ Strix Hello , Strix!
 
 Good to know:
 
-- Positions count from 0. `char_at`, `text[i]`, `substr`, and
+- Positions count from 0 and count bytes, not Unicode characters (the same
+  as `char_at` and `substr`); a non-ASCII character can take several positions.
+  `char_at`, `text[i]`, `substr`, and
   `text[start:end]` never crash: a bad position gives `""` or stops at the end
   of the text. A negative `start` counts as 0; a negative `count` gives `""`.
 - `text[i]` and `text[start:end]` are read-only. `text[0] = "x"` gives E0306,

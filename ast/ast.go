@@ -58,6 +58,35 @@ func NamedType(name string) Type {
 	return Type{Kind: TypeStruct, Name: name}
 }
 
+// IsIntLitLike reports whether e is an integer literal, also with a unary
+// minus in front (`-5`). These literals adapt to `i64` like plain literals.
+func IsIntLitLike(e Expr) bool {
+	if _, ok := e.(*IntLitExpr); ok {
+		return true
+	}
+	if u, ok := e.(*UnaryExpr); ok && u.Op == "-" {
+		_, ok = u.X.(*IntLitExpr)
+		return ok
+	}
+	return false
+}
+
+// CondResultType gives the result type of `a if cond else b` when the two
+// branches have types thenType and otherType. litThen and litOther say whether
+// that branch is an integer literal, which can adapt from i32 to i64. It
+// returns false when the branch types do not match.
+func CondResultType(thenType, otherType Type, litThen, litOther bool) (Type, bool) {
+	switch {
+	case thenType.Equal(otherType):
+		return thenType, true
+	case litThen && thenType.Kind == TypeI32 && otherType.Kind == TypeI64:
+		return otherType, true
+	case litOther && otherType.Kind == TypeI32 && thenType.Kind == TypeI64:
+		return thenType, true
+	}
+	return InvalidType, false
+}
+
 // String returns the Strix name of a type.
 func (t Type) String() string {
 	switch t.Kind {

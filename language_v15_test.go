@@ -49,6 +49,9 @@ print(s[i:j], s[0] + s[1:3] + s[5:])
 print("ab"[1], "xy"[0:1] + "z")
 print(s[1 if j > 2 else 0:j])
 print(s[1:5][1:3], s[1:5].len, s[2:5][0])
+mn: i32 = -2147483647
+mn = mn - 1
+print(s[:mn] == "", s[mn:] == s, s[mn:1] == s[0])
 `
 	runV15Program(t, dir, "v15_text", src, []string{
 		"h o [] true",
@@ -59,6 +62,7 @@ print(s[1:5][1:3], s[1:5].len, s[2:5][0])
 		"b xz",
 		"ell",
 		"ll 4 l",
+		"true true true",
 	})
 }
 
@@ -119,7 +123,12 @@ func TestCLIv15Errors(t *testing.T) {
 		{"cond_not_bool", "x = 1 if 5 else 2\n", "E0320"},
 		{"cond_types", "x = 1 if true else \"a\"\n", "E0347"},
 		{"cond_missing_else", "x = 1 if true\n", "E0259"},
+		{"cond_empty_else", "x = 1 if true else\n", "E0259"},
+		{"cond_empty_else_paren", "print(1 if true else)\n", "E0259"},
+		{"cond_empty_else_bracket", "x = [1 if true else]\n", "E0259"},
+		{"cond_empty_else_comma", "print(1 if true else, 2)\n", "E0259"},
 		{"str_assign", "s = \"hi\"\ns[0] = \"x\"\n", "E0306"},
+		{"str_assign_idx_type", "s = \"hi\"\ni: i64 = 1\ns[i] = \"x\"\n", "E0326"},
 		{"str_idx_type", "s = \"hi\"\ni: i64 = 1\nprint(s[i])\n", "E0326"},
 		{"index_int", "print((5)[0])\n", "E0325"},
 		{"slice_int", "print((5)[0:1])\n", "E0325"},

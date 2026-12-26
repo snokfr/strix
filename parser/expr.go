@@ -64,6 +64,13 @@ func (p *Parser) parseCond() ast.Expr {
 		return x
 	}
 	p.next()
+	if p.at(lexer.NEWLINE) || p.at(lexer.EOF) || p.at(lexer.RBRACE) ||
+		p.at(lexer.RPAREN) || p.at(lexer.RBRACKET) || p.at(lexer.COMMA) || p.at(lexer.COLON) {
+		p.errorAt(p.cur(), "E0259", "expected a value after `else` in a conditional value",
+			"write `value_if_true if condition else value_if_false`")
+		p.bad = true
+		return x
+	}
 	other := p.parseCond()
 	if p.bad {
 		return x

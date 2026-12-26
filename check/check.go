@@ -662,16 +662,7 @@ func (c *Checker) checkValue(e ast.Expr) (ast.Type, bool) {
 
 // isIntLitLike reports an integer literal, also with a unary minus in front
 // (`-5`). These literals adapt to `i64` like plain literals.
-func isIntLitLike(e ast.Expr) bool {
-	if _, ok := e.(*ast.IntLitExpr); ok {
-		return true
-	}
-	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == "-" {
-		_, ok = u.X.(*ast.IntLitExpr)
-		return ok
-	}
-	return false
-}
+func isIntLitLike(e ast.Expr) bool { return ast.IsIntLitLike(e) }
 
 // intLitValue gives the number of an integer literal, also with a unary minus.
 func intLitValue(e ast.Expr) int64 {
@@ -816,6 +807,8 @@ func exprName(e ast.Expr) string {
 		return exprName(x.X) + "." + x.Field
 	case *ast.IndexExpr:
 		return exprName(x.X) + "[...]"
+	case *ast.SliceExpr:
+		return exprName(x.X) + "[...]"
 	}
 	return "value"
 }
@@ -863,7 +856,7 @@ func (c *Checker) checkLValue(e ast.Expr) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		if bt.Kind == ast.TypeStr {
-			c.checkValue(x.Index)
+			c.indexType(bt, x)
 			c.errAt(x.Pos, 1, "E0306",
 				"cannot assign to a character of `str`: text cannot change",
 				"make a new text value with `+`, `replace`, or `replace_once`")
@@ -1261,13 +1254,8 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 		if !tok || !eok {
 			return ast.InvalidType, false
 		}
-		switch {
-		case tt.Equal(et):
-			return tt, true
-		case isIntLitLike(x.Then) && tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64:
-			return et, true
-		case isIntLitLike(x.Else) && et.Kind == ast.TypeI32 && tt.Kind == ast.TypeI64:
-			return tt, true
+		if rt, ok := ast.CondResultType(tt, et, isIntLitLike(x.Then), isIntLitLike(x.Else)); ok {
+			return rt, true
 		}
 		c.errAt(x.Pos, 1, "E0347",
 			fmt.Sprintf("the two values of `a if cond else b` have different types: `%s` and `%s`", tt, et),

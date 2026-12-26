@@ -547,11 +547,8 @@ func (in *inferer) typeOf(e ast.Expr, env map[string]ast.Type) ast.Type {
 		in.typeOf(x.Cond, env)
 		tt := in.typeOf(x.Then, env)
 		et := in.typeOf(x.Else, env)
-		if tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64 {
-			return et
-		}
-		if tt.Kind == ast.TypeI64 && et.Kind == ast.TypeI32 {
-			return tt
+		if rt, ok := ast.CondResultType(tt, et, ast.IsIntLitLike(x.Then), ast.IsIntLitLike(x.Else)); ok {
+			return rt
 		}
 		if tt.Kind != ast.TypeInvalid {
 			return tt

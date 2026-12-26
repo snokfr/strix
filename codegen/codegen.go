@@ -284,7 +284,7 @@ func (g *Generator) need(name string) { g.used[name] = true }
 var helperOrder = []string{
 	"args", "files", "dirs", "http", "gui", "time", "random",
 	"concat", "fmt",
-	"upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "strings2", "url",
+	"upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "strings2", "slice", "url",
 	"starts_with", "ends_with", "index_of", "last_index_of",
 	"char_at", "substr", "ord", "chr", "parse_int", "parse_long", "parse_float",
 	"in_i32", "in_i64", "in_f64", "in_bool", "in_str", "arrays",
@@ -865,15 +865,7 @@ static __attribute__((unused)) double strix_random_float(double lo, double hi) {
     return lo + (hi - lo) * u;
 }`,
 
-	"strings2": `// More text helpers (v9.0): replace, count, split, and padding. Memory is not freed.
-static __attribute__((unused)) const char *strix_copy_text(const char *s) {
-    size_t n = strlen(s) + 1;
-    char *out = (char *)malloc(n);
-    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
-    memcpy(out, s, n);
-    return (const char *)out;
-}
-static __attribute__((unused)) const char *strix_slice(const char *s, int32_t start, int32_t end, bool has_start, bool has_end) {
+	"slice": `static __attribute__((unused)) const char *strix_slice(const char *s, int32_t start, int32_t end, bool has_start, bool has_end) {
     int32_t n = (int32_t)strlen(s);
     if (!has_start) start = 0;
     if (!has_end) end = n;
@@ -887,6 +879,15 @@ static __attribute__((unused)) const char *strix_slice(const char *s, int32_t st
     if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
     memcpy(out, s + start, len);
     out[len] = '\0';
+    return (const char *)out;
+}`,
+
+	"strings2": `// More text helpers (v9.0): replace, count, split, and padding. Memory is not freed.
+static __attribute__((unused)) const char *strix_copy_text(const char *s) {
+    size_t n = strlen(s) + 1;
+    char *out = (char *)malloc(n);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, s, n);
     return (const char *)out;
 }
 static __attribute__((unused)) const char *strix_replace(const char *s, const char *old, const char *repl) {
@@ -1923,11 +1924,8 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 	case *ast.CondExpr:
 		tt := g.typeOf(x.Then)
 		et := g.typeOf(x.Else)
-		if tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64 {
-			return et
-		}
-		if tt.Kind == ast.TypeI64 && et.Kind == ast.TypeI32 {
-			return tt
+		if rt, ok := ast.CondResultType(tt, et, ast.IsIntLitLike(x.Then), ast.IsIntLitLike(x.Else)); ok {
+			return rt
 		}
 		if tt.Kind != ast.TypeInvalid {
 			return tt
@@ -2178,7 +2176,7 @@ func (g *Generator) expr(e ast.Expr, parentPrec int) string {
 		}
 		return g.postfixBase(x.X) + "[" + g.expr(x.Index, 0) + "]"
 	case *ast.SliceExpr:
-		g.need("strings2")
+		g.need("slice")
 		start, end := "0", "0"
 		hasStart, hasEnd := "false", "false"
 		if x.Start != nil {

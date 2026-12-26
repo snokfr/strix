@@ -83,7 +83,8 @@ so the bundled libraries are found.
   (`end` not included; either side may be empty), and conditional values
   `a if cond else b` (equivalent to a C ternary; the condition must be
   `bool`, both sides must have the same type, and only the chosen side is
-  evaluated). Text indexing and slices are read-only.
+  evaluated). Text indexing and slices are read-only; positions count bytes
+  (like `char_at` and `substr`).
 - **Language additions since v14.0:** `not in` (`x not in items` is
   `!(x in items)`), prefix and postfix `++` and `--` statements for whole
   numbers, range cases in `switch` (`case 1..5` stops before 5, `case 1..=5`

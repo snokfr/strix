@@ -465,6 +465,9 @@ check("ab"[1] + v15word[0] == "bs", "v15 text index and slice join")
 v15q = 5
 check((v15q if v15q > 3 else 0) == 5 && (0 if v15q > 3 else 1) == 0, "v15 cond basic")
 check((1 if false else 2 if false else 3) == 3, "v15 cond chain")
+v15mn: i32 = -2147483647
+v15mn = v15mn - 1
+check(v15word[:v15mn] == "" && v15word[v15mn:] == v15word && v15word[v15mn:1] == "s", "v15 text slice min position")
 v15b: i64 = 5000000000
 v15cv = 2 if true else v15b
 check(v15cv + 1 == 3, "v15 cond i64 literal")
