@@ -78,3 +78,41 @@ fn escape_html(s: str) -> str:
 
 fn render_escaped(tpl: str, name: str, value: str) -> str:
     return render(tpl, name, escape_html(value))
+
+fn count_vars(tpl: str) -> i32:
+    o = braces()
+    n = 0
+    pos = 0
+    while true:
+        found = index_of(substr(tpl, pos, len(tpl) - pos), o)
+        if found < 0:
+            return n
+        n += 1
+        pos = pos + found + len(o)
+    return n
+
+fn render_if(tpl: str, name: str, value: str, cond: bool) -> str:
+    if cond:
+        return render(tpl, name, value)
+    o = braces()
+    c = close_braces()
+    out = replace_all(tpl, o + " " + name + " " + c, "")
+    return replace_all(out, o + name + c, "")
+
+fn render_default(tpl: str, name: str, value: str, fallback: str) -> str:
+    if has_var(tpl, name):
+        return render(tpl, name, value)
+    return fallback
+
+fn has_any_var(tpl: str, names: str) -> bool:
+    if trim(names) == "":
+        return false
+    n = split_count(names, ",")
+    for i in 0..n:
+        name = trim(split_get(names, ",", i))
+        if name != "" && has_var(tpl, name):
+            return true
+    return false
+
+fn render_three(tpl: str, n1: str, v1: str, n2: str, v2: str, n3: str, v3: str) -> str:
+    return render_two(render(tpl, n1, v1), n2, v2, n3, v3)

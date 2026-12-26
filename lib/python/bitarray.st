@@ -52,3 +52,41 @@ fn bit_string(value: i32, width: i32) -> str:
         else:
             out = out + "0"
     return out
+
+fn any_bit(value: i32) -> bool:
+    return (value & 2147483647) != 0
+
+fn lowest_set_bit(value: i32) -> i32:
+    v = value & 2147483647
+    for pos in 0..31:
+        if test_bit(v, pos):
+            return pos
+    return -1
+
+fn highest_set_bit(value: i32) -> i32:
+    v = value & 2147483647
+    pos = 30
+    while pos >= 0:
+        if test_bit(v, pos):
+            return pos
+        pos -= 1
+    return -1
+
+fn shift_left(value: i32, n: i32) -> i32:
+    if n <= 0:
+        return value & 2147483647
+    if n >= 31:
+        return 0
+    x = i64(value & 2147483647)
+    return i32((x << i64(n)) & 2147483647)
+
+fn count_zeros(value: i32, width: i32) -> i32:
+    if width <= 0:
+        return 0
+    if width > 31:
+        width = 31
+    ones = 0
+    for pos in 0..width:
+        if test_bit(value, pos):
+            ones += 1
+    return width - ones

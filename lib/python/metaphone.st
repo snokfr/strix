@@ -105,3 +105,63 @@ fn consonant_count(s: str) -> i32:
             if c != "A" && c != "E" && c != "I" && c != "O" && c != "U":
                 n += 1
     return n
+
+fn starts_with_vowel(s: str) -> bool:
+    for i in 0..len(s):
+        c = upper(char_at(s, i))
+        o = ord(c)
+        if o >= 65 && o <= 90:
+            return c == "A" || c == "E" || c == "I" || c == "O" || c == "U"
+    return false
+
+fn ends_with_vowel(s: str) -> bool:
+    for i in 0..len(s):
+        idx = len(s) - 1 - i
+        c = upper(char_at(s, idx))
+        o = ord(c)
+        if o >= 65 && o <= 90:
+            return c == "A" || c == "E" || c == "I" || c == "O" || c == "U"
+    return false
+
+fn syllable_estimate(s: str) -> i32:
+    count = 0
+    in_vowel = false
+    for i in 0..len(s):
+        c = upper(char_at(s, i))
+        o = ord(c)
+        if o < 65 || o > 90:
+            in_vowel = false
+            continue
+        isv = c == "A" || c == "E" || c == "I" || c == "O" || c == "U"
+        if isv && !in_vowel:
+            count += 1
+        in_vowel = isv
+    if count == 0 && letter_count(s) > 0:
+        return 1
+    return count
+
+fn letter_count(s: str) -> i32:
+    n = 0
+    for i in 0..len(s):
+        o = ord(upper(char_at(s, i)))
+        if o >= 65 && o <= 90:
+            n += 1
+    return n
+
+fn is_all_letters(s: str) -> bool:
+    if len(s) == 0:
+        return false
+    for i in 0..len(s):
+        o = ord(upper(char_at(s, i)))
+        if o < 65 || o > 90:
+            return false
+    return true
+
+fn normalize_word(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = lower(char_at(s, i))
+        o = ord(c)
+        if o >= 97 && o <= 122:
+            out += c
+    return out

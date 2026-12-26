@@ -77,3 +77,46 @@ fn format_progress_label(progress: i32, total: i32, width: i32, elapsed_ms: i32,
     if label == "":
         return format_progress(progress, total, width, elapsed_ms)
     return label + ": " + format_progress(progress, total, width, elapsed_ms)
+
+fn remaining_count(progress: i32, total: i32) -> i32:
+    if total <= 0:
+        return 0
+    if progress <= 0:
+        return total
+    if progress >= total:
+        return 0
+    return total - progress
+
+fn progress_ratio(progress: i32, total: i32) -> f64:
+    if total <= 0:
+        return 0.0
+    if progress <= 0:
+        return 0.0
+    if progress >= total:
+        return 1.0
+    return f64(progress) / f64(total)
+
+// eta_seconds gives the remaining seconds, or -1 when it cannot estimate.
+fn eta_seconds(progress: i32, total: i32, elapsed_ms: i32) -> i32:
+    if progress <= 0 || total <= 0 || elapsed_ms <= 0:
+        return -1
+    if progress >= total:
+        return 0
+    rem = i64(total - progress) * i64(elapsed_ms) / i64(progress) / i64(1000)
+    return i32(rem)
+
+fn rate_value(done: i32, elapsed_ms: i32) -> f64:
+    if elapsed_ms <= 0:
+        elapsed_ms = 1
+    return f64(done) * 1000.0 / f64(elapsed_ms)
+
+fn clock_hms(seconds: i32) -> str:
+    if seconds < 0:
+        seconds = 0
+    h = seconds / 3600
+    m = (seconds % 3600) / 60
+    s = seconds % 60
+    return pad_start(str(h), 2, "0") + ":" + pad_start(str(m), 2, "0") + ":" + pad_start(str(s), 2, "0")
+
+fn format_count(progress: i32, total: i32) -> str:
+    return str(progress) + "/" + str(total)

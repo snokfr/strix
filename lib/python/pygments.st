@@ -60,3 +60,43 @@ fn token_kind(word: str) -> str:
     if is_digit_char(c):
         return "number"
     return "other"
+
+fn is_comment(word: str) -> bool:
+    return starts_with(word, "//")
+
+fn is_string_literal(word: str) -> bool:
+    if len(word) < 2:
+        return false
+    a = ord(char_at(word, 0))
+    b = ord(char_at(word, len(word) - 1))
+    return (a == 34 && b == 34) || (a == 39 && b == 39)
+
+fn is_operator_char(c: str) -> bool:
+    return len(c) == 1 && contains("+-*/%=<>!&|^~", c)
+
+fn is_whitespace(word: str) -> bool:
+    if len(word) == 0:
+        return false
+    for i in 0..len(word):
+        c = char_at(word, i)
+        if c != " " && c != "\t" && c != "\n" && c != "\r":
+            return false
+    return true
+
+fn classify_line(line: str) -> str:
+    t = trim_start(line)
+    if t == "":
+        return "blank"
+    if starts_with(t, "//"):
+        return "comment"
+    if starts_with(t, "use "):
+        return "import"
+    if starts_with(t, "fn "):
+        return "function"
+    if starts_with(t, "for ") || starts_with(t, "while "):
+        return "loop"
+    if starts_with(t, "if ") || starts_with(t, "elif ") || starts_with(t, "else"):
+        return "branch"
+    if starts_with(t, "return"):
+        return "return"
+    return "code"

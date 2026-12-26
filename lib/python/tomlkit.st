@@ -134,3 +134,80 @@ fn list_sections(toml: str) -> str:
                     out += ","
                 out += sec
     return out
+
+fn get_float(toml: str, section: str, key: str) -> f64:
+    if !has_key(toml, section, key):
+        return 0.0
+    v = get_raw(toml, section, key)
+    clean = ""
+    for i in 0..len(v):
+        c = char_at(v, i)
+        if c != "_":
+            clean += c
+    return parse_float(trim(clean))
+
+fn list_keys(toml: str, section: str) -> str:
+    want_sec = trim(section)
+    current = ""
+    out = ""
+    start = 0
+    for i in 0..=len(toml):
+        at_end = i == len(toml)
+        if at_end || char_at(toml, i) == "\n":
+            line = strip_comment(substr(toml, start, i - start))
+            start = i + 1
+            if line == "":
+                continue
+            sec = section_name(line)
+            if sec != "":
+                current = sec
+                continue
+            k = key_of(line)
+            if current == want_sec && k != "":
+                if out != "":
+                    out += ","
+                out += k
+    return out
+
+fn key_count(toml: str, section: str) -> i32:
+    ks = list_keys(toml, section)
+    if trim(ks) == "":
+        return 0
+    return split_count(ks, ",")
+
+fn section_has(toml: str, section: str) -> bool:
+    want = trim(section)
+    if want == "":
+        return true
+    secs = list_sections(toml)
+    if trim(secs) == "":
+        return false
+    for i in 0..split_count(secs, ","):
+        if trim(split_get(secs, ",", i)) == want:
+            return true
+    return false
+
+fn format_string(value: str) -> str:
+    bs = chr(92)
+    dq = chr(34)
+    out = dq
+    for i in 0..len(value):
+        c = char_at(value, i)
+        if c == bs:
+            out = out + bs + bs
+        elif c == dq:
+            out = out + bs + dq
+        elif c == "\n":
+            out = out + bs + "n"
+        elif c == "\t":
+            out = out + bs + "t"
+        elif c == "\r":
+            out = out + bs + "r"
+        else:
+            out = out + c
+    return out + dq
+
+fn format_bool(value: bool) -> str:
+    if value:
+        return "true"
+    return "false"

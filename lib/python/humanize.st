@@ -97,3 +97,101 @@ fn truncate_words(s: str, count: i32) -> str:
 
 fn oxford_comma(a: str, b: str, c: str) -> str:
     return a + ", " + b + ", and " + c
+
+fn intcomma64(n: i64) -> str:
+    neg = n < 0
+    v = n
+    if neg:
+        v = -v
+    digits = str(v)
+    out = ""
+    count = 0
+    for i in 0..len(digits):
+        c = char_at(digits, len(digits) - 1 - i)
+        if count > 0 && count % 3 == 0:
+            out = "," + out
+        out = c + out
+        count += 1
+    if neg:
+        out = "-" + out
+    return out
+
+fn intword64(n: i64) -> str:
+    if n < 0:
+        return "minus " + intword64(-n)
+    if n < i64(1000):
+        return str(n)
+    unit = i64(1000)
+    name = "thousand"
+    if n >= i64(1000000000000):
+        unit = i64(1000000000000)
+        name = "trillion"
+    elif n >= i64(1000000000):
+        unit = i64(1000000000)
+        name = "billion"
+    elif n >= i64(1000000):
+        unit = i64(1000000)
+        name = "million"
+    x10 = n / (unit / i64(10))
+    whole = x10 / i64(10)
+    frac = x10 % i64(10)
+    if frac == 0:
+        return str(whole) + " " + name
+    return str(whole) + "." + str(frac) + " " + name
+
+fn apnumber(n: i32) -> str:
+    if n >= 1 && n <= 9:
+        return split_get("one two three four five six seven eight nine", " ", n - 1)
+    return str(n)
+
+fn ordinal_suffix(n: i32) -> str:
+    m = n % 100
+    if m < 0:
+        m = -m
+    if m >= 11 && m <= 13:
+        return "th"
+    last = m % 10
+    if last == 1:
+        return "st"
+    if last == 2:
+        return "nd"
+    if last == 3:
+        return "rd"
+    return "th"
+
+fn truncate_chars(s: str, count: i32) -> str:
+    if count <= 0:
+        return ""
+    if len(s) <= count:
+        return s
+    return substr(s, 0, count) + "..."
+
+fn _h_nonempty_count(list_csv: str) -> i32:
+    n = split_count(list_csv, ",")
+    count = 0
+    for i in 0..n:
+        if trim(split_get(list_csv, ",", i)) != "":
+            count += 1
+    return count
+
+fn join_and(list_csv: str) -> str:
+    if trim(list_csv) == "":
+        return ""
+    total = _h_nonempty_count(list_csv)
+    if total == 0:
+        return ""
+    n = split_count(list_csv, ",")
+    out = ""
+    seen = 0
+    for i in 0..n:
+        piece = trim(split_get(list_csv, ",", i))
+        if piece == "":
+            continue
+        seen += 1
+        if seen == 1:
+            out = piece
+        elif seen == total:
+            out = out + " and " + piece
+        else:
+            out = out + ", " + piece
+    return out

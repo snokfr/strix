@@ -60,3 +60,101 @@ fn sign_text(x: f64) -> str:
     if x < 0.0:
         return "-"
     return "0"
+
+fn _base_digits(v: i64, base: i32) -> str:
+    digits = "0123456789ABCDEF"
+    if v == 0:
+        return "0"
+    out = ""
+    n = v
+    while n > 0:
+        out = char_at(digits, i32(n % i64(base))) + out
+        n = n / i64(base)
+    return out
+
+fn pad_zeros(n: i32, width: i32) -> str:
+    neg = n < 0
+    v = i64(n)
+    if v < 0:
+        v = -v
+    s = str(v)
+    if neg:
+        s = "-" + s
+    while len(s) < width:
+        if neg:
+            s = "-" + "0" + substr(s, 1, len(s) - 1)
+        else:
+            s = "0" + s
+    return s
+
+fn pad_spaces_left(s: str, width: i32) -> str:
+    if len(s) >= width:
+        return s
+    return repeat(" ", width - len(s)) + s
+
+fn pad_spaces_right(s: str, width: i32) -> str:
+    if len(s) >= width:
+        return s
+    return s + repeat(" ", width - len(s))
+
+fn center_in_width(s: str, width: i32) -> str:
+    extra = width - len(s)
+    if extra <= 0:
+        return s
+    left = extra / 2
+    return repeat(" ", left) + s + repeat(" ", extra - left)
+
+fn hex_text(n: i32) -> str:
+    v = i64(n)
+    if v < 0:
+        return "-" + _base_digits(-v, 16)
+    return _base_digits(v, 16)
+
+fn oct_text(n: i32) -> str:
+    v = i64(n)
+    if v < 0:
+        return "-" + _base_digits(-v, 8)
+    return _base_digits(v, 8)
+
+fn binary_text(n: i32) -> str:
+    v = i64(n)
+    if v < 0:
+        return "-" + _base_digits(-v, 2)
+    return _base_digits(v, 2)
+
+fn thousands_text(n: i64) -> str:
+    if n == 0:
+        return "0"
+    neg = n < 0
+    v = n
+    if v < 0:
+        v = -v
+    out = ""
+    while v >= i64(1000):
+        part = i32(v % i64(1000))
+        ps = str(part)
+        while len(ps) < 3:
+            ps = "0" + ps
+        if len(out) > 0:
+            out = ps + "," + out
+        else:
+            out = ps
+        v = v / i64(1000)
+    top = str(v)
+    if len(out) > 0:
+        out = top + "," + out
+    else:
+        out = top
+    if neg:
+        return "-" + out
+    return out
+
+fn trim_zeros(x: f64) -> str:
+    out = fixed_digits(x, 6)
+    while ends_with(out, "0"):
+        out = substr(out, 0, len(out) - 1)
+    if ends_with(out, "."):
+        out = substr(out, 0, len(out) - 1)
+    if out == "-0":
+        return "0"
+    return out

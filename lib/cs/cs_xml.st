@@ -34,3 +34,46 @@ fn xml_self_closing(tag: str, attr: str) -> str:
 
 fn is_xml_decl(s: str) -> bool:
     return starts_with(trim(s), "<?xml")
+
+fn xml_unescape(s: str) -> str:
+    t = s
+    t = replace(t, "&lt;", "<")
+    t = replace(t, "&gt;", ">")
+    t = replace(t, "&quot;", chr(34))
+    t = replace(t, "&apos;", "'")
+    t = replace(t, "&amp;", "&")
+    return t
+
+fn xml_open(tag: str, attr: str) -> str:
+    if len(attr) == 0:
+        return "<" + tag + ">"
+    return "<" + tag + " " + attr + ">"
+
+fn xml_close(tag: str) -> str:
+    return "</" + tag + ">"
+
+fn xml_cdata(text: str) -> str:
+    safe = replace(text, "]]>", "]]]]><![CDATA[>")
+    return "<![CDATA[" + safe + "]]>"
+
+fn xml_comment(text: str) -> str:
+    return "<!--" + text + "-->"
+
+fn tag_name(s: str) -> str:
+    t = trim(s)
+    if len(t) < 2 || char_at(t, 0) != "<":
+        return ""
+    if char_at(t, 1) == "/" || char_at(t, 1) == "?" || char_at(t, 1) == "!":
+        return ""
+    start = 1
+    i = 1
+    while i < len(t):
+        c = char_at(t, i)
+        if c == " " || c == "\t" || c == "\n" || c == ">" || c == "/":
+            if i > start:
+                return substr(t, start, i - start)
+            return ""
+        i += 1
+    if len(t) > start:
+        return substr(t, start, len(t) - start)
+    return ""

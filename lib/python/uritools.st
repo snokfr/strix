@@ -122,3 +122,71 @@ fn query_param(uri: str, key: str) -> str:
 
 fn is_absolute(uri: str) -> bool:
     return scheme(uri) != ""
+
+fn path_segments(uri: str) -> i32:
+    p = path(uri)
+    if p == "" || p == "/":
+        return 0
+    count = 0
+    start = 0
+    for i in 0..=len(p):
+        at_end = i == len(p)
+        if at_end || char_at(p, i) == "/":
+            if i > start:
+                count += 1
+            start = i + 1
+    return count
+
+fn is_https(uri: str) -> bool:
+    return scheme(uri) == "https"
+
+fn default_port(uri: str) -> i32:
+    p = port(uri)
+    if p > 0:
+        return p
+    s = scheme(uri)
+    if s == "http":
+        return 80
+    if s == "https":
+        return 443
+    if s == "ftp":
+        return 21
+    if s == "ssh":
+        return 22
+    return 0
+
+fn fragment(uri: str) -> str:
+    at = index_of(uri, "#")
+    if at < 0:
+        return ""
+    return substr(uri, at + 1, len(uri) - at - 1)
+
+fn without_fragment(uri: str) -> str:
+    at = index_of(uri, "#")
+    if at < 0:
+        return uri
+    return substr(uri, 0, at)
+
+fn host_without_www(uri: str) -> str:
+    h = host(uri)
+    if starts_with(h, "www."):
+        return substr(h, 4, len(h) - 4)
+    return h
+
+fn is_localhost(uri: str) -> bool:
+    h = host(uri)
+    return h == "localhost" || h == "127.0.0.1" || h == "::1"
+
+fn add_query_param(uri: str, key: str, value: str) -> str:
+    if key == "":
+        return uri
+    frag = ""
+    base = uri
+    at = index_of(base, "#")
+    if at >= 0:
+        frag = substr(base, at, len(base) - at)
+        base = substr(base, 0, at)
+    sep = "?"
+    if contains(base, "?"):
+        sep = "&"
+    return base + sep + key + "=" + value + frag

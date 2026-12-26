@@ -17,5 +17,23 @@ fn blue(text: str) -> str:
 fn bold(text: str) -> str:
     return paint(text, 1)
 
+fn yellow(text: str) -> str:
+    return paint(text, 33)
+
+fn magenta(text: str) -> str:
+    return paint(text, 35)
+
+fn cyan(text: str) -> str:
+    return paint(text, 36)
+
+fn white(text: str) -> str:
+    return paint(text, 37)
+
+fn dim(text: str) -> str:
+    return paint(text, 2)
+
+fn underline(text: str) -> str:
+    return paint(text, 4)
+
 fn reset() -> str:
     return chr(27) + "[0m"

@@ -80,3 +80,72 @@ fn common_ancestor(a: str, b: str) -> str:
     if last == 0:
         return "/"
     return substr(pa, 0, last)
+
+fn segment_count(path: str) -> i32:
+    p = normalize(path)
+    if p == "" || p == "/":
+        return 0
+    count = 0
+    start = 0
+    for i in 0..=len(p):
+        at_end = i == len(p)
+        if at_end || char_at(p, i) == "/":
+            if i > start:
+                count += 1
+            start = i + 1
+    return count
+
+fn stem(path: str) -> str:
+    name = node_name(path)
+    dot = len(name) - 1 - index_of(reverse(name), ".")
+    if dot <= 0:
+        return name
+    return substr(name, 0, dot)
+
+fn extension(path: str) -> str:
+    name = node_name(path)
+    dot = len(name) - 1 - index_of(reverse(name), ".")
+    if dot <= 0 || dot >= len(name) - 1:
+        return ""
+    return substr(name, dot + 1, len(name) - dot - 1)
+
+fn without_extension(path: str) -> str:
+    p = normalize(path)
+    name = node_name(p)
+    dot = len(name) - 1 - index_of(reverse(name), ".")
+    if dot <= 0:
+        return p
+    if p == name:
+        return substr(name, 0, dot)
+    return substr(p, 0, len(p) - (len(name) - dot))
+
+fn relative_to(base: str, path: str) -> str:
+    bb = normalize(base)
+    pp = normalize(path)
+    if bb == pp:
+        return ""
+    if !is_ancestor(bb, pp):
+        return ""
+    if bb == "/":
+        return substr(pp, 1, len(pp) - 1)
+    return substr(pp, len(bb) + 1, len(pp) - len(bb) - 1)
+
+fn ancestors(path: str) -> str:
+    p = normalize(path)
+    out = ""
+    for i in 0..len(p):
+        if char_at(p, i) == "/" && i > 0:
+            if len(out) > 0:
+                out = out + ","
+            out = out + substr(p, 0, i)
+    return out
+
+fn rename_node(path: str, name: str) -> str:
+    if trim(name) == "":
+        return normalize(path)
+    if normalize(path) == "/":
+        return join_path("/", name)
+    par = parent_path(path)
+    if par == "":
+        return trim(name)
+    return join_path(par, name)

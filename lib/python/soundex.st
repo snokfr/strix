@@ -72,3 +72,41 @@ fn is_soundex_code(code: str) -> bool:
         if c < "0" || c > "9":
             return false
     return true
+
+fn soundex_prefix(name: str, width: i32) -> str:
+    if width <= 0:
+        return ""
+    if width > 4:
+        width = 4
+    code = soundex_code(name)
+    if code == "":
+        return ""
+    return substr(code, 0, width)
+
+fn soundex_digits(name: str) -> str:
+    code = soundex_code(name)
+    if code == "":
+        return ""
+    return substr(code, 1, len(code) - 1)
+
+fn soundex_similarity(a: str, b: str) -> i32:
+    ca = soundex_code(a)
+    cb = soundex_code(b)
+    if ca == "" || cb == "":
+        return 0
+    n = 0
+    for i in 0..4:
+        if char_at(ca, i) == char_at(cb, i):
+            n += 1
+    return n
+
+fn same_soundex_short(a: str, b: str) -> bool:
+    ca = soundex_short(a)
+    cb = soundex_short(b)
+    return len(ca) > 0 && ca == cb
+
+fn soundex_letter(name: str) -> str:
+    code = soundex_code(name)
+    if code == "":
+        return ""
+    return substr(code, 0, 1)

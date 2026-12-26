@@ -158,3 +158,99 @@ fn number_words_cmp(a: str, b: str) -> i32:
     if va > vb:
         return 1
     return 0
+
+fn _word_small(n: i32) -> str:
+    return split_get("zero,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,thirteen,fourteen,fifteen,sixteen,seventeen,eighteen,nineteen", ",", n)
+
+fn _word_tens(n: i32) -> str:
+    return split_get("_,_,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety", ",", n)
+
+fn _words_under_100(n: i32) -> str:
+    if n < 20:
+        return _word_small(n)
+    t = _word_tens(n / 10)
+    if n % 10 == 0:
+        return t
+    return t + "-" + _word_small(n % 10)
+
+fn _words_under_1000(n: i32) -> str:
+    if n < 100:
+        return _words_under_100(n)
+    head = _word_small(n / 100) + " hundred"
+    if n % 100 == 0:
+        return head
+    return head + " " + _words_under_100(n % 100)
+
+fn number_to_word(n: i32) -> str:
+    v = i64(n)
+    prefix = ""
+    if v < 0:
+        prefix = "minus "
+        v = -v
+    if v == 0:
+        return "zero"
+    out = ""
+    billions = i32(v / i64(1000000000))
+    v = v % i64(1000000000)
+    if billions > 0:
+        out = _words_under_1000(billions) + " billion"
+    millions = i32(v / i64(1000000))
+    v = v % i64(1000000)
+    if millions > 0:
+        if len(out) > 0:
+            out += " "
+        out += _words_under_1000(millions) + " million"
+    thousands = i32(v / i64(1000))
+    v = v % i64(1000)
+    if thousands > 0:
+        if len(out) > 0:
+            out += " "
+        out += _words_under_1000(thousands) + " thousand"
+    rest = i32(v)
+    if rest > 0:
+        if len(out) > 0:
+            out += " "
+        out += _words_under_1000(rest)
+    return prefix + out
+
+fn word_is_even(s: str) -> bool:
+    if !is_number_word(s):
+        return false
+    return word_to_number(s) % 2 == 0
+
+fn word_is_odd(s: str) -> bool:
+    if !is_number_word(s):
+        return false
+    return word_to_number(s) % 2 != 0
+
+fn word_abs(s: str) -> i32:
+    if !is_number_word(s):
+        return -1
+    n = word_to_number(s)
+    if n < 0:
+        return -n
+    return n
+
+fn word_clamp(s: str, low: i32, high: i32) -> i32:
+    if low > high:
+        return low
+    if !is_number_word(s):
+        return low
+    n = word_to_number(s)
+    if n < low:
+        return low
+    if n > high:
+        return high
+    return n
+
+fn word_average(a: str, b: str) -> i32:
+    if !is_number_word(a) || !is_number_word(b):
+        return -1
+    return i32((i64(word_to_number(a)) + i64(word_to_number(b))) / i64(2))
+
+fn word_parity(s: str) -> str:
+    if !is_number_word(s):
+        return ""
+    if word_to_number(s) % 2 == 0:
+        return "even"
+    return "odd"

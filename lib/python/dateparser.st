@@ -177,3 +177,77 @@ fn days_between(a: str, b: str) -> i64:
     if ia == "" || ib == "":
         return 0
     return date_serial(ib) - date_serial(ia)
+
+fn is_valid_iso(s: str) -> bool:
+    t = trim(s)
+    if len(t) != 10:
+        return false
+    if char_at(t, 4) != "-" || char_at(t, 7) != "-":
+        return false
+    y = parse_int(substr(t, 0, 4))
+    m = parse_int(substr(t, 5, 2))
+    d = parse_int(substr(t, 8, 2))
+    return make_iso(y, m, d) == t
+
+fn day_of_year(iso: str) -> i32:
+    if !is_valid_iso(iso):
+        return 0
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    d = parse_int(substr(iso, 8, 2))
+    total = 0
+    for mm in 1..m:
+        total += days_in_month(y, mm)
+    return total + d
+
+fn weekday_iso(iso: str) -> i32:
+    if !is_valid_iso(iso):
+        return -1
+    w = i32((date_serial(iso) + i64(4)) % i64(7))
+    if w < 0:
+        w += 7
+    return w
+
+fn add_days_iso(iso: str, days: i32) -> str:
+    if !is_valid_iso(iso):
+        return ""
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    d = parse_int(substr(iso, 8, 2))
+    n = days
+    while n > 0:
+        d += 1
+        if d > days_in_month(y, m):
+            d = 1
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+        n -= 1
+    while n < 0:
+        d -= 1
+        if d < 1:
+            m -= 1
+            if m < 1:
+                m = 12
+                y -= 1
+            d = days_in_month(y, m)
+        n += 1
+    return make_iso(y, m, d)
+
+fn next_day(iso: str) -> str:
+    return add_days_iso(iso, 1)
+
+fn previous_day(iso: str) -> str:
+    return add_days_iso(iso, -1)
+
+fn quarter_of(iso: str) -> i32:
+    if !is_valid_iso(iso):
+        return 0
+    m = parse_int(substr(iso, 5, 2))
+    return (m - 1) / 3 + 1
+
+fn format_numeric(iso: str, sep: str) -> str:
+    if !is_valid_iso(iso):
+        return ""
+    return replace(iso, "-", sep)

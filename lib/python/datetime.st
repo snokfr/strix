@@ -109,3 +109,73 @@ fn weekday_name(date: str) -> str:
     if w == 5:
         return "Friday"
     return "Saturday"
+
+fn month_name(month: i32) -> str:
+    if month < 1 || month > 12:
+        return ""
+    return split_get("January,February,March,April,May,June,July,August,September,October,November,December", ",", month - 1)
+
+fn month_days(year: i32, month: i32) -> i32:
+    if month < 1 || month > 12:
+        return 0
+    if month == 2:
+        if leap(year):
+            return 29
+        return 28
+    if month == 4 || month == 6 || month == 9 || month == 11:
+        return 30
+    return 31
+
+fn day_of_year(date: str) -> i32:
+    z = parse_date(date)
+    if z < 0:
+        return -1
+    y = parse_int(substr(date, 0, 4))
+    m = parse_int(substr(date, 5, 2))
+    d = parse_int(substr(date, 8, 2))
+    if d < 1 || d > month_days(y, m):
+        return -1
+    return i32(z - days_from_civil(y, 1, 1) + i64(1))
+
+fn days_in_year(year: i32) -> i32:
+    if leap(year):
+        return 366
+    return 365
+
+fn add_months(date: str, months: i32) -> str:
+    z = parse_date(date)
+    if z < 0:
+        return ""
+    y = parse_int(substr(date, 0, 4))
+    m = parse_int(substr(date, 5, 2))
+    d = parse_int(substr(date, 8, 2))
+    if d < 1 || d > month_days(y, m):
+        return ""
+    total: i64 = i64(y) * 12 + i64(m - 1) + i64(months)
+    ny: i64 = total / 12
+    rem: i64 = total % 12
+    if rem < 0:
+        rem += 12
+        ny -= 1
+    if ny < 1 || ny > 9999:
+        return ""
+    nm = i32(rem) + 1
+    maxd = month_days(i32(ny), nm)
+    if d > maxd:
+        d = maxd
+    return civil_from_days(days_from_civil(i32(ny), nm, d))
+
+fn weekday_number(date: str) -> i32:
+    z = parse_date(date)
+    if z < 0:
+        return -1
+    w = i32((z + i64(4)) % 7)
+    if w < 0:
+        w += 7
+    return w
+
+fn is_weekend(date: str) -> bool:
+    w = weekday_number(date)
+    if w < 0:
+        return false
+    return w == 0 || w == 6

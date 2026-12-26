@@ -114,3 +114,58 @@ fn nth_weekday(year: i32, month: i32, wanted: i32, n: i32) -> i32:
         return 0
     }
     return day
+
+fn days_in_year(year: i32) -> i32:
+    if is_leap_year(year):
+        return 366
+    return 365
+
+fn day_of_year(year: i32, month: i32, day: i32) -> i32:
+    if month < 1 || month > 12 || day < 1 || day > days_in_month(year, month):
+        return 0
+    total = 0
+    for m in 1..month:
+        total += days_in_month(year, m)
+    return total + day
+
+fn days_remaining(year: i32, month: i32, day: i32) -> i32:
+    doy = day_of_year(year, month, day)
+    if doy == 0:
+        return 0
+    return days_in_year(year) - doy
+
+fn is_weekend(year: i32, month: i32, day: i32) -> bool:
+    w = weekday(year, month, day)
+    if w < 0:
+        return false
+    return w == 0 || w == 6
+
+fn easter_text(year: i32) -> str:
+    return str(year) + "-" + pad_start(str(easter_month(year)), 2, "0") + "-" + pad_start(str(easter_day(year)), 2, "0")
+
+fn month_name(month: i32) -> str:
+    if month == 1:
+        return "January"
+    if month == 2:
+        return "February"
+    if month == 3:
+        return "March"
+    if month == 4:
+        return "April"
+    if month == 5:
+        return "May"
+    if month == 6:
+        return "June"
+    if month == 7:
+        return "July"
+    if month == 8:
+        return "August"
+    if month == 9:
+        return "September"
+    if month == 10:
+        return "October"
+    if month == 11:
+        return "November"
+    if month == 12:
+        return "December"
+    return ""

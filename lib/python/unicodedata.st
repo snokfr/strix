@@ -101,3 +101,44 @@ fn fold_ascii(s: str) -> str:
         else:
             out = out + c
     return out
+
+fn is_digit_char(ch: str) -> bool:
+    if len(ch) != 1:
+        return false
+    o = ord(ch)
+    return o >= 48 && o <= 57
+
+fn is_space_char(ch: str) -> bool:
+    if len(ch) != 1:
+        return false
+    o = ord(ch)
+    return o == 32 || o == 9 || o == 10 || o == 13
+
+fn is_punctuation_char(ch: str) -> bool:
+    if len(ch) != 1:
+        return false
+    return category(ch) == "Po"
+
+fn is_control_char(ch: str) -> bool:
+    if len(ch) != 1:
+        return false
+    o = ord(ch)
+    return o < 32 || o == 127
+
+fn category_name(ch: str) -> str:
+    c = category(ch)
+    if c == "Lu":
+        return "uppercase letter"
+    if c == "Ll":
+        return "lowercase letter"
+    if c == "Nd":
+        return "decimal digit"
+    if c == "Zs":
+        return "space separator"
+    if c == "Cc":
+        return "control"
+    if c == "Po":
+        return "punctuation"
+    if c == "":
+        return ""
+    return "symbol"

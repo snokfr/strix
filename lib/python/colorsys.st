@@ -90,3 +90,66 @@ fn hsv_blue(h: f64, s: f64, v: f64) -> f64:
     if i == 4:
         return v
     return q
+
+fn rgb_to_value(r: f64, g: f64, b: f64) -> f64:
+    return max(r, max(g, b))
+
+fn hue_distance(h1: f64, h2: f64) -> f64:
+    a = h1 - floor(h1)
+    b = h2 - floor(h2)
+    d = a - b
+    if d < 0.0:
+        d = -d
+    if d > 0.5:
+        d = 1.0 - d
+    return d
+
+fn complement_hue(h: f64) -> f64:
+    f = h - floor(h)
+    r = f + 0.5
+    return r - floor(r)
+
+fn _hex_byte(n: i32) -> str:
+    digits = "0123456789abcdef"
+    v = n
+    if v < 0:
+        v = 0
+    if v > 255:
+        v = 255
+    return char_at(digits, (v >> 4) & 15) + char_at(digits, v & 15)
+
+fn _hex_nibble(c: str) -> i32:
+    o = ord(lower(c))
+    if o >= 48 && o <= 57:
+        return o - 48
+    if o >= 97 && o <= 102:
+        return o - 87
+    return -1
+
+fn rgb_hex(r: i32, g: i32, b: i32) -> str:
+    return "#" + _hex_byte(r) + _hex_byte(g) + _hex_byte(b)
+
+fn hex_to_rgb(hex: str, channel: str) -> i32:
+    t = trim(hex)
+    if starts_with(t, "#"):
+        t = substr(t, 1, len(t) - 1)
+    if len(t) != 6:
+        return -1
+    ch = lower(trim(channel))
+    off = -1
+    if ch == "r":
+        off = 0
+    elif ch == "g":
+        off = 2
+    elif ch == "b":
+        off = 4
+    if off < 0:
+        return -1
+    hi = _hex_nibble(char_at(t, off))
+    lo = _hex_nibble(char_at(t, off + 1))
+    if hi < 0 || lo < 0:
+        return -1
+    return hi * 16 + lo
+
+fn grey_value(r: f64, g: f64, b: f64) -> f64:
+    return 0.299 * r + 0.587 * g + 0.114 * b

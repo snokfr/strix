@@ -80,3 +80,30 @@ fn to_title(s: str) -> str:
         else:
             out += c
     return out
+
+fn to_train(s: str) -> str:
+    return replace(to_title(s), " ", "-")
+
+fn to_constant(s: str) -> str:
+    return upper(to_snake(s))
+
+fn to_dot(s: str) -> str:
+    return replace(to_snake(s), "_", ".")
+
+fn starts_upper(s: str) -> bool:
+    if len(s) == 0:
+        return false
+    return is_upper_c(char_at(s, 0))
+
+fn initials(s: str) -> str:
+    t = trim(s)
+    out = ""
+    start = true
+    for i in 0..len(t):
+        c = char_at(t, i)
+        if is_sep_c(c):
+            start = true
+        elif start:
+            out = out + upper(c)
+            start = false
+    return out

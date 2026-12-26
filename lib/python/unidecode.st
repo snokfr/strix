@@ -76,3 +76,53 @@ fn ascii_length(text: str) -> i32:
         if ord(char_at(text, i)) < 128:
             count += 1
     return count
+
+fn normalize_text(text: str) -> str:
+    return lower(to_ascii(text))
+
+fn has_non_ascii(text: str) -> bool:
+    return !is_ascii(text)
+
+fn count_non_ascii(text: str) -> i32:
+    count = 0
+    for i in 0..len(text):
+        if ord(char_at(text, i)) >= 128:
+            count += 1
+    return count
+
+fn ascii_ratio(text: str) -> f64:
+    if len(text) == 0:
+        return 1.0
+    return f64(ascii_length(text)) / f64(len(text))
+
+fn strip_non_ascii(text: str) -> str:
+    out = ""
+    for i in 0..len(text):
+        c = char_at(text, i)
+        if ord(c) < 128:
+            out = out + c
+    return out
+
+fn ascii_truncate(text: str, max_len: i32) -> str:
+    if max_len <= 0:
+        return ""
+    a = to_ascii(text)
+    if len(a) <= max_len:
+        return a
+    return substr(a, 0, max_len)
+
+fn slug_ascii(text: str) -> str:
+    s = lower(to_ascii(text))
+    out = ""
+    pending = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        ok = (c >= "a" && c <= "z") || (c >= "0" && c <= "9")
+        if ok:
+            if pending && out != "":
+                out = out + "-"
+            out = out + c
+            pending = false
+        else:
+            pending = true
+    return out

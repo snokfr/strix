@@ -84,3 +84,101 @@ fn error_report(errors: str) -> str:
     if n == 1:
         return "1 error: " + first
     return str(n) + " errors: " + first
+
+fn _hex_val(c: str) -> i32:
+    if c >= "0" && c <= "9":
+        return ord(c) - 48
+    u = lower(c)
+    if u >= "a" && u <= "f":
+        return ord(u) - 87
+    return -1
+
+fn is_empty_text(s: str) -> bool:
+    return len(trim(s)) == 0
+
+fn is_email_text(s: str) -> bool:
+    t = trim(s)
+    if len(t) == 0 || t != s:
+        return false
+    ats = 0
+    at = -1
+    for i in 0..len(t):
+        c = char_at(t, i)
+        if c == " " || c == "\t" || c == "\n" || c == "\r":
+            return false
+        if c == "@":
+            ats += 1
+            at = i
+    if ats != 1 || at <= 0 || at >= len(t) - 1:
+        return false
+    domain = substr(t, at + 1, len(t) - at - 1)
+    dot = index_of(domain, ".")
+    if dot <= 0 || dot >= len(domain) - 1:
+        return false
+    if contains(domain, ".."):
+        return false
+    return true
+
+fn is_url_text(s: str) -> bool:
+    t = lower(trim(s))
+    rest = ""
+    if starts_with(t, "http://"):
+        rest = substr(t, 7, len(t) - 7)
+    elif starts_with(t, "https://"):
+        rest = substr(t, 8, len(t) - 8)
+    else:
+        return false
+    if rest == "" || contains(rest, " "):
+        return false
+    return contains(rest, ".")
+
+fn is_hex_text(s: str) -> bool:
+    t = trim(s)
+    if starts_with(t, "0x") || starts_with(t, "0X"):
+        t = substr(t, 2, len(t) - 2)
+    if len(t) == 0:
+        return false
+    for i in 0..len(t):
+        if _hex_val(char_at(t, i)) < 0:
+            return false
+    return true
+
+fn is_uuid_text(s: str) -> bool:
+    t = trim(s)
+    if len(t) != 36:
+        return false
+    for i in 0..36:
+        c = char_at(t, i)
+        if i == 8 || i == 13 || i == 18 || i == 23:
+            if c != "-":
+                return false
+        elif _hex_val(c) < 0:
+            return false
+    return true
+
+fn is_in_range_text(s: str, lo: f64, hi: f64) -> bool:
+    if !is_number_text(s):
+        return false
+    v = parse_float(trim(s))
+    return v >= lo && v <= hi
+
+fn is_slug_text(s: str) -> bool:
+    if len(s) == 0 || char_at(s, 0) == "-" || char_at(s, len(s) - 1) == "-":
+        return false
+    if contains(s, "--"):
+        return false
+    has_alnum = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if (c >= "a" && c <= "z") || (c >= "0" && c <= "9"):
+            has_alnum = true
+        elif c != "-":
+            return false
+    return has_alnum
+
+fn validate_choice(value: str, choices: str) -> str:
+    n = split_count(choices, ",")
+    for i in 0..n:
+        if trim(split_get(choices, ",", i)) == trim(value):
+            return "ok"
+    return "must be one of: " + trim(choices)

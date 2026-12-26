@@ -144,3 +144,72 @@ fn is_json_scalar(s: str) -> bool:
                 return false
         return !escaped
     return false
+
+fn is_boolean_text(s: str) -> bool:
+    t = trim(s)
+    return t == "true" || t == "false"
+
+fn is_null_text(s: str) -> bool:
+    return trim(s) == "null"
+
+fn is_string_text(s: str) -> bool:
+    t = trim(s)
+    n = len(t)
+    if n < 2:
+        return false
+    if char_at(t, 0) != "\"" || char_at(t, n - 1) != "\"":
+        return false
+    bs = chr(92)
+    escaped = false
+    for i in 1..n - 1:
+        c = char_at(t, i)
+        if escaped:
+            escaped = false
+        elif c == bs:
+            escaped = true
+        elif c == "\"":
+            return false
+    return !escaped
+
+fn is_integer_text(s: str) -> bool:
+    t = trim(s)
+    n = len(t)
+    if n == 0:
+        return false
+    i = 0
+    if char_at(t, 0) == "-":
+        i = 1
+    if i >= n:
+        return false
+    if char_at(t, i) == "0":
+        if i + 1 < n:
+            return false
+        return true
+    digits = 0
+    while i < n:
+        c = char_at(t, i)
+        if c < "0" || c > "9":
+            return false
+        digits += 1
+        i += 1
+    return digits > 0
+
+fn is_document(s: str) -> bool:
+    t = trim(s)
+    if t == "" || !braces_balanced(t):
+        return false
+    return looks_like_object(t) || looks_like_array(t) || is_json_scalar(t)
+
+fn type_of_scalar(s: str) -> str:
+    t = trim(s)
+    if is_string_text(t):
+        return "string"
+    if is_boolean_text(t):
+        return "boolean"
+    if is_null_text(t):
+        return "null"
+    if is_number_text(t):
+        if is_integer_text(t):
+            return "integer"
+        return "number"
+    return "unknown"

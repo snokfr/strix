@@ -59,3 +59,38 @@ fn pad_right(s: str, width: i32, ch: str) -> str:
     while len(out) < width:
         out = out + fill
     return out
+
+fn is_blank(s: str) -> bool:
+    return trim(s) == ""
+
+fn is_digit_text(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c < "0" || c > "9":
+            return false
+    return true
+
+fn is_alpha_text(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        ok = (c >= "a" && c <= "z") || (c >= "A" && c <= "Z")
+        if !ok:
+            return false
+    return true
+
+fn capitalize(s: str) -> str:
+    if s == "":
+        return ""
+    out = upper(char_at(s, 0))
+    for i in 1..len(s):
+        out = out + lower(char_at(s, i))
+    return out
+
+fn count_substr(s: str, sub: str) -> i32:
+    if sub == "":
+        return 0
+    return count(s, sub)

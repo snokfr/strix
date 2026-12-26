@@ -86,3 +86,50 @@ fn encoded_len(length: i32) -> i32:
         return 0
     lines = (length + 44) / 45
     return lines * 2 + 4 * ((length + 2) / 3)
+
+fn is_uuencoded(data: str) -> bool:
+    if len(data) == 0 || !contains(data, "\n"):
+        return false
+    o = ord(char_at(data, 0))
+    return o >= 33 && o <= 96
+
+fn line_count(data: str) -> i32:
+    if len(data) == 0:
+        return 0
+    count = 1
+    for i in 0..len(data):
+        if char_at(data, i) == "\n":
+            count += 1
+    if char_at(data, len(data) - 1) == "\n":
+        count -= 1
+    return count
+
+fn max_line_length(data: str) -> i32:
+    s = data + "\n"
+    best = 0
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            n = i - start
+            if n > best:
+                best = n
+            start = i + 1
+    return best
+
+fn encoded_line_count(length: i32) -> i32:
+    if length <= 0:
+        return 0
+    return (length + 44) / 45
+
+fn uu_length_char(line: str) -> i32:
+    if len(line) == 0:
+        return -1
+    v = ord(char_at(line, 0)) - 32
+    if v < 0 || v > 64:
+        return -1
+    if v == 64:
+        return 0
+    return v
+
+fn roundtrip_ok(data: str) -> bool:
+    return decode(encode(data)) == data

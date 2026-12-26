@@ -56,3 +56,66 @@ fn host_of(s: str) -> str:
     if slash >= 0:
         end = slash
     return substr(rest, 0, end)
+
+fn query_of(s: str) -> str:
+    q = index_of(s, "?")
+    if q < 0:
+        return ""
+    rest = substr(s, q + 1, len(s) - q - 1)
+    h = index_of(rest, "#")
+    if h >= 0:
+        rest = substr(rest, 0, h)
+    return rest
+
+fn fragment_of(s: str) -> str:
+    h = index_of(s, "#")
+    if h < 0:
+        return ""
+    return substr(s, h + 1, len(s) - h - 1)
+
+fn path_of(s: str) -> str:
+    start = 0
+    sep = index_of(s, "://")
+    if sep >= 0:
+        rest_start = sep + 3
+        slash = index_of(substr(s, rest_start, len(s) - rest_start), "/")
+        if slash < 0:
+            return ""
+        start = rest_start + slash
+    elif len(s) == 0 || char_at(s, 0) != "/":
+        return ""
+    end = len(s)
+    for i in start..len(s):
+        c = char_at(s, i)
+        if c == "?" || c == "#":
+            end = i
+            break
+    return substr(s, start, end - start)
+
+fn query_param(s: str, key: str) -> str:
+    q = query_of(s)
+    if q == "" || key == "":
+        return ""
+    start = 0
+    for i in 0..len(q) + 1:
+        if i == len(q) || char_at(q, i) == "&":
+            part = substr(q, start, i - start)
+            eq = index_of(part, "=")
+            if eq > 0 && substr(part, 0, eq) == key:
+                return substr(part, eq + 1, len(part) - eq - 1)
+            start = i + 1
+    return ""
+
+fn strip_query(s: str) -> str:
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "?" || c == "#":
+            return substr(s, 0, i)
+    return s
+
+fn same_host(a: str, b: str) -> bool:
+    if !is_absolute_uri(a) || !is_absolute_uri(b):
+        return false
+    ha = lower(host_of(a))
+    hb = lower(host_of(b))
+    return ha != "" && ha == hb

@@ -62,3 +62,60 @@ fn add_years(date: str, n: i32) -> str:
 
 fn is_leap_year(year: i32) -> bool:
     return datetime.leap(year)
+
+// month_name gives the full English month name, or "" when out of range.
+fn month_name(month: i32) -> str:
+    if month < 1 || month > 12:
+        return ""
+    names = "January,February,March,April,May,June,July,August,September,October,November,December"
+    return split_get(names, ",", month - 1)
+
+// month_abbr gives the three-letter English month abbreviation.
+fn month_abbr(month: i32) -> str:
+    if month < 1 || month > 12:
+        return ""
+    names = "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
+    return split_get(names, ",", month - 1)
+
+// weekday_of gives the English weekday name for a date, or "" on bad input.
+fn weekday_of(date: str) -> str:
+    return datetime.weekday_name(date)
+
+// is_weekend is true for Saturday and Sunday dates.
+fn is_weekend(date: str) -> bool:
+    w = datetime.weekday_name(date)
+    return w == "Saturday" || w == "Sunday"
+
+// days_apart gives the signed days from date a to date b.
+fn days_apart(a: str, b: str) -> i32:
+    return datetime.days_between(a, b)
+
+// add_months shifts a date by whole months and clamps the day to month end.
+fn add_months(date: str, n: i32) -> str:
+    z = datetime.parse_date(date)
+    if z < 0:
+        return ""
+    y = parse_int(substr(date, 0, 4))
+    m = parse_int(substr(date, 5, 2))
+    d = parse_int(substr(date, 8, 2))
+    total = i64(y) * 12 + i64(m - 1) + i64(n)
+    q = total / 12
+    r = total % 12
+    if r < 0:
+        r += 12
+        q -= 1
+    ny = i32(q)
+    nm = i32(r) + 1
+    last = days_in_month(ny, nm)
+    if d > last:
+        d = last
+    return datetime.civil_from_days(datetime.days_from_civil(ny, nm, d))
+
+// end_of_month gives the last calendar day of the date's month.
+fn end_of_month(date: str) -> str:
+    if datetime.parse_date(date) < 0:
+        return ""
+    y = parse_int(substr(date, 0, 4))
+    m = parse_int(substr(date, 5, 2))
+    last = days_in_month(y, m)
+    return datetime.civil_from_days(datetime.days_from_civil(y, m, last))

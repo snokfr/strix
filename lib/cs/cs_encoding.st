@@ -117,3 +117,53 @@ fn base64_decode(text: str) -> str:
             out = out + chr(triple & 255)
         i += 4
     return out
+
+fn is_valid_hex(hex: str) -> bool:
+    t = trim(hex)
+    if len(t) % 2 != 0:
+        return false
+    for i in 0..len(t):
+        if hex_value(char_at(t, i)) < 0:
+            return false
+    return true
+
+fn hex_upper(hex: str) -> str:
+    return upper(trim(hex))
+
+fn base64_url_encode(s: str) -> str:
+    e = replace(replace(base64_encode(s), "+", "-"), "/", "_")
+    n = len(e)
+    while n > 0 && char_at(e, n - 1) == "=":
+        n -= 1
+    return substr(e, 0, n)
+
+fn base64_url_decode(text: str) -> str:
+    a = replace(replace(trim(text), "-", "+"), "_", "/")
+    rem = len(a) % 4
+    if rem == 1:
+        return ""
+    if rem == 2:
+        a = a + "=="
+    elif rem == 3:
+        a = a + "="
+    return base64_decode(a)
+
+fn ascii_codes(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        if i > 0:
+            out += ","
+        out += str(ord(char_at(s, i)))
+    return out
+
+fn xor_bytes_hex(a: str, key: str) -> str:
+    if len(key) == 0:
+        return ""
+    out = ""
+    klen = len(key)
+    for i in 0..len(a):
+        b = ord(char_at(a, i))
+        k = ord(char_at(key, i % klen))
+        v = (b ^ k) & 255
+        out += hex_digit(v >> 4) + hex_digit(v & 15)
+    return out

@@ -77,3 +77,42 @@ fn touch_file(path: str) -> bool:
 
 fn file_bytes(path: str) -> i64:
     return file_size(path)
+
+fn is_file(path: str) -> bool:
+    return file_size(path) >= 0
+
+fn read_or_default(path: str, fallback: str) -> str:
+    if !file_exists(path) || file_size(path) < 0:
+        return fallback
+    return read_file(path)
+
+fn line_count(path: str) -> i32:
+    if file_size(path) < 0:
+        return -1
+    text = read_file(path)
+    if len(text) == 0:
+        return 0
+    count = 1
+    for i in 0..len(text):
+        if char_at(text, i) == "\n":
+            count += 1
+    if char_at(text, len(text) - 1) == "\n":
+        count -= 1
+    return count
+
+fn write_text(path: str, text: str) -> bool:
+    return write_file(path, text)
+
+fn append_text(path: str, text: str) -> bool:
+    return append_file(path, text)
+
+fn copy_into_folder(src: str, folder: str) -> bool:
+    base = pathlib.basename(src)
+    if base == "":
+        return false
+    return copy_file(src, path_join(folder, base))
+
+fn backup_file(path: str, suffix: str) -> bool:
+    if trim(suffix) == "":
+        suffix = ".bak"
+    return copy_file(path, path + suffix)

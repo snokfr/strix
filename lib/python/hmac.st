@@ -111,3 +111,54 @@ fn derive_key(password: str, salt: str, rounds: i32) -> i64:
 
 fn xor_tag(a: i64, b: i64) -> i64:
     return (a ^ b) & 4294967295
+
+fn constant_time_equal(a: str, b: str) -> bool:
+    if len(a) != len(b):
+        return false
+    diff = 0
+    for i in 0..len(a):
+        diff = diff | (ord(char_at(a, i)) ^ ord(char_at(b, i)))
+    return diff == 0
+
+fn normalize_tag(tag_hex: str) -> str:
+    return _compact_hex(tag_hex)
+
+fn is_valid_tag(tag_hex: str) -> bool:
+    t = _compact_hex(tag_hex)
+    if len(t) != 64:
+        return false
+    for i in 0..64:
+        c = char_at(t, i)
+        if !((c >= "0" && c <= "9") || (c >= "a" && c <= "f")):
+            return false
+    return true
+
+fn compare_tags(a: str, b: str) -> bool:
+    x = _compact_hex(a)
+    y = _compact_hex(b)
+    return constant_time_equal(x, y)
+
+fn hmac_sha256_prefix(key: str, msg: str, chars: i32) -> str:
+    if chars <= 0:
+        return ""
+    if chars > 64:
+        chars = 64
+    tag = hmac_sha256_hex(key, msg)
+    return substr(tag, 0, chars)
+
+fn xor_hex(a: str, b: str) -> str:
+    x = _compact_hex(a)
+    y = _compact_hex(b)
+    if len(x) == 0 || len(x) != len(y) || len(x) % 2 != 0:
+        return ""
+    digits = "0123456789abcdef"
+    for i in 0..len(x):
+        if index_of(digits, char_at(x, i)) < 0 || index_of(digits, char_at(y, i)) < 0:
+            return ""
+    out = ""
+    for i in 0..len(x) / 2:
+        out = out + _hex_pair(_hex_byte(x, i) ^ _hex_byte(y, i))
+    return out
+
+fn derive_key_hex(password: str, salt: str, rounds: i32) -> str:
+    return _hex8(derive_key(password, salt, rounds))

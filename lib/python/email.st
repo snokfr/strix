@@ -57,3 +57,49 @@ fn mailbox(name: str, address: str) -> str:
     if name == "":
         return address
     return name + " <" + address + ">"
+
+fn domain_parts(address: str) -> str:
+    d = domain_of(address)
+    if d == "":
+        return ""
+    out = ""
+    start = 0
+    for i in 0..=len(d):
+        if i == len(d) || char_at(d, i) == ".":
+            part = substr(d, start, i - start)
+            if part != "":
+                if out != "":
+                    out += ","
+                out += part
+            start = i + 1
+    return out
+
+fn tld_of(address: str) -> str:
+    d = lower(domain_of(address))
+    dot = -1
+    for i in 0..len(d):
+        if char_at(d, i) == ".":
+            dot = i
+    if dot < 0 || dot + 1 >= len(d):
+        return ""
+    return substr(d, dot + 1, len(d) - dot - 1)
+
+fn local_length(address: str) -> i32:
+    return len(local_of(address))
+
+fn domain_length(address: str) -> i32:
+    return len(domain_of(address))
+
+fn redact(address: str) -> str:
+    local = local_of(address)
+    d = domain_of(address)
+    if local == "" || d == "":
+        return ""
+    return char_at(local, 0) + "***@" + d
+
+fn same_domain(a: str, b: str) -> bool:
+    da = lower(domain_of(a))
+    db = lower(domain_of(b))
+    if da == "" || db == "":
+        return false
+    return da == db

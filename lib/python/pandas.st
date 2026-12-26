@@ -30,3 +30,33 @@ fn rank_value(value: f64, lo: f64, hi: f64) -> f64:
 fn is_na_marker(text: str) -> bool:
     t = lower(trim(text))
     return t == "" || t == "na" || t == "nan" || t == "null" || t == "none" || t == "-" || t == "n/a"
+
+fn z_score(value: f64, mean: f64, stdev: f64) -> f64:
+    if stdev <= 0.0:
+        return 0.0
+    return (value - mean) / stdev
+
+fn clamp_value(value: f64, lo: f64, hi: f64) -> f64:
+    if hi < lo:
+        return value
+    if value < lo:
+        return lo
+    if value > hi:
+        return hi
+    return value
+
+fn is_outlier(value: f64, lo: f64, hi: f64) -> bool:
+    return value < lo || value > hi
+
+fn annualized_return(start: f64, end: f64, periods: i32) -> f64:
+    if start <= 0.0 || periods <= 0 || end < 0.0:
+        return 0.0
+    return pow(end / start, 1.0 / f64(periods)) - 1.0
+
+fn coefficient_of_variation(mean: f64, stdev: f64) -> f64:
+    if mean == 0.0:
+        return 0.0
+    return stdev / abs(mean)
+
+fn net_change(start: f64, end: f64) -> f64:
+    return end - start

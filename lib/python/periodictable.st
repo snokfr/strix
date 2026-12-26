@@ -257,3 +257,26 @@ fn neutrons(z: i32) -> i32:
     if z == 82:
         return 126
     return 0
+
+fn is_known(z: i32) -> bool:
+    return symbol(z) != "?"
+
+fn symbol_valid(sym: str) -> bool:
+    return atomic_number(sym) > 0
+
+fn is_metal(z: i32) -> bool:
+    if z == 3 || z == 11 || z == 12 || z == 13:
+        return true
+    if z == 19 || z == 20 || z == 26 || z == 29 || z == 30:
+        return true
+    return z == 47 || z == 79 || z == 80 || z == 82
+
+fn mass_number(z: i32) -> i32:
+    if symbol(z) == "?":
+        return 0
+    return z + neutrons(z)
+
+fn neutron_ratio(z: i32) -> f64:
+    if z <= 0 || symbol(z) == "?":
+        return 0.0
+    return f64(neutrons(z)) / f64(z)

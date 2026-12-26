@@ -79,3 +79,81 @@ fn cyclomatic_complexity(src: str) -> i32:
 
 fn is_simple(src: str) -> bool:
     return cyclomatic_complexity(src) <= 10
+
+fn function_count(src: str) -> i32:
+    if len(src) == 0:
+        return 0
+    n = 0
+    start = 0
+    for i in 0..len(src) + 1:
+        if i == len(src) || char_at(src, i) == "\n":
+            if i == len(src) && start == len(src):
+                break
+            line = trim(substr(src, start, i - start))
+            if starts_with(line, "fn "):
+                n += 1
+            start = i + 1
+    return n
+
+fn comment_ratio(src: str) -> f64:
+    total = line_count(src)
+    if total <= 0:
+        return 0.0
+    return f64(comment_lines(src)) / f64(total)
+
+fn blank_ratio(src: str) -> f64:
+    total = line_count(src)
+    if total <= 0:
+        return 0.0
+    return f64(blank_lines(src)) / f64(total)
+
+fn longest_line(src: str) -> i32:
+    if len(src) == 0:
+        return 0
+    best = 0
+    cur = 0
+    for i in 0..len(src):
+        if char_at(src, i) == "\n":
+            if cur > best:
+                best = cur
+            cur = 0
+        else:
+            cur += 1
+    if cur > best:
+        best = cur
+    return best
+
+fn avg_line_length(src: str) -> f64:
+    total = line_count(src)
+    if total <= 0:
+        return 0.0
+    chars = 0
+    for i in 0..len(src):
+        c = char_at(src, i)
+        if c != "\n" && c != "\r":
+            chars += 1
+    return f64(chars) / f64(total)
+
+fn _is_word_char(c: str) -> bool:
+    if c == "":
+        return false
+    o = ord(c)
+    if o >= 48 && o <= 57:
+        return true
+    if o >= 65 && o <= 90:
+        return true
+    if o >= 97 && o <= 122:
+        return true
+    return o == 95
+
+fn word_count(src: str) -> i32:
+    n = 0
+    in_word = false
+    for i in 0..len(src):
+        if _is_word_char(char_at(src, i)):
+            if !in_word:
+                n += 1
+                in_word = true
+        else:
+            in_word = false
+    return n

@@ -42,6 +42,38 @@ fn add_num(a: i64, b: i64, c: i64, d: i64) -> i64:
 fn add_den(a: i64, b: i64, c: i64, d: i64) -> i64:
     return reduce_den(a * d + c * b, b * d)
 
+fn sub_num(a: i64, b: i64, c: i64, d: i64) -> i64:
+    return reduce_num(a * d - c * b, b * d)
+
+fn sub_den(a: i64, b: i64, c: i64, d: i64) -> i64:
+    return reduce_den(a * d - c * b, b * d)
+
+fn mul_num(a: i64, b: i64, c: i64, d: i64) -> i64:
+    return reduce_num(a * c, b * d)
+
+fn mul_den(a: i64, b: i64, c: i64, d: i64) -> i64:
+    return reduce_den(a * c, b * d)
+
+fn div_num(a: i64, b: i64, c: i64, d: i64) -> i64:
+    if c == 0:
+        return 0
+    return reduce_num(a * d, b * c)
+
+fn div_den(a: i64, b: i64, c: i64, d: i64) -> i64:
+    if c == 0:
+        return 0
+    return reduce_den(a * d, b * c)
+
+fn to_decimal(a: i64, b: i64) -> f64:
+    if b == 0:
+        return 0.0
+    return f64(a) / f64(b)
+
+fn is_whole(a: i64, b: i64) -> bool:
+    if b == 0:
+        return false
+    return a % b == 0
+
 fn compare(a: i64, b: i64, c: i64, d: i64) -> i32:
     if b == 0 || d == 0:
         return 0

@@ -109,3 +109,56 @@ fn word_count(s: str) -> i32:
             n += 1
             in_word = true
     return n
+
+fn is_self_closing(tag: str) -> bool:
+    return ends_with(trim(tag), "/>")
+
+fn has_attribute(tag: str, name: str) -> bool:
+    t = lower(tag)
+    key = lower(trim(name))
+    if key == "":
+        return false
+    return contains(t, " " + key + "=") || contains(t, " " + key + " ") || contains(t, " " + key + ">")
+
+fn extract_attr(tag: str, name: str) -> str:
+    t = lower(tag)
+    key = lower(trim(name))
+    if key == "":
+        return ""
+    pos = index_of(t, key)
+    while pos >= 0:
+        after = pos + len(key)
+        while after < len(t) && char_at(t, after) == " ":
+            after += 1
+        if after < len(t) && char_at(t, after) == "=":
+            j = after + 1
+            while j < len(t) && char_at(t, j) == " ":
+                j += 1
+            if j < len(t):
+                q = char_at(t, j)
+                if q == "\"" || q == "'":
+                    close_rel = index_of(substr(t, j + 1, len(t) - j - 1), q)
+                    if close_rel >= 0:
+                        return substr(tag, j + 1, close_rel)
+                    return ""
+                k = j
+                while k < len(t) && char_at(t, k) != " " && char_at(t, k) != ">" && char_at(t, k) != "/":
+                    k += 1
+                return substr(tag, j, k - j)
+        next_start = pos + len(key)
+        more = index_of(substr(t, next_start, len(t) - next_start), key)
+        if more < 0:
+            return ""
+        pos = next_start + more
+    return ""
+
+fn text_content(html: str) -> str:
+    return trim(unescape_html(strip_tags(html)))
+
+fn heading_level(tag: str) -> i32:
+    t = tag_name(tag)
+    if len(t) == 2 && char_at(t, 0) == "h":
+        o = ord(char_at(t, 1))
+        if o >= 49 && o <= 54:
+            return o - 48
+    return 0

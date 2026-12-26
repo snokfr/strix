@@ -118,3 +118,69 @@ fn ordinalize(n: i32) -> str:
     if last == 3:
         return str(n) + "rd"
     return str(n) + "th"
+
+fn titleize(s: str) -> str:
+    out = ""
+    cap = true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "_" || c == "-" || c == " ":
+            if len(out) > 0 && !ends_with(out, " "):
+                out += " "
+            cap = true
+        elif cap:
+            out += upper(c)
+            cap = false
+        else:
+            out += lower(c)
+    return trim(out)
+
+fn dasherize(s: str) -> str:
+    return replace(underscore(s), "_", "-")
+
+fn parameterize(s: str) -> str:
+    t = lower(trim(s))
+    out = ""
+    for i in 0..len(t):
+        c = char_at(t, i)
+        o = ord(c)
+        alnum = (o >= 97 && o <= 122) || (o >= 48 && o <= 57)
+        if alnum:
+            out += c
+        elif len(out) > 0 && !ends_with(out, "-"):
+            out += "-"
+    while ends_with(out, "-"):
+        out = substr(out, 0, len(out) - 1)
+    return out
+
+fn tableize(s: str) -> str:
+    u = underscore(s)
+    last = -1
+    for i in 0..len(u):
+        if char_at(u, i) == "_":
+            last = i
+    if last < 0:
+        return pluralize(u)
+    return substr(u, 0, last + 1) + pluralize(substr(u, last + 1, len(u) - last - 1))
+
+fn classify(s: str) -> str:
+    return camelize(singularize(underscore(s)), true)
+
+fn foreign_key(s: str) -> str:
+    return singularize(underscore(s)) + "_id"
+
+fn ordinal_suffix(n: i32) -> str:
+    a = n
+    if a < 0:
+        a = -a
+    last2 = a % 100
+    if last2 >= 11 && last2 <= 13:
+        return "th"
+    last = a % 10
+    if last == 1:
+        return "st"
+    if last == 2:
+        return "nd"
+    if last == 3:
+        return "rd"
+    return "th"

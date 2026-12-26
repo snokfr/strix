@@ -43,3 +43,27 @@ fn to_bytes(value: f64, unit: str) -> f64:
         return -1.0
     }
     return value * f64(f)
+
+fn pib(n: f64) -> f64:
+    return n * 1125899906842624.0
+
+fn bytes_to_gib(bytes: f64) -> f64:
+    return bytes / 1073741824.0
+
+fn bytes_to_tib(bytes: f64) -> f64:
+    return bytes / 1099511627776.0
+
+fn bytes_to_pib(bytes: f64) -> f64:
+    return bytes / 1125899906842624.0
+
+fn kib_to_bytes(n: f64) -> f64:
+    return n * 1024.0
+
+fn mib_to_bytes(n: f64) -> f64:
+    return n * 1048576.0
+
+fn gib_to_bytes(n: f64) -> f64:
+    return n * 1073741824.0
+
+fn tib_to_bytes(n: f64) -> f64:
+    return n * 1099511627776.0

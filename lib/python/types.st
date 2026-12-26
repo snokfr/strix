@@ -37,3 +37,18 @@ fn rank_of(tag: str) -> i32:
 
 fn describe(tag: str) -> str:
     return "{tag} is {kind_of(tag)}"
+
+fn is_bool_tag(tag: str) -> bool:
+    return tag == "bool" || tag == "logic"
+
+fn is_text_tag(tag: str) -> bool:
+    return tag == "str" || tag == "text"
+
+fn is_collection_tag(tag: str) -> bool:
+    return tag == "array" || tag == "list"
+
+fn is_integer_tag(tag: str) -> bool:
+    return tag == "i32" || tag == "i64" || tag == "int"
+
+fn is_float_tag(tag: str) -> bool:
+    return tag == "f64" || tag == "float"

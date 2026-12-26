@@ -136,3 +136,75 @@ fn approx_words(n: i32) -> str:
     if r == 0:
         return "zero"
     return "about " + to_words(r)
+
+fn ordinal_suffix(n: i32) -> str:
+    a = abs(n) % 100
+    if a >= 11 && a <= 13:
+        return str(n) + "th"
+    last = abs(n) % 10
+    if last == 1:
+        return str(n) + "st"
+    if last == 2:
+        return str(n) + "nd"
+    if last == 3:
+        return str(n) + "rd"
+    return str(n) + "th"
+
+fn count_letters(n: i32) -> i32:
+    w = to_words(n)
+    count = 0
+    for i in 0..len(w):
+        o = ord(char_at(w, i))
+        if (o >= 65 && o <= 90) || (o >= 97 && o <= 122):
+            count += 1
+    return count
+
+fn vowel_count(n: i32) -> i32:
+    w = lower(to_words(n))
+    count = 0
+    for i in 0..len(w):
+        c = char_at(w, i)
+        if c == "a" || c == "e" || c == "i" || c == "o" || c == "u":
+            count += 1
+    return count
+
+fn letter_value_sum(n: i32) -> i32:
+    w = lower(to_words(n))
+    total = 0
+    for i in 0..len(w):
+        o = ord(char_at(w, i))
+        if o >= 97 && o <= 122:
+            total += o - 96
+    return total
+
+fn longest_word_len(n: i32) -> i32:
+    w = to_words(n)
+    best = 0
+    cur = 0
+    for i in 0..len(w):
+        c = char_at(w, i)
+        if c == " " || c == "-":
+            if cur > best:
+                best = cur
+            cur = 0
+        else:
+            cur += 1
+    if cur > best:
+        best = cur
+    return best
+
+fn to_words_money(cents: i32) -> str:
+    v = cents
+    sign = ""
+    if v < 0:
+        sign = "minus "
+        v = -v
+    dollars = v / 100
+    rest = v % 100
+    unit = "dollars"
+    if dollars == 1:
+        unit = "dollar"
+    cent_unit = "cents"
+    if rest == 1:
+        cent_unit = "cent"
+    return sign + to_words(dollars) + " " + unit + " and " + to_words(rest) + " " + cent_unit

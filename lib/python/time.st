@@ -77,3 +77,69 @@ fn epoch_hms(seconds: i64) -> str:
     if rem < 0:
         rem += 86400
     return seconds_to_hms(i32(rem))
+
+fn days_in_year(year: i32) -> i32:
+    if leap(year):
+        return 366
+    return 365
+
+fn is_valid_date(year: i32, month: i32, day: i32) -> bool:
+    if year < 1 || month < 1 || month > 12 || day < 1:
+        return false
+    return day <= days_in_month(year, month)
+
+// weekday_index gives 0 for Monday through 6 for Sunday, or -1 if invalid.
+fn weekday_index(year: i32, month: i32, day: i32) -> i32:
+    if !is_valid_date(year, month, day):
+        return -1
+    y = year
+    m = month
+    if m < 3:
+        m += 12
+        y -= 1
+    k = y % 100
+    j = y / 100
+    h = (day + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7
+    // h: 0 = Saturday, 1 = Sunday, 2 = Monday, ...
+    return (h + 5) % 7
+
+// seconds_between gives the forward time-of-day gap from start to end.
+fn seconds_between(start: str, end: str) -> i32:
+    a = hms_to_seconds(start)
+    b = hms_to_seconds(end)
+    if a < 0 || b < 0:
+        return -1
+    return (b - a + 86400) % 86400
+
+fn add_hms_seconds(hms: str, delta: i32) -> str:
+    total = hms_to_seconds(hms)
+    if total < 0:
+        return ""
+    return seconds_to_hms(total + delta)
+
+// format_12h turns "13:05:09" into "1:05:09 PM".
+fn format_12h(hms: str) -> str:
+    total = hms_to_seconds(hms)
+    if total < 0:
+        return ""
+    h = total / 3600
+    m = (total % 3600) / 60
+    s = total % 60
+    suffix = "AM"
+    if h >= 12:
+        suffix = "PM"
+    h12 = h % 12
+    if h12 == 0:
+        h12 = 12
+    return str(h12) + ":" + pad2(m) + ":" + pad2(s) + " " + suffix
+
+// utc_offset_text formats an offset in minutes as "+HH:MM" or "-HH:MM".
+fn utc_offset_text(minutes: i32) -> str:
+    if minutes < -720 || minutes > 840:
+        return ""
+    sign = "+"
+    v = minutes
+    if minutes < 0:
+        sign = "-"
+        v = -minutes
+    return sign + pad2(v / 60) + ":" + pad2(v % 60)

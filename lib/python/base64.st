@@ -101,3 +101,38 @@ fn is_valid(s: str) -> bool:
         elif _b64val(c) < 0:
             return false
     return true
+
+fn encoded_length(n: i32) -> i32:
+    if n < 0:
+        return 0
+    return ((n + 2) / 3) * 4
+
+fn pad_base64(s: str) -> str:
+    r = len(s) % 4
+    if r == 0 || r == 1:
+        return s
+    return s + repeat("=", 4 - r)
+
+fn strip_padding(s: str) -> str:
+    t = s
+    while len(t) > 0 && ends_with(t, "="):
+        t = substr(t, 0, len(t) - 1)
+    return t
+
+fn encode_lines(s: str, width: i32) -> str:
+    enc = encode(s)
+    if width < 1 || len(enc) <= width:
+        return enc
+    out = ""
+    pos = 0
+    while pos < len(enc):
+        if out != "":
+            out = out + "\n"
+        out = out + substr(enc, pos, width)
+        pos += width
+    return out
+
+fn decode_or(s: str, fallback: str) -> str:
+    if !is_valid(s):
+        return fallback
+    return decode(s)

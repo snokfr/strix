@@ -43,3 +43,21 @@ fn format_days(seconds: i32) -> str:
     if neg:
         text = "-" + text
     return text
+
+fn days_component(seconds: i32) -> i32:
+    return seconds / 86400
+
+fn hours_component(seconds: i32) -> i32:
+    return (seconds / 3600) % 24
+
+fn minutes_component(seconds: i32) -> i32:
+    return (seconds / 60) % 60
+
+fn seconds_component(seconds: i32) -> i32:
+    return seconds % 60
+
+fn clock_diff(h1: i32, m1: i32, s1: i32, h2: i32, m2: i32, s2: i32) -> i32:
+    return seconds_of_day(h2, m2, s2) - seconds_of_day(h1, m1, s1)
+
+fn is_negative(seconds: i32) -> bool:
+    return seconds < 0

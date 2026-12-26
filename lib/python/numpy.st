@@ -30,3 +30,35 @@ fn argmax3(a: f64, b: f64, c: f64) -> i32:
     if c > a && c > b:
         return 2
     return 0
+
+fn lerp(a: f64, b: f64, t: f64) -> f64:
+    return a + (b - a) * t
+
+fn midpoint(a: f64, b: f64) -> f64:
+    return (a + b) / 2.0
+
+fn sigmoid(x: f64) -> f64:
+    return 1.0 / (1.0 + exp(0.0 - x))
+
+fn variance3(a: f64, b: f64, c: f64) -> f64:
+    mean = (a + b + c) / 3.0
+    d1 = a - mean
+    d2 = b - mean
+    d3 = c - mean
+    return (d1 * d1 + d2 * d2 + d3 * d3) / 3.0
+
+fn stdev3(a: f64, b: f64, c: f64) -> f64:
+    return sqrt(variance3(a, b, c))
+
+fn median3(a: f64, b: f64, c: f64) -> f64:
+    if (a <= b && b <= c) || (c <= b && b <= a):
+        return b
+    if (b <= a && a <= c) || (c <= a && a <= b):
+        return a
+    return c
+
+fn norm3(x: f64, y: f64, z: f64) -> f64:
+    return sqrt(x * x + y * y + z * z)
+
+fn dot3(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64) -> f64:
+    return a * d + b * e + c * f

@@ -104,3 +104,35 @@ fn has_heading(text: str) -> bool:
                 return true
             start = i + 1
     return false
+
+fn italic(s: str) -> str:
+    return "*" + s + "*"
+
+fn code_span(s: str) -> str:
+    return "`" + s + "`"
+
+fn link(text: str, url: str) -> str:
+    return "[" + text + "](" + url + ")"
+
+fn image(alt: str, url: str) -> str:
+    return "![" + alt + "](" + url + ")"
+
+fn bullet(item: str) -> str:
+    return "- " + item
+
+fn numbered(n: i32, item: str) -> str:
+    return "{n}. {item}"
+
+fn blockquote(line: str) -> str:
+    return "> " + line
+
+fn count_headings(text: str) -> i32:
+    s = text + "\n"
+    count = 0
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            if heading_level(trim(substr(s, start, i - start))) > 0:
+                count += 1
+            start = i + 1
+    return count

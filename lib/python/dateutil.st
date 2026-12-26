@@ -79,3 +79,62 @@ fn weekday_of(date: str) -> str:
     if iso == "":
         return ""
     return datetime.weekday_name(iso)
+
+fn add_days(date: str, n: i32) -> str:
+    iso = normalize_date(date)
+    if iso == "":
+        return ""
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    d = parse_int(substr(iso, 8, 2))
+    delta = 1
+    left = n
+    if n < 0:
+        delta = -1
+        left = -n
+    while left > 0:
+        d += delta
+        if d < 1:
+            m -= 1
+            if m < 1:
+                m = 12
+                y -= 1
+            d = days_in_month(y, m)
+        elif d > days_in_month(y, m):
+            d = 1
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+        left -= 1
+    return format_date(y, m, d)
+
+fn date_compact(date: str) -> str:
+    iso = normalize_date(date)
+    if iso == "":
+        return ""
+    return substr(iso, 0, 4) + substr(iso, 5, 2) + substr(iso, 8, 2)
+
+fn parse_compact_date(s: str) -> str:
+    t = trim(s)
+    if len(t) != 8:
+        return ""
+    for i in 0..8:
+        o = ord(char_at(t, i))
+        if o < 48 || o > 57:
+            return ""
+    return normalize_date(substr(t, 0, 4) + "-" + substr(t, 4, 2) + "-" + substr(t, 6, 2))
+
+fn start_of_month(date: str) -> str:
+    iso = normalize_date(date)
+    if iso == "":
+        return ""
+    return format_date(parse_int(substr(iso, 0, 4)), parse_int(substr(iso, 5, 2)), 1)
+
+fn end_of_month(date: str) -> str:
+    iso = normalize_date(date)
+    if iso == "":
+        return ""
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    return format_date(y, m, days_in_month(y, m))

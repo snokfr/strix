@@ -37,3 +37,33 @@ fn calmar_ratio(annual: f64, max_dd: f64) -> f64:
     if max_dd < 0.0:
         max_dd = -max_dd
     return annual / max_dd
+
+// omega_ratio compares return above a threshold with the shortfall below it.
+fn omega_ratio(gain: f64, loss: f64, threshold: f64) -> f64:
+    denom = abs(loss - threshold)
+    if denom == 0.0:
+        return 0.0
+    return (gain - threshold) / denom
+
+fn information_ratio(active_return: f64, tracking_error: f64) -> f64:
+    if tracking_error == 0.0:
+        return 0.0
+    return active_return / tracking_error
+
+fn treynor_ratio(portfolio_return: f64, risk_free: f64, beta_value: f64) -> f64:
+    if beta_value == 0.0:
+        return 0.0
+    return (portfolio_return - risk_free) / beta_value
+
+fn alpha(portfolio_return: f64, benchmark_return: f64, beta_value: f64, risk_free: f64) -> f64:
+    return portfolio_return - (risk_free + beta_value * (benchmark_return - risk_free))
+
+fn beta(covariance: f64, benchmark_variance: f64) -> f64:
+    if benchmark_variance == 0.0:
+        return 0.0
+    return covariance / benchmark_variance
+
+fn cagr(initial: f64, final: f64, years: f64) -> f64:
+    if initial <= 0.0 || final <= 0.0 || years <= 0.0:
+        return 0.0
+    return pow(final / initial, 1.0 / years) - 1.0

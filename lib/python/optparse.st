@@ -88,3 +88,110 @@ fn format_help(flag: str, text: str) -> str:
     if f == "":
         return ""
     return "  " + f + ": " + trim(text)
+
+fn flag_count(args: str, flag: str) -> i32:
+    want = normalize_flag(flag)
+    if want == "":
+        return 0
+    total = 0
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        if tok == want || starts_with(tok, want + "="):
+            total += 1
+        i = skip_spaces(args, i + len(tok))
+    return total
+
+fn positional_args(args: str) -> str:
+    out = ""
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        is_opt = starts_with(tok, "-") && tok != "-" && tok != "--"
+        if !is_opt:
+            if out != "":
+                out = out + " "
+            out = out + tok
+        i = skip_spaces(args, i + len(tok))
+    return out
+
+fn has_any_flag(args: str, flags: str) -> bool:
+    n = split_count(flags, ",")
+    for i in 0..n:
+        part = trim(split_get(flags, ",", i))
+        if part != "" && has_flag(args, part):
+            return true
+    return false
+
+fn _is_int_text(s: str) -> bool:
+    t = trim(s)
+    if len(t) == 0:
+        return false
+    start = 0
+    if char_at(t, 0) == "+" || char_at(t, 0) == "-":
+        start = 1
+    if start >= len(t):
+        return false
+    for i in start..len(t):
+        c = char_at(t, i)
+        if c < "0" || c > "9":
+            return false
+    return true
+
+fn _is_num_text(s: str) -> bool:
+    t = trim(s)
+    if len(t) == 0:
+        return false
+    start = 0
+    if char_at(t, 0) == "+" || char_at(t, 0) == "-":
+        start = 1
+    digits = 0
+    dots = 0
+    for i in start..len(t):
+        c = char_at(t, i)
+        if c >= "0" && c <= "9":
+            digits += 1
+        elif c == "." && dots == 0:
+            dots = 1
+        else:
+            return false
+    return digits > 0
+
+fn option_int(args: str, flag: str, fallback: i32) -> i32:
+    raw = option_value(args, flag)
+    if !_is_int_text(raw):
+        return fallback
+    return parse_int(trim(raw))
+
+fn option_float(args: str, flag: str, fallback: f64) -> f64:
+    raw = option_value(args, flag)
+    if !_is_num_text(raw):
+        return fallback
+    return parse_float(trim(raw))
+
+fn option_values(args: str, flag: str) -> str:
+    want = normalize_flag(flag)
+    if want == "":
+        return ""
+    out = ""
+    seen = false
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        i = skip_spaces(args, i + len(tok))
+        val = ""
+        has = false
+        if tok == want:
+            if i < len(args):
+                val = take_token(args, i)
+                i = skip_spaces(args, i + len(val))
+                has = true
+        elif starts_with(tok, want + "="):
+            val = substr(tok, len(want) + 1, len(tok) - len(want) - 1)
+            has = true
+        if has:
+            if seen:
+                out = out + ","
+            out = out + val
+            seen = true
+    return out

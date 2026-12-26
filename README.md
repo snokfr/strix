@@ -4,9 +4,17 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v11.0.0** (`strixc --version` prints `strixc 11.0.0`).
+Current version: **v12.0.0** (`strixc --version` prints `strixc 12.0.0`).
 
-v11.0 deepens the standard library and the compiler: 11 new built-ins
+v12.0 is the largest library release so far: every one of the 261 bundled
+libraries gained new working functions, **1,740 new public functions** in total
+(1,823 before, 3,563 now). New calls cover math and number theory, text and
+regex helpers, CSV and JSON tools, dates and calendars, fractions, colors,
+validators, seeded utilities, C++-style algorithms, C#-style collections, and
+more. Every library entry in [docs/LIBRARIES.md](docs/LIBRARIES.md) lists its
+exact function set, and `TestLibraryDocsMatchExports` checks it.
+
+v11.0 deepened the standard library and the compiler: 11 new built-ins
 (`atan`, `asin`, `acos`, `sinh`, `cosh`, `tanh`, `atan2`, `degrees`, `radians`,
 `trim_start`, `trim_end`) and a major library architecture pass. `hashlib` now
 gives real SHA-256, SHA-1, and MD5 digests; `hmac` gives real HMAC-SHA256 with
@@ -47,7 +55,9 @@ so the bundled libraries are found.
   libraries: real SHA-256/SHA-1/MD5 and HMAC-SHA256 digests, complex-number
   arithmetic, order statistics, seeded random choices, JSON unescape and typed
   extractors, path suffix helpers, folder globbing, real text-file copy and
-  move, a block-font banner, and general table/progress text renderers.
+  move, a block-font banner, and general table/progress text renderers. v12.0
+  expanded all 261 libraries with 1,740 new public functions; every library
+  now has at least 9 public functions.
   `zxcvbn`, deterministic `secrets`, and the legacy checksum/cipher helpers are
   teaching tools, not security tools; the digests in `hashlib`, `hmac`, and
   `cs_crypto` are real one-shot SHA/HMAC values.
@@ -211,6 +221,25 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v12.0 additions
+
+```strix
+use math
+use re
+use csv
+use datetime
+use cs_linq
+print(math.factorial(5), math.comb(5, 2), math.is_prime(7))
+print(re.digits_only("a1b22c"), re.normalize_spaces("  a   b  "))
+print(csv.field_index("id,name,city", "city"), csv.row_sum_numeric("1,2.5,3"))
+print(datetime.month_name(12), datetime.month_days(2024, 2), datetime.add_months("2024-01-31", 1))
+print(cs_linq.sum_multiples(10, 3), cs_linq.product_to(5))
+```
+
+Run `strixc run v12_demo.st`. It prints `120 10 true`, `122 a b`, `2 6.5`,
+`December 29 2024-02-29`, and `18 120`. Section 23 of the guide and
+[docs/LIBRARIES.md](docs/LIBRARIES.md) describe the expanded libraries.
+
 ## Try the v11.0 additions
 
 ```strix
@@ -278,7 +307,8 @@ On Windows, `http_get("https://example.com")` fetches a page, and the `gui_*`
 calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
 v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
-`logging` library and the v11.0 built-ins and library upgrades.
+`logging` library, the v11.0 built-ins and library upgrades, and the v12.0
+expansion of all 261 libraries.
 
 ## Learn more
 
@@ -298,7 +328,8 @@ v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
   section 10 shows the shorter Python-style `fn fib(n):`, section 20 covers
   files, the internet, and windows, section 21 covers time, random numbers,
   text, arrays, folders, and URLs, and section 23 explains libraries and
-  modules (including the v10.0 `logging` library and the v11.0 upgrades).
+  modules (including the v10.0 `logging` library, the v11.0 upgrades, and the
+  v12.0 expansion of all 261 libraries).
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
   `strixc check`, `strixc libs`, where libraries are found, `--keep-c`,
@@ -307,7 +338,7 @@ v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v11.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v12.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

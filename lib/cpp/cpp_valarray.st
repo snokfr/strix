@@ -32,3 +32,31 @@ fn val_min4(a: f64, b: f64, c: f64, d: f64) -> f64:
     if d < m:
         m = d
     return m
+
+fn val_sum3(a: f64, b: f64, c: f64) -> f64:
+    return a + b + c
+
+fn val_sum5(a: f64, b: f64, c: f64, d: f64, e: f64) -> f64:
+    return a + b + c + d + e
+
+fn val_mean3(a: f64, b: f64, c: f64) -> f64:
+    return (a + b + c) / 3.0
+
+fn val_product4(a: f64, b: f64, c: f64, d: f64) -> f64:
+    return a * b * c * d
+
+fn val_variance4(a: f64, b: f64, c: f64, d: f64) -> f64:
+    mean = (a + b + c + d) / 4.0
+    da = a - mean
+    db = b - mean
+    dc = c - mean
+    dd = d - mean
+    return (da * da + db * db + dc * dc + dd * dd) / 4.0
+
+fn val_stdev4(a: f64, b: f64, c: f64, d: f64) -> f64:
+    return sqrt(val_variance4(a, b, c, d))
+
+fn val_median4(a: f64, b: f64, c: f64, d: f64) -> f64:
+    lo = min(min(a, b), min(c, d))
+    hi = max(max(a, b), max(c, d))
+    return (a + b + c + d - lo - hi) / 2.0

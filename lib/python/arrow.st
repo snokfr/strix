@@ -72,3 +72,96 @@ fn format_nice(date: str) -> str:
     m = parse_int(substr(iso, 5, 2))
     d = parse_int(substr(iso, 8, 2))
     return "{d} {month_short(m)} {y}"
+
+fn month_long(m: i32) -> str:
+    if m == 1:
+        return "January"
+    if m == 2:
+        return "February"
+    if m == 3:
+        return "March"
+    if m == 4:
+        return "April"
+    if m == 5:
+        return "May"
+    if m == 6:
+        return "June"
+    if m == 7:
+        return "July"
+    if m == 8:
+        return "August"
+    if m == 9:
+        return "September"
+    if m == 10:
+        return "October"
+    if m == 11:
+        return "November"
+    if m == 12:
+        return "December"
+    return ""
+
+fn _leap_year(y: i32) -> bool:
+    if y % 400 == 0:
+        return true
+    if y % 100 == 0:
+        return false
+    return y % 4 == 0
+
+fn _month_days(y: i32, m: i32) -> i32:
+    if m < 1 || m > 12:
+        return 0
+    if m == 2:
+        if _leap_year(y):
+            return 29
+        return 28
+    if m == 4 || m == 6 || m == 9 || m == 11:
+        return 30
+    return 31
+
+fn _pad_num(n: i32, width: i32) -> str:
+    s = str(n)
+    while len(s) < width:
+        s = "0" + s
+    return s
+
+fn quarter_of(date: str) -> i32:
+    iso = dateutil.normalize_date(date)
+    if iso == "":
+        return 0
+    m = parse_int(substr(iso, 5, 2))
+    return (m - 1) / 3 + 1
+
+fn day_of_year(date: str) -> i32:
+    iso = dateutil.normalize_date(date)
+    if iso == "":
+        return 0
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    d = parse_int(substr(iso, 8, 2))
+    total = d
+    for mm in 1..m:
+        total += _month_days(y, mm)
+    return total
+
+fn start_of_month(date: str) -> str:
+    iso = dateutil.normalize_date(date)
+    if iso == "":
+        return ""
+    return substr(iso, 0, 8) + "01"
+
+fn end_of_month(date: str) -> str:
+    iso = dateutil.normalize_date(date)
+    if iso == "":
+        return ""
+    y = parse_int(substr(iso, 0, 4))
+    m = parse_int(substr(iso, 5, 2))
+    return substr(iso, 0, 8) + _pad_num(_month_days(y, m), 2)
+
+fn weekday_short(date: str) -> str:
+    iso = dateutil.normalize_date(date)
+    if iso == "":
+        return ""
+    name = datetime.weekday_name(iso)
+    if len(name) < 3:
+        return name
+    return substr(name, 0, 3)

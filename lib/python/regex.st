@@ -101,3 +101,100 @@ fn count_word(s: str, word: str) -> i32:
             n += 1
         start = pos + len(word)
     return n
+
+fn find_all_words(s: str) -> str:
+    out = ""
+    i = 0
+    while i < len(s):
+        if _word_char(char_at(s, i)):
+            start = i
+            while i < len(s) && _word_char(char_at(s, i)):
+                i += 1
+            part = substr(s, start, i - start)
+            if out != "":
+                out = out + ","
+            out = out + part
+        else:
+            i += 1
+    return out
+
+fn find_first_number(s: str) -> str:
+    i = 0
+    while i < len(s):
+        c = char_at(s, i)
+        start_num = -1
+        if c >= "0" && c <= "9":
+            start_num = i
+        elif c == "-" && i + 1 < len(s):
+            n1 = char_at(s, i + 1)
+            if n1 >= "0" && n1 <= "9":
+                start_num = i
+        if start_num >= 0:
+            j = start_num
+            if char_at(s, j) == "-":
+                j += 1
+            while j < len(s) && char_at(s, j) >= "0" && char_at(s, j) <= "9":
+                j += 1
+            if j + 1 < len(s) && char_at(s, j) == "." && char_at(s, j + 1) >= "0" && char_at(s, j + 1) <= "9":
+                j += 1
+                while j < len(s) && char_at(s, j) >= "0" && char_at(s, j) <= "9":
+                    j += 1
+            return substr(s, start_num, j - start_num)
+        i += 1
+    return ""
+
+fn is_identifier(s: str) -> bool:
+    if len(s) == 0:
+        return false
+    c = char_at(s, 0)
+    if !_is_alpha(c) && c != "_":
+        return false
+    for i in 1..len(s):
+        if !_word_char(char_at(s, i)):
+            return false
+    return true
+
+fn starts_with_word(s: str, word: str) -> bool:
+    if len(word) == 0 || !starts_with(s, word):
+        return false
+    if len(s) == len(word):
+        return true
+    return !_word_char(char_at(s, len(word)))
+
+fn ends_with_word(s: str, word: str) -> bool:
+    if len(word) == 0 || !ends_with(s, word):
+        return false
+    pos = len(s) - len(word)
+    if pos == 0:
+        return true
+    return !_word_char(char_at(s, pos - 1))
+
+fn count_digit_groups(s: str) -> i32:
+    total = 0
+    i = 0
+    while i < len(s):
+        if _is_digit(char_at(s, i)):
+            total += 1
+            while i < len(s) && _is_digit(char_at(s, i)):
+                i += 1
+        else:
+            i += 1
+    return total
+
+fn find_quoted(s: str) -> str:
+    p = index_of(s, "\"")
+    if p < 0:
+        return ""
+    rest = substr(s, p + 1, len(s) - p - 1)
+    e = index_of(rest, "\"")
+    if e < 0:
+        return ""
+    return substr(rest, 0, e)
+
+fn strip_digits(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if !_is_digit(c):
+            out = out + c
+    return out

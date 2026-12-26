@@ -64,3 +64,41 @@ fn is_sorted_digits(s: str) -> bool:
             return false
         prev = c
     return true
+
+fn clamp_decimal(x: f64, lo: f64, hi: f64) -> f64:
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x
+
+fn min3(a: i32, b: i32, c: i32) -> i32:
+    m = a
+    if b < m:
+        m = b
+    if c < m:
+        m = c
+    return m
+
+fn max3(a: i32, b: i32, c: i32) -> i32:
+    m = a
+    if b > m:
+        m = b
+    if c > m:
+        m = c
+    return m
+
+fn swap_case(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "a" && c <= "z":
+            out = out + upper(c)
+        elif c >= "A" && c <= "Z":
+            out = out + lower(c)
+        else:
+            out = out + c
+    return out
+
+fn lex_compare_ci(a: str, b: str) -> i32:
+    return lex_cmp(lower(a), lower(b))

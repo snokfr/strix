@@ -145,3 +145,117 @@ fn render(rows: str, widths: str, style: str) -> str:
                     first = false
             start = i + 1
     return out + "\n" + border
+
+fn pad_center(text: str, width: i32) -> str:
+    if width <= len(text):
+        return text
+    total = width - len(text)
+    left = total / 2
+    return repeat(" ", left) + text + repeat(" ", total - left)
+
+fn row_count(rows: str) -> i32:
+    if trim(rows) == "":
+        return 0
+    s = rows + "\n"
+    count = 0
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            if trim(substr(s, start, i - start)) != "":
+                count += 1
+            start = i + 1
+    return count
+
+fn column_count(rows: str) -> i32:
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = trim(substr(s, start, i - start))
+            if line != "":
+                return split_count(line, ",")
+            start = i + 1
+    return 0
+
+fn csv_cell(rows: str, row_index: i32, col_index: i32) -> str:
+    if row_index < 0 || col_index < 0:
+        return ""
+    s = rows + "\n"
+    start = 0
+    pos = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if pos == row_index:
+                    return trim(split_get(line, ",", col_index))
+                pos += 1
+            start = i + 1
+    return ""
+
+fn _tt_align(text: str, width: i32, how: str) -> str:
+    w = width_safe(width)
+    if len(text) >= w:
+        return substr(text, 0, w)
+    pad = w - len(text)
+    if how == "r" || how == "right":
+        return repeat(" ", pad) + text
+    if how == "c" || how == "center":
+        left = pad / 2
+        return repeat(" ", left) + text + repeat(" ", pad - left)
+    return text + repeat(" ", pad)
+
+fn column_widths(rows: str) -> str:
+    n = column_count(rows)
+    if n == 0:
+        return ""
+    out = ""
+    s = rows + "\n"
+    for c in 0..n:
+        best = 0
+        start = 0
+        for i in 0..len(s):
+            if char_at(s, i) == "\n":
+                line = substr(s, start, i - start)
+                if trim(line) != "":
+                    cell = trim(split_get(line, ",", c))
+                    if len(cell) > best:
+                        best = len(cell)
+                start = i + 1
+        if c > 0:
+            out = out + ","
+        out = out + str(best)
+    return out
+
+fn render_aligned(rows: str, widths: str, aligns: str, style: str) -> str:
+    if _tt_count(widths) == 0 || trim(rows) == "":
+        return ""
+    n = _tt_count(widths)
+    corner = "+"
+    edge = "-"
+    if style == "double":
+        edge = "="
+    elif style == "hash":
+        corner = "#"
+    border = _tt_border(widths, corner, edge)
+    out = border
+    first = true
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                row = "|"
+                for c in 0..n:
+                    cell = trim(split_get(line, ",", c))
+                    how = "l"
+                    if c < len(aligns):
+                        how = char_at(aligns, c)
+                    row = row + " " + _tt_align(cell, _tt_width(widths, c), how) + " |"
+                out = out + "\n" + row
+                if first:
+                    out = out + "\n" + border
+                    first = false
+            start = i + 1
+    return out + "\n" + border

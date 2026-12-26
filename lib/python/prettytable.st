@@ -100,3 +100,38 @@ fn render(rows: str, widths: str, aligns: str, header: bool) -> str:
     if first:
         return ""
     return out + "\n" + _pt_border(widths)
+
+fn left_cell(text: str, width: i32) -> str:
+    return align_cell(text, width, "l")
+
+fn center_cell(text: str, width: i32) -> str:
+    return align_cell(text, width, "c")
+
+fn right_cell(text: str, width: i32) -> str:
+    return align_cell(text, width, "r")
+
+fn header_row(line: str, widths: str, aligns: str) -> str:
+    if _pt_count(widths) == 0:
+        return ""
+    return _pt_row(upper(line), widths, aligns)
+
+fn row_count(rows: str) -> i32:
+    count = 0
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                count += 1
+            start = i + 1
+    return count
+
+fn table_width(widths: str) -> i32:
+    n = _pt_count(widths)
+    if n <= 0:
+        return 0
+    total = 1
+    for c in 0..n:
+        total += _pt_width(widths, c) + 3
+    return total

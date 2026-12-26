@@ -98,3 +98,66 @@ fn join_url(base: str, path: str) -> str:
     if ends_with(base, "/") || starts_with(path, "/"):
         return base + path
     return base + "/" + path
+
+fn quote_path(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if is_unreserved(c) || c == "/":
+            out = out + c
+        else:
+            o = ord(c)
+            out = out + "%" + hex_digit(o / 16) + hex_digit(o % 16)
+    return out
+
+fn unquote_plus(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "+":
+            out = out + " "
+        else:
+            out = out + c
+    return unquote(out)
+
+fn query_keys(qs: str) -> str:
+    out = ""
+    start = 0
+    for i in 0..=len(qs):
+        if i == len(qs) || char_at(qs, i) == "&":
+            seg = substr(qs, start, i - start)
+            start = i + 1
+            if trim(seg) == "":
+                continue
+            eq = index_of(seg, "=")
+            key = seg
+            if eq >= 0:
+                key = substr(seg, 0, eq)
+            if key != "":
+                if out != "":
+                    out += ","
+                out += key
+    return out
+
+fn query_has(qs: str, key: str) -> bool:
+    wrapped = "&" + qs + "&"
+    needle = "&" + key + "="
+    return index_of(wrapped, needle) >= 0
+
+fn query_count(qs: str) -> i32:
+    count = 0
+    start = 0
+    for i in 0..=len(qs):
+        if i == len(qs) || char_at(qs, i) == "&":
+            seg = substr(qs, start, i - start)
+            start = i + 1
+            if trim(seg) != "":
+                count += 1
+    return count
+
+fn strip_query(url: str) -> str:
+    for i in 0..len(url):
+        c = char_at(url, i)
+        if c == "?" || c == "#":
+            return substr(url, 0, i)
+    return url

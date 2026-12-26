@@ -81,3 +81,30 @@ fn quote_byte(code: i32) -> str:
     if code < 0 || code > 255:
         return ""
     return "=" + hex_digit(code / 16) + hex_digit(code % 16)
+
+fn needs_encoding(data: str) -> bool:
+    for i in 0..len(data):
+        c = char_at(data, i)
+        o = ord(c)
+        keep = (o >= 33 && o <= 126 && o != 61) || c == " " || c == "\t" || c == "\n"
+        if !keep:
+            return true
+    return false
+
+fn encoded_length(data: str) -> i32:
+    return len(encode(data))
+
+fn decoded_length(data: str) -> i32:
+    return len(decode(data))
+
+fn is_quoted_byte(s: str) -> bool:
+    if len(s) != 3 || char_at(s, 0) != "=":
+        return false
+    return hex_value(char_at(s, 1)) >= 0 && hex_value(char_at(s, 2)) >= 0
+
+fn has_soft_break(data: str) -> bool:
+    if index_of(data, "=" + chr(10)) >= 0:
+        return true
+    if index_of(data, "=" + chr(13) + chr(10)) >= 0:
+        return true
+    return false

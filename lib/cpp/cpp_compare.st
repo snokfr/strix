@@ -48,3 +48,81 @@ fn sign_of(n: i32) -> i32:
 
 fn between(x: i32, lo: i32, hi: i32) -> bool:
     return x >= lo && x <= hi
+
+fn cmp_bool(a: bool, b: bool) -> i32:
+    if a == b:
+        return 0
+    if a:
+        return 1
+    return -1
+
+fn cmp_ignore_case(a: str, b: str) -> i32:
+    return cmp_str(lower(a), lower(b))
+
+fn clamp_i64(x: i64, lo: i64, hi: i64) -> i64:
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x
+
+fn range_size(lo: i32, hi: i32) -> i64:
+    if hi < lo:
+        return 0
+    return i64(hi) - i64(lo) + 1
+
+fn median3_i32(a: i32, b: i32, c: i32) -> i32:
+    x = a
+    y = b
+    z = c
+    if x > y:
+        t = x
+        x = y
+        y = t
+    if y > z:
+        t = y
+        y = z
+        z = t
+    if x > y:
+        t = x
+        x = y
+        y = t
+    return y
+
+fn sort3_i32(a: i32, b: i32, c: i32) -> str:
+    x = a
+    y = b
+    z = c
+    if x > y:
+        t = x
+        x = y
+        y = t
+    if y > z:
+        t = y
+        y = z
+        z = t
+    if x > y:
+        t = x
+        x = y
+        y = t
+    return str(x) + "," + str(y) + "," + str(z)
+
+fn approx_cmp(a: f64, b: f64, eps: f64) -> i32:
+    d = a - b
+    if d < 0.0:
+        d = -d
+    e = eps
+    if e < 0.0:
+        e = -e
+    if d <= e:
+        return 0
+    if a < b:
+        return -1
+    return 1
+
+fn compare_length(a: str, b: str) -> i32:
+    if len(a) < len(b):
+        return -1
+    if len(a) > len(b):
+        return 1
+    return 0

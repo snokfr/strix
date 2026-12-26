@@ -68,3 +68,69 @@ fn is_choice(s: str, choices: str) -> bool:
                 return true
             start = i + 1
     return false
+
+fn is_float_text(s: str) -> bool:
+    t = trim(s)
+    if len(t) == 0:
+        return false
+    i = 0
+    if char_at(t, 0) == "+" || char_at(t, 0) == "-":
+        i = 1
+    digits = 0
+    dot = false
+    while i < len(t):
+        c = char_at(t, i)
+        if is_digit(c):
+            digits += 1
+        elif c == "." && !dot:
+            dot = true
+        else:
+            return false
+        i += 1
+    return digits > 0
+
+fn float_text_in_range(s: str, lo: f64, hi: f64) -> bool:
+    if !is_float_text(s):
+        return false
+    v = parse_float(trim(s))
+    return v >= lo && v <= hi
+
+fn is_identifier_list(s: str) -> bool:
+    t = trim(s)
+    if t == "":
+        return false
+    for i in 0..split_count(t, ","):
+        part = trim(split_get(t, ",", i))
+        if len(part) == 0 || !is_identifier(part):
+            return false
+    return true
+
+fn is_choice_ci(s: str, choices: str) -> bool:
+    target = lower(trim(s))
+    start = 0
+    for i in 0..len(choices) + 1:
+        if i == len(choices) || char_at(choices, i) == "|":
+            cand = lower(trim(substr(choices, start, i - start)))
+            if len(cand) > 0 && cand == target:
+                return true
+            start = i + 1
+    return false
+
+fn normalize_choice(s: str, choices: str) -> str:
+    target = lower(trim(s))
+    start = 0
+    for i in 0..len(choices) + 1:
+        if i == len(choices) || char_at(choices, i) == "|":
+            cand = trim(substr(choices, start, i - start))
+            if len(cand) > 0 && lower(cand) == target:
+                return cand
+            start = i + 1
+    return ""
+
+fn bounded_int(s: str, lo: i32, hi: i32, fallback: i32) -> i32:
+    if !is_int_text(s):
+        return fallback
+    v = parse_int(trim(s))
+    if v < lo || v > hi:
+        return fallback
+    return v

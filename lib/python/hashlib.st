@@ -329,3 +329,53 @@ fn sdbm(s: str) -> i64:
     for i in 0..len(s):
         h = (i64(ord(char_at(s, i))) + (h << 6) + (h << 16) - h) & 4294967295
     return h
+
+fn text_to_hex(s: str) -> str:
+    return _hex_text(s)
+
+fn hex_to_i64(hex: str) -> i64:
+    t = lower(trim(hex))
+    if len(t) == 0 || len(t) > 15:
+        return -1
+    v: i64 = 0
+    for i in 0..len(t):
+        c = char_at(t, i)
+        ok = (c >= "0" && c <= "9") || (c >= "a" && c <= "f")
+        if !ok:
+            return -1
+        v = v * 16 + i64(_hex_val(c))
+    return v
+
+fn i64_to_hex(v: i64) -> str:
+    if v == 0:
+        return "0"
+    x: i64 = v
+    neg = false
+    if x < 0:
+        neg = true
+        x = -x
+    digits = "0123456789abcdef"
+    out = ""
+    while x > 0:
+        out = char_at(digits, i32(x % 16)) + out
+        x = x / 16
+    if neg:
+        return "-" + out
+    return out
+
+fn xor_hex(a: str, b: str) -> str:
+    n = len(a)
+    if len(b) < n:
+        n = len(b)
+    n = n - (n % 2)
+    out = ""
+    i = 0
+    while i < n:
+        va = _hex_val(char_at(a, i)) * 16 + _hex_val(char_at(a, i + 1))
+        vb = _hex_val(char_at(b, i)) * 16 + _hex_val(char_at(b, i + 1))
+        out = out + _hex32(i64(va ^ vb), 2)
+        i += 2
+    return out
+
+fn sha256_hex_twice(s: str) -> str:
+    return sha256_hex(sha256_hex(s))

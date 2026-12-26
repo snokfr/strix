@@ -63,3 +63,31 @@ fn digit_count(n: i64) -> i32:
         count += 1
         v = v / i64(58)
     return count
+
+fn alphabet_size() -> i32:
+    return len(alphabet())
+
+fn leading_zeros(s: str) -> i32:
+    zero = char_at(alphabet(), 0)
+    n = 0
+    while n < len(s) && char_at(s, n) == zero:
+        n += 1
+    return n
+
+fn encode_fixed(n: i64, width: i32) -> str:
+    if n < 0:
+        return ""
+    text = encode(n)
+    if width <= 0 || len(text) >= width:
+        return text
+    return pad_start(text, width, char_at(alphabet(), 0))
+
+fn decode_or(s: str, fallback: i64) -> i64:
+    if !is_valid(s):
+        return fallback
+    return decode(s)
+
+fn canonical(s: str) -> str:
+    if !is_valid(s):
+        return ""
+    return encode(decode(s))

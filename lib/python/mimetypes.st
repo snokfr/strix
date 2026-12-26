@@ -125,3 +125,33 @@ fn add_extension(name: str, ext: str) -> str:
     if ends_with(name, "." + e):
         return name
     return name + "." + e
+
+fn is_audio(mime: str) -> bool:
+    return starts_with(lower(trim(mime)), "audio/")
+
+fn is_video(mime: str) -> bool:
+    return starts_with(lower(trim(mime)), "video/")
+
+fn is_archive(mime: str) -> bool:
+    m = lower(trim(mime))
+    return m == "application/zip" || m == "application/gzip" || m == "application/x-tar" || m == "application/x-7z-compressed"
+
+fn guess_or(filename: str, fallback: str) -> str:
+    t = guess_type(filename)
+    if t == "application/octet-stream":
+        return fallback
+    return t
+
+fn media_kind(filename: str) -> str:
+    m = guess_type(filename)
+    if is_image(m):
+        return "image"
+    if is_audio(m):
+        return "audio"
+    if is_video(m):
+        return "video"
+    if is_text(m):
+        return "text"
+    if is_archive(m):
+        return "archive"
+    return "other"

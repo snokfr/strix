@@ -99,3 +99,32 @@ fn pow_imag(ar: f64, ai: f64, br: f64, bi: f64) -> f64:
     a = atan2(ai, ar)
     r = exp(br * log(m) - bi * a)
     return r * sin(br * a + bi * log(m))
+
+fn norm_sq(re: f64, im: f64) -> f64:
+    return re * re + im * im
+
+fn angle_deg(re: f64, im: f64) -> f64:
+    if re == 0.0 && im == 0.0:
+        return 0.0
+    return degrees(atan2(im, re))
+
+fn is_zero(re: f64, im: f64) -> bool:
+    return re == 0.0 && im == 0.0
+
+fn nearly_equal(ar: f64, ai: f64, br: f64, bi: f64) -> bool:
+    return modulus(ar - br, ai - bi) < 0.000000001
+
+fn recip_real(re: f64, im: f64) -> f64:
+    d = re * re + im * im
+    if d == 0.0:
+        return 0.0
+    return re / d
+
+fn recip_imag(re: f64, im: f64) -> f64:
+    d = re * re + im * im
+    if d == 0.0:
+        return 0.0
+    return 0.0 - im / d
+
+fn distance(ar: f64, ai: f64, br: f64, bi: f64) -> f64:
+    return modulus(ar - br, ai - bi)

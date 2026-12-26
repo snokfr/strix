@@ -73,3 +73,71 @@ fn strip_tags(s: str) -> str:
         elif !inside:
             out += c
     return out
+
+fn cdata(content: str) -> str:
+    return "<![CDATA[" + replace_all(content, "]]>", "]]]]><![CDATA[>") + "]]>"
+
+fn comment(text: str) -> str:
+    t = text
+    while contains(t, "--"):
+        t = replace_all(t, "--", "- -")
+    return "<!-- " + t + " -->"
+
+fn processing_instruction(target: str, data: str) -> str:
+    if !is_valid_tag(target):
+        return ""
+    if data == "":
+        return "<?" + target + "?>"
+    return "<?" + target + " " + data + "?>"
+
+fn element(name: str, attrs: str, content: str) -> str:
+    if !is_valid_tag(name):
+        return ""
+    open = "<" + name
+    if attrs != "":
+        open = open + " " + attrs
+    return open + ">" + content + "</" + name + ">"
+
+fn count_elements(xml_text: str, name: str) -> i32:
+    if !is_valid_tag(name):
+        return 0
+    needle = "<" + name
+    total = 0
+    i = 0
+    while i + len(needle) <= len(xml_text):
+        if substr(xml_text, i, len(needle)) == needle:
+            nxt = char_at(xml_text, i + len(needle))
+            if nxt == ">" || nxt == "/" || nxt == " " || nxt == "\t" || nxt == "\n":
+                total += 1
+                i += len(needle)
+                continue
+        i += 1
+    return total
+
+fn first_element_text(xml_text: str, name: str) -> str:
+    if !is_valid_tag(name):
+        return ""
+    open = "<" + name + ">"
+    close = "</" + name + ">"
+    p = index_of(xml_text, open)
+    if p < 0:
+        return ""
+    start = p + len(open)
+    rest = substr(xml_text, start, len(xml_text) - start)
+    e = index_of(rest, close)
+    if e < 0:
+        return ""
+    return substr(rest, 0, e)
+
+fn namespace_prefix(tag_name: str) -> str:
+    p = index_of(tag_name, ":")
+    if p <= 0:
+        return ""
+    return substr(tag_name, 0, p)
+
+fn is_self_closing(xml_text: str) -> bool:
+    t = trim(xml_text)
+    if len(t) < 3:
+        return false
+    return starts_with(t, "<") && ends_with(t, "/>")
+

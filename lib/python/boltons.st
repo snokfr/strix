@@ -78,3 +78,64 @@ fn byte_size_text(n: i64) -> str:
     rem = v % div
     tenth = (rem * i64(10) + div / i64(2)) / div
     return sign + str(v) + "." + str(tenth) + " " + label
+
+fn before_sep(s: str, sep: str) -> str:
+    if sep == "":
+        return s
+    p = index_of(s, sep)
+    if p < 0:
+        return s
+    return substr(s, 0, p)
+
+fn after_sep(s: str, sep: str) -> str:
+    if sep == "":
+        return ""
+    p = index_of(s, sep)
+    if p < 0:
+        return ""
+    return substr(s, p + len(sep), len(s) - p - len(sep))
+
+fn ensure_prefix(s: str, prefix: str) -> str:
+    if prefix == "" || starts_with(s, prefix):
+        return s
+    return prefix + s
+
+fn ensure_suffix(s: str, suffix: str) -> str:
+    if suffix == "" || ends_with(s, suffix):
+        return s
+    return s + suffix
+
+fn truncate_middle(s: str, width: i32) -> str:
+    if width <= 0:
+        return ""
+    if len(s) <= width:
+        return s
+    if width <= 3:
+        return substr(s, 0, width)
+    left = (width - 3) / 2
+    right = width - 3 - left
+    return substr(s, 0, left) + "..." + substr(s, len(s) - right, right)
+
+fn is_palindrome(s: str) -> bool:
+    clean = ""
+    for i in 0..len(s):
+        c = lower(char_at(s, i))
+        if (c >= "a" && c <= "z") || (c >= "0" && c <= "9"):
+            clean = clean + c
+    n = len(clean)
+    for i in 0..n / 2:
+        if char_at(clean, i) != char_at(clean, n - 1 - i):
+            return false
+    return true
+
+fn slug_text(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = lower(char_at(s, i))
+        if (c >= "a" && c <= "z") || (c >= "0" && c <= "9"):
+            out = out + c
+        elif out != "" && !ends_with(out, "-"):
+            out = out + "-"
+    while ends_with(out, "-"):
+        out = substr(out, 0, len(out) - 1)
+    return out

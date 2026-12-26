@@ -61,3 +61,51 @@ fn epsg_code(zone: i32, north: bool) -> i32:
         return 32600 + zone
     }
     return 32700 + zone
+
+fn valid_zone(zone: i32) -> bool:
+    return zone >= 1 && zone <= 60
+
+fn valid_band(band: str) -> bool:
+    if len(band) != 1:
+        return false
+    return index_of("CDEFGHJKLMNPQRSTUVWX", upper(band)) >= 0
+
+fn band_index(lat: f64) -> i32:
+    if lat < -80.0 || lat > 84.0:
+        return -1
+    idx = i32(floor((lat + 80.0) / 8.0))
+    if idx < 0:
+        idx = 0
+    if idx > 19:
+        idx = 19
+    return idx
+
+fn band_min_lat(band: str) -> f64:
+    idx = index_of("CDEFGHJKLMNPQRSTUVWX", upper(band))
+    if idx < 0:
+        return 0.0
+    return f64(idx * 8 - 80)
+
+fn band_max_lat(band: str) -> f64:
+    idx = index_of("CDEFGHJKLMNPQRSTUVWX", upper(band))
+    if idx < 0:
+        return 0.0
+    if idx == 19:
+        return 84.0
+    return f64(idx * 8 - 72)
+
+fn zone_from_epsg(code: i32) -> i32:
+    if code >= 32601 && code <= 32660:
+        return code - 32600
+    if code >= 32701 && code <= 32760:
+        return code - 32700
+    return 0
+
+fn is_north_epsg(code: i32) -> bool:
+    return code >= 32601 && code <= 32660
+
+fn epsg_for(lat: f64, lon: f64) -> i32:
+    if !valid_utm(lat, lon):
+        return 0
+    z = zone_for_longitude(lon)
+    return epsg_code(z, lat >= 0.0)

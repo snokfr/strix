@@ -73,3 +73,39 @@ fn is_number(s: str) -> bool:
         if c < 48 || c > 57:
             return false
     return true
+
+fn digit_text(d: i32) -> str:
+    if d < 0 || d > 35:
+        return ""
+    return char_at("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", d)
+
+fn is_base_number(s: str, base: i32) -> bool:
+    if base < 2 || base > 36:
+        return false
+    t = trim(s)
+    if len(t) == 0:
+        return false
+    start = 0
+    if char_at(t, 0) == "-" || char_at(t, 0) == "+":
+        start = 1
+    if start >= len(t):
+        return false
+    for i in start..len(t):
+        d = digit_val(char_at(t, i))
+        if d < 0 || d >= base:
+            return false
+    return true
+
+fn base_to_int_or(s: str, base: i32, fallback: i64) -> i64:
+    if !is_base_number(s, base):
+        return fallback
+    return base_to_int(s, base)
+
+fn parse_i32(s: str) -> i32:
+    return i32(base_to_int(s, 10))
+
+fn format_base(n: i64, base: i32, upper_flag: bool) -> str:
+    text = int_to_base(n, base)
+    if upper_flag:
+        return text
+    return lower(text)

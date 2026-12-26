@@ -83,3 +83,33 @@ fn strip_ansi(s: str) -> str:
             out = out + char_at(s, i)
             i += 1
     return out
+
+fn dim(text: str) -> str:
+    return wrap_ansi(text, 2)
+
+fn italic(text: str) -> str:
+    return wrap_ansi(text, 3)
+
+fn underline(text: str) -> str:
+    return wrap_ansi(text, 4)
+
+fn blink(text: str) -> str:
+    return wrap_ansi(text, 5)
+
+fn reverse_video(text: str) -> str:
+    return wrap_ansi(text, 7)
+
+fn strikethrough(text: str) -> str:
+    return wrap_ansi(text, 9)
+
+fn fg_256(text: str, n: i32) -> str:
+    if n < 0 || n > 255:
+        return text
+    esc = chr(27)
+    return esc + "[38;5;" + str(n) + "m" + text + esc + "[0m"
+
+fn bg_256(text: str, n: i32) -> str:
+    if n < 0 || n > 255:
+        return text
+    esc = chr(27)
+    return esc + "[48;5;" + str(n) + "m" + text + esc + "[0m"

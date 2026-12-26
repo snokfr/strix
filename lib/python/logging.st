@@ -515,3 +515,119 @@ fn log_rotating(path: str, max_bytes: i64, backups: i32, threshold: i32, level: 
 // UTC time.
 fn log_rotating_simple(path: str, max_bytes: i64, backups: i32, threshold: i32, level: i32, logger: str, message: str) -> bool:
     return log_rotating(path, max_bytes, backups, threshold, level, default_format(), logger, message, time_ms(), "log_rotating_simple", 0)
+
+// ---- Record inspection and formatting helpers ----
+
+fn _all_digits(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c < "0" || c > "9":
+            return false
+    return true
+
+// parse_level accepts a level name or a non-negative whole number as text.
+// Unknown names and negative or malformed numbers give -1.
+fn parse_level(value: str) -> i32:
+    t = trim(value)
+    if t == "":
+        return -1
+    if _all_digits(t):
+        return parse_int(t)
+    return level_number(t)
+
+// level_bucket maps any level number to its nearest standard bucket name.
+fn level_bucket(level: i32) -> str:
+    if level < 0:
+        return ""
+    if level == 0:
+        return "notset"
+    if level < 20:
+        return "debug"
+    if level < 30:
+        return "info"
+    if level < 40:
+        return "warning"
+    if level < 50:
+        return "error"
+    return "critical"
+
+fn _kv_needs_quote(s: str) -> bool:
+    if s == "":
+        return true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == " " || c == "=" || c == "\"" || c == "\\" || c == "\t" || c == "\n":
+            return true
+    return false
+
+fn _kv_escape(s: str) -> str:
+    bs = chr(92)
+    dq = chr(34)
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == bs || c == dq:
+            out += bs + c
+        elif c == "\n":
+            out += bs + "n"
+        elif c == "\t":
+            out += bs + "t"
+        else:
+            out += c
+    return out
+
+// format_kv renders a key=value pair for log fields. Values with spaces,
+// quotes, backslashes, or control blanks are quoted and escaped.
+fn format_kv(key: str, value: str) -> str:
+    if _kv_needs_quote(value):
+        return key + "=" + chr(34) + _kv_escape(value) + chr(34)
+    return key + "=" + value
+
+// record_fields lists the template fields format_record understands.
+fn record_fields() -> str:
+    return "asctime,created,msecs,levelname,levelno,name,message,funcName,lineno"
+
+// template_fields lists supported fields used by a template, once each, in
+// order of first use, joined by commas.
+fn template_fields(template: str) -> str:
+    out = ""
+    seen = ""
+    i = 0
+    n = len(template)
+    while i + 2 < n:
+        if char_at(template, i) == "%" && char_at(template, i + 1) == "(":
+            rest = substr(template, i + 2, n - i - 2)
+            close = index_of(rest, ")")
+            if close > 0:
+                field = substr(rest, 0, close)
+                key = "," + field + ","
+                if _is_template_field(field) && index_of(seen, key) < 0:
+                    seen += key
+                    if out != "":
+                        out += ","
+                    out += field
+                i = i + 2 + close + 1
+                continue
+        i += 1
+    return out
+
+// strip_timestamp removes a leading "YYYY-MM-DD HH:MM:SS " from a line.
+fn strip_timestamp(line: str) -> str:
+    if len(line) >= 20 && char_at(line, 4) == "-" && char_at(line, 7) == "-" && char_at(line, 10) == " " && char_at(line, 13) == ":" && char_at(line, 16) == ":":
+        return substr(line, 20, len(line) - 20)
+    return line
+
+// count_records counts non-empty lines in multi-line log text.
+fn count_records(text: str) -> i32:
+    if text == "":
+        return 0
+    count = 0
+    start = 0
+    for i in 0..=len(text):
+        if i == len(text) || char_at(text, i) == "\n":
+            if trim(substr(text, start, i - start)) != "":
+                count += 1
+            start = i + 1
+    return count

@@ -50,3 +50,40 @@ fn join2(a: str, b: str) -> str:
     if ends_with(a, "/") || ends_with(a, "\\"):
         return a + b
     return a + "/" + b
+
+fn is_absolute_path(path: str) -> bool:
+    if path == "":
+        return false
+    c = char_at(path, 0)
+    if c == "/" || c == "\\":
+        return true
+    if len(path) >= 2 && char_at(path, 1) == ":":
+        d = char_at(path, 0)
+        return (d >= "A" && d <= "Z") || (d >= "a" && d <= "z")
+    return false
+
+fn has_extension(path: str) -> bool:
+    return extension(path) != ""
+
+fn replace_extension(path: str, new_ext: str) -> str:
+    ext = new_ext
+    if ext != "" && char_at(ext, 0) != ".":
+        ext = "." + ext
+    stem = file_stem(path)
+    if stem == "":
+        return path
+    folder = dir_name(path)
+    return join2(folder, stem + ext)
+
+fn strip_trailing_separator(path: str) -> str:
+    end = len(path)
+    while end > 0 && (char_at(path, end - 1) == "/" || char_at(path, end - 1) == "\\"):
+        end -= 1
+    if end == 0:
+        if len(path) > 0:
+            return substr(path, 0, 1)
+        return path
+    return substr(path, 0, end)
+
+fn extension_lower(path: str) -> str:
+    return lower(extension(path))

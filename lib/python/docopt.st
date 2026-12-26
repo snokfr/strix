@@ -110,3 +110,54 @@ fn get_option(args: str, flag: str) -> str:
         if starts_with(tok, flag + "="):
             return substr(tok, len(flag) + 1, len(tok) - len(flag) - 1)
     return ""
+
+fn has_command(doc: str, word: str) -> bool:
+    toks = usage_tokens(doc)
+    if trim(toks) == "":
+        return false
+    for i in 0..split_count(toks, ","):
+        if trim(split_get(toks, ",", i)) == word:
+            return true
+    return false
+
+fn positional_count(args: str) -> i32:
+    count = 0
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        if !starts_with(tok, "-"):
+            count += 1
+        i = skip_spaces(args, i + len(tok))
+    return count
+
+fn has_flag(args: str, flag: str) -> bool:
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        if tok == flag || starts_with(tok, flag + "="):
+            return true
+        i = skip_spaces(args, i + len(tok))
+    return false
+
+fn option_value(args: str, flag: str, fallback: str) -> str:
+    v = get_option(args, flag)
+    if v == "":
+        return fallback
+    return v
+
+fn tokens_text(args: str) -> str:
+    out = ""
+    i = skip_spaces(args, 0)
+    while i < len(args):
+        tok = take_token(args, i)
+        if out != "":
+            out += ","
+        out += tok
+        i = skip_spaces(args, i + len(tok))
+    return out
+
+fn command_matches(doc: str, args: str) -> bool:
+    cmd = command_name(doc)
+    if cmd == "":
+        return false
+    return get_positional(args, 0) == cmd

@@ -63,3 +63,29 @@ fn wrap_index(index: i32, length: i32) -> i32:
     if idx < 0 || idx >= length:
         return -1
     return idx
+
+fn typecode_group(code: str) -> str:
+    if code == "b" || code == "h" || code == "i" || code == "l" || code == "q":
+        return "signed"
+    if code == "B" || code == "H" || code == "I" || code == "L" || code == "Q":
+        return "unsigned"
+    if code == "c":
+        return "char"
+    if code == "f" || code == "d":
+        return "float"
+    return "unknown"
+
+fn is_signed_code(code: str) -> bool:
+    return code == "b" || code == "h" || code == "i" || code == "l" || code == "q"
+
+fn is_unsigned_code(code: str) -> bool:
+    return code == "B" || code == "H" || code == "I" || code == "L" || code == "Q"
+
+fn is_float_code(code: str) -> bool:
+    return code == "f" || code == "d"
+
+fn typecode_bits(code: str) -> i32:
+    size = typecode_size(code)
+    if size <= 0:
+        return 0
+    return size * 8

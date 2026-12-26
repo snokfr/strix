@@ -4,6 +4,85 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v12.0.0 (2026-12-26)
+
+v12.0 is a library expansion release. Ten parallel subagents added **1,740 new
+public functions** across all **261** bundled libraries without changing the
+catalog (201 Python-inspired, 30 C++-inspired, 30 C#-inspired). Public exports
+grow from 1,823 to **3,563**; every library gained at least 5 new functions,
+and every library now has at least 9 public functions. There are no new
+libraries, no new syntax, and no new generated built-ins. Version `12.0.0`; C
+header `Strix v12.0`; usage says v12.0; WinHTTP user agent says `Strix/12.0`.
+Old syntax, examples, tests, and docs keep working.
+
+**Expanded libraries (all 261, +1,740 functions)**
+
+- Python-inspired (201): math and number theory (`factorial`, `comb`, `perm`,
+  `fib`, `clamp`, `is_prime`, `sum_digits`, `digital_root`), regex and text
+  (`digits_only`, `normalize_spaces`, `count_word`, `find_all_numbers`), CSV
+  (`field_index`, `row_sum_numeric`, `last_row`), JSON (`is_object`, `has_key`,
+  `minify`, `array_string`), dates and calendars (`datetime.add_months`,
+  `calendar.quarter`, `pendulum.weekday_of`, `calendar.days_remaining`),
+  statistics (`z_score`, `coefficient_of_variation`, `sum_values`), network
+  (`ipaddress.network_address`, `urllib.query_keys`, `validators.is_ipv4`),
+  fractions, colors, Roman numerals, encoding, tables, generated data, and
+  more.
+- C++-inspired (30): algorithm and comparison helpers (`cpp_algorithm.min3`,
+  `max3`, `clamp_decimal`, `cpp_compare.median3_i32`),
+  strings (`cpp_string.is_palindrome`, `strip_prefix`, `replace_first`),
+  tuples, optional values, chronology, numeric/iterator helpers, formatting,
+  limits, iomanip, utility, complex, valarray, variant, bitset, locale, and
+  streams.
+- C#-inspired (30): LINQ and math (`cs_linq.sum_multiples`, `product_to`,
+  `cs_math.gcd_i32`, `round_to`, `floor_div`), strings and collections
+  (`cs_string.extract_digits`, `cs_collections.load_factor_percent`), chars,
+  URIs, JSON, time spans, money/decimal formatting, encodings, bitsets, arrays,
+  regex, progress, and more.
+- Limits stay scalar: list-style input uses comma-separated text, large
+  algorithms are bounded, and public signatures take and return scalar values
+  only. Every entry in [docs/LIBRARIES.md](docs/LIBRARIES.md) lists its exact
+  public functions; `TestLibraryDocsMatchExports` checks all 261 entries and
+  rejects duplicate names.
+
+**Fixes found during the expansion**
+
+- `pathvalidate.strip_extension` now strips extensions from bare names and
+  hidden files; `cs_guid.is_empty_guid` accepts compact all-zero GUIDs;
+  `pathlib.is_root("C:/")` is true; `anytree.rename_node("/", name)` keeps a
+  rooted path. Three new public names that contained the hidden decimal type
+  text were renamed to `clamp_decimal`, `json_number_decimal`, and
+  `abs_diff_i64` so user docs stay clean.
+- Audit fixes: `math.isqrt` no longer overflows near `2147483647`; `math.comb`
+  computes exact `i64` values up to the signed 64-bit limit (for example
+  `comb(62, 31)` and `comb(66, 33)`) and returns `-1` on overflow;
+  `cs_collections.next_capacity` and `capacity_for_load` use `i64` math and
+  return `-1` when the capacity does not fit in `i32`; `cs_linq.count_multiples_range`
+  uses O(1) arithmetic and returns `-1` when the count does not fit;
+  `platform.compiler()` reports `strixc 12.0.0`; GUIDE wording fixed.
+  Regression checks added to `TestCLIv12LibraryFeatures`.
+
+**Tests, docs, and reports**
+
+- New `library_features_test.go` (`TestCLIv12LibraryFeatures`) builds and runs
+  a program that samples new functions from 27 libraries across all 10 batches
+  with exact output checks. New `TestLibraryArchitectureScale` in
+  `tests/modules_test.go` enforces at least 9 public functions per library and
+  at least 3,500 public functions in total (1,740 over the v11 baseline).
+- Fixture grows from 228 to **254 assertions** (26 new v12 checks covering
+  regex, colors, CSV, fuzzy matching, collections, validators, algorithm
+  helpers, encoding, dates, IP addresses, JSON, math, fractions, Roman
+  numerals, money, bit sets, and table sizing).
+- `docs/LIBRARIES.md` Functions lists regenerated for all 261 modules; README,
+  GUIDE (v12.0 intro, section 22 limits, section 23 expansion and example),
+  COMPILING, LIBRARIES, CHANGELOG, and AGENT updated to v12.0; all 27 existing
+  `.c` goldens regenerated for the v12.0 header.
+- Checks: gofmt, go vet, full Go test suite, warning-free builds of all 20
+  examples, and the user-doc hidden-type grep pass.
+- Fidelity 100-round report: 100 rounds, 261 libraries, **611,400 checks**,
+  0 failures (4m29.469s, 254 fixture assertions per round). Polish 100-round
+  report: 100 rounds, **41,200 checks**, 0 failures (11.985s). Reports live in
+  [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+
 ## v11.0.0 (2026-12-26)
 
 v11.0 is a compiler-and-library release. It adds **11 built-in functions** and

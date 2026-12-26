@@ -38,3 +38,46 @@ fn clamp_index(index: i32, length: i32) -> i32:
     if index >= length:
         return length - 1
     return index
+
+fn wrap_index(index: i32, length: i32) -> i32:
+    if length <= 0:
+        return -1
+    r = index % length
+    if r < 0:
+        r += length
+    return r
+
+fn is_valid_index(index: i32, length: i32) -> bool:
+    return length > 0 && index >= 0 && index < length
+
+fn range_count(start: i32, stop: i32, stride: i32) -> i32:
+    if stride <= 0 || stop <= start:
+        return 0
+    return (stop - start + stride - 1) / stride
+
+fn last_index(length: i32) -> i32:
+    if length <= 0:
+        return -1
+    return length - 1
+
+fn slice_count(length: i32, start: i32, stop: i32) -> i32:
+    if length <= 0:
+        return 0
+    s = start
+    e = stop
+    if s < 0:
+        s = 0
+    if e < 0:
+        e = 0
+    if s > length:
+        s = length
+    if e > length:
+        e = length
+    if e <= s:
+        return 0
+    return e - s
+
+fn sum_arithmetic(first: i32, count: i32, stride: i32) -> i64:
+    if count <= 0:
+        return 0
+    return i64(count) * i64(first) + i64(stride) * i64(count) * i64(count - 1) / 2

@@ -82,3 +82,70 @@ fn first_positional(args: str) -> str:
         if len(tok) > 0 && !starts_with(tok, "-"):
             return tok
     return ""
+
+fn option_value(args: str, name: str, fallback: str) -> str:
+    if !has_option(args, name):
+        return fallback
+    return option_arg(args, name)
+
+fn has_any_flag(args: str, flags: str) -> bool:
+    if trim(flags) == "":
+        return false
+    n = split_count(flags, ",")
+    for i in 0..n:
+        f = trim(split_get(flags, ",", i))
+        if f != "" && find_flag(args, f):
+            return true
+    return false
+
+fn flag_count(args: str) -> i32:
+    norm = normalize_args(args)
+    n = len(norm)
+    pos = 0
+    count = 0
+    while pos < n:
+        while pos < n && char_at(norm, pos) == " ":
+            pos += 1
+        start = pos
+        while pos < n && char_at(norm, pos) != " ":
+            pos += 1
+        tok = substr(norm, start, pos - start)
+        if len(tok) > 1 && starts_with(tok, "-"):
+            count += 1
+    return count
+
+fn positional_list(args: str) -> str:
+    norm = normalize_args(args)
+    n = len(norm)
+    pos = 0
+    out = ""
+    while pos < n:
+        while pos < n && char_at(norm, pos) == " ":
+            pos += 1
+        start = pos
+        while pos < n && char_at(norm, pos) != " ":
+            pos += 1
+        tok = substr(norm, start, pos - start)
+        if len(tok) > 0 && !starts_with(tok, "-"):
+            if out != "":
+                out = out + ","
+            out = out + tok
+    return out
+
+fn strip_flags(args: str) -> str:
+    norm = normalize_args(args)
+    n = len(norm)
+    pos = 0
+    out = ""
+    while pos < n:
+        while pos < n && char_at(norm, pos) == " ":
+            pos += 1
+        start = pos
+        while pos < n && char_at(norm, pos) != " ":
+            pos += 1
+        tok = substr(norm, start, pos - start)
+        if len(tok) > 0 && !starts_with(tok, "-"):
+            if out != "":
+                out = out + " "
+            out = out + tok
+    return out

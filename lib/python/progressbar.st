@@ -76,3 +76,59 @@ fn spinner_frame(tick: i32) -> str:
 
 fn counter_text(done: i32, total: i32) -> str:
     return str(done) + "/" + str(total)
+
+// bar_equals uses '=' marks and '-' gaps.
+fn bar_equals(percent: i32, width: i32) -> str:
+    p = clamp_percent(percent)
+    w = width
+    if w < 1:
+        w = 1
+    filled = (p * w + 50) / 100
+    body = ""
+    for i in 0..w:
+        if i < filled:
+            body += "="
+        else:
+            body += "-"
+    return "[" + body + "] " + str(p) + "%"
+
+// bar_with_label puts a label before a bar.
+fn bar_with_label(percent: i32, width: i32, label: str) -> str:
+    if label == "":
+        return bar(percent, width)
+    return label + " " + bar(percent, width)
+
+// percent_text gives a clamped percentage with a percent sign.
+fn percent_text(percent: i32) -> str:
+    return str(clamp_percent(percent)) + "%"
+
+// speed_per_hour gives rounded items per hour from a done count and elapsed seconds.
+fn speed_per_hour(done: i32, elapsed_seconds: i32) -> i32:
+    if done <= 0 || elapsed_seconds <= 0:
+        return 0
+    rate = (i64(done) * 3600 + i64(elapsed_seconds) / 2) / i64(elapsed_seconds)
+    if rate > 2147483647:
+        return 2147483647
+    return i32(rate)
+
+// remaining_items is total - done, clamped at zero.
+fn remaining_items(done: i32, total: i32) -> i32:
+    if total <= 0 || done >= total:
+        return 0
+    if done < 0:
+        return total
+    return total - done
+
+// is_complete is true when a positive total has been reached.
+fn is_complete(done: i32, total: i32) -> bool:
+    return total > 0 && done >= total
+
+// cycle_frame picks a character from frames by tick, wrapping in both directions.
+fn cycle_frame(tick: i32, frames: str) -> str:
+    n = len(frames)
+    if n == 0:
+        return ""
+    idx = tick % n
+    if idx < 0:
+        idx += n
+    return char_at(frames, idx)

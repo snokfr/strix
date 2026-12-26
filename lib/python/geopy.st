@@ -106,3 +106,35 @@ fn destination_lon(lat: f64, lon: f64, bearing_deg: f64, distance_km: f64) -> f6
     den = cos(d) - sin(p1) * sin(p2)
     l2 = l1 + atan2_approx(num, den)
     return rad_to_deg(l2)
+
+fn haversine_meters(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64:
+    return haversine_km(lat1, lon1, lat2, lon2) * 1000.0
+
+fn haversine_nautical_miles(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64:
+    return haversine_km(lat1, lon1, lat2, lon2) / 1.852
+
+fn midpoint_lat(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64:
+    p1 = deg_to_rad(lat1)
+    p2 = deg_to_rad(lat2)
+    dl = deg_to_rad(lon2 - lon1)
+    bx = cos(p2) * cos(dl)
+    by = cos(p2) * sin(dl)
+    xden = cos(p1) + bx
+    return rad_to_deg(atan2_approx(sin(p1) + sin(p2), sqrt(xden * xden + by * by)))
+
+fn midpoint_lon(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64:
+    p1 = deg_to_rad(lat1)
+    p2 = deg_to_rad(lat2)
+    dl = deg_to_rad(lon2 - lon1)
+    bx = cos(p2) * cos(dl)
+    by = cos(p2) * sin(dl)
+    l1 = deg_to_rad(lon1)
+    return rad_to_deg(l1 + atan2_approx(by, cos(p1) + bx))
+
+fn bearing_difference(a: f64, b: f64) -> f64:
+    d = abs(a - b)
+    while d > 360.0:
+        d = d - 360.0
+    if d > 180.0:
+        d = 360.0 - d
+    return d

@@ -52,3 +52,31 @@ fn fletcher16(s: str) -> i32:
 
 fn verify_crc(s: str, expected: i64) -> bool:
     return crc32(s) == expected
+
+fn fnv1a32(s: str) -> i64:
+    h = i64(2166136261)
+    for i in 0..len(s):
+        h = h ^ i64(ord(char_at(s, i)))
+        h = (h * 16777619) & 4294967295
+    return h
+
+fn fnv1a32_hex(s: str) -> str:
+    return to_hex(fnv1a32(s), 8)
+
+fn djb2(s: str) -> i64:
+    h = i64(5381)
+    for i in 0..len(s):
+        h = ((h * 33) + i64(ord(char_at(s, i)))) & 4294967295
+    return h
+
+fn djb2_hex(s: str) -> str:
+    return to_hex(djb2(s), 8)
+
+fn checksum_xor(s: str) -> i32:
+    x = 0
+    for i in 0..len(s):
+        x = x ^ ord(char_at(s, i))
+    return x & 255
+
+fn verify_adler(s: str, expected: i64) -> bool:
+    return adler32(s) == expected

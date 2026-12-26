@@ -141,3 +141,63 @@ fn shuffle_order(seed: i32, n: i32) -> str:
             out = out + ","
         out = out + str(idx)
     return out
+
+// pick_int picks one integer from comma-separated text.
+fn pick_int(seed: i32, items: str) -> i32:
+    n = _item_count(items)
+    if n == 0:
+        return 0
+    return parse_int(_item_at(items, randint(seed, 0, n - 1)))
+
+// pick_float picks one decimal from comma-separated text.
+fn pick_float(seed: i32, items: str) -> f64:
+    n = _item_count(items)
+    if n == 0:
+        return 0.0
+    return parse_float(_item_at(items, randint(seed, 0, n - 1)))
+
+// sample_indices picks k distinct indices from 0..n-1, in shuffle order.
+fn sample_indices(seed: i32, n: i32, k: i32) -> str:
+    if n <= 0 || k <= 0:
+        return ""
+    if k > n:
+        k = n
+    order = shuffle_order(seed, n)
+    out = ""
+    for i in 0..k:
+        if i > 0:
+            out = out + ","
+        out = out + _item_at(order, i)
+    return out
+
+// weighted_choice picks an item using matching comma-separated weights.
+fn weighted_choice(seed: i32, items: str, weights: str) -> str:
+    idx = weighted_index(seed, weights)
+    return _item_at(items, idx)
+
+// permutation_text returns the comma-separated items in seeded shuffle order.
+fn permutation_text(seed: i32, items: str) -> str:
+    n = _item_count(items)
+    if n == 0:
+        return ""
+    order = shuffle_order(seed, n)
+    out = ""
+    for i in 0..n:
+        if i > 0:
+            out = out + ","
+        out = out + _item_at(items, parse_int(_item_at(order, i)))
+    return out
+
+// dice_roll gives a seeded roll from 1 to sides.
+fn dice_roll(seed: i32, sides: i32) -> i32:
+    if sides <= 0:
+        return 0
+    return randint(seed, 1, sides)
+
+// bernoulli gives true with probability p.
+fn bernoulli(seed: i32, p: f64) -> bool:
+    if p <= 0.0:
+        return false
+    if p >= 1.0:
+        return true
+    return next_unit(seed) < p

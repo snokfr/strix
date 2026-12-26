@@ -60,6 +60,21 @@ use tabulate
 use tqdm
 use prettytable
 use terminaltables
+use re
+use cs_char
+use cs_uri
+use csv
+use collections
+use cpp_compare
+use cpp_string
+use cs_string
+use string
+use calendar
+use datetime
+use ipaddress
+use fractions
+use cs_decimal
+use cs_timespan
 
 fn check(ok: bool, label: str):
     if !ok:
@@ -356,5 +371,33 @@ check(contains(terminaltables.render("Name,Age" + chr(10) + "Ada,30", "4,3", "do
 check(contains(tabulate.format_table("Name,Age" + chr(10) + "Ada,30", "4,3", "l,r", "grid"), "| Ada  |  30 |") && contains(tabulate.format_table("Name,Age" + chr(10) + "Ada,30", "4,3", "l,r", "pipe"), "| ---- | --- |") && tabulate.align_text("x", 3, "r") == "  x", "v11 tabulate")
 check(tqdm.format_progress(5, 10, 10, 2500) == "[#####-----] 50% 5/10 2 it/s eta 0:02" && tqdm.elapsed_text(3725000) == "1:02:05" && tqdm.eta_text(5, 10, 2500) == "0:02" && tqdm.rate_text_ms(5, 2500) == "2 it/s" && tqdm.format_progress_label(1, 2, 4, 1000, "job") == "job: [##--] 50% 1/2 1 it/s eta 0:01", "v11 tqdm")
 check(tqdm.clock(65) == "1:05" && tqdm.rate_text(5, 2) == "2 it/s" && tqdm.percent_text(1, 3) == "33%", "v11 tqdm legacy")
+
+check(re.digits_only("a1b22c") == "122" && re.normalize_spaces("  a   b  ") == "a b", "v12 re helpers")
+check(webcolors.invert_hex("#000000") == "#ffffff" && webcolors.is_dark("#000000"), "v12 webcolors helpers")
+check(cs_char.hex_value("f") == 15 && cs_char.char_is_hex("a") && !cs_char.char_is_hex("g"), "v12 cs_char helpers")
+check(cs_uri.query_param("https://x.test/a?k=v&z=1", "k") == "v", "v12 cs_uri helpers")
+check(csv.field_index("id,name,city", "city") == 2 && csv.row_sum_numeric("1,2.5,3") == 6.5, "v12 csv helpers")
+check(textdistance.lcs_length("abcde", "ace") == 3, "v12 textdistance helpers")
+check(collections.most_common_word("b a a c") == "a" && collections.is_unique_chars("abc"), "v12 collections helpers")
+check(cpp_compare.median3_i32(3, 1, 2) == 2, "v12 cpp_compare helpers")
+check(validators.is_ipv4("192.168.1.1") && !validators.is_ipv4("999.1.1.1"), "v12 validators helpers")
+check(cpp_algorithm.clamp_decimal(5.0, 1.0, 3.0) == 3.0 && cpp_algorithm.min3(3, 1, 2) == 1, "v12 cpp_algorithm helpers")
+check(cs_string.extract_digits("a1b23") == "123", "v12 cs_string helpers")
+check(base64.pad_base64("YQ") == "YQ==" && base64.encoded_length(3) == 4, "v12 base64 helpers")
+check(string.swap_case("aBc") == "AbC", "v12 string helpers")
+check(semver.is_stable("1.2.3") && !semver.is_stable("1.2.3-beta"), "v12 semver helpers")
+check(cpp_string.is_palindrome("Racecar") && cpp_string.strip_prefix("foobar", "foo") == "bar", "v12 cpp_string helpers")
+check(cs_linq.sum_multiples(10, 3) == 18 && cs_linq.product_to(5) == 120, "v12 cs_linq helpers")
+check(calendar.quarter(5) == 2 && calendar.month_short(12) == "Dec", "v12 calendar helpers")
+check(datetime.month_name(12) == "December" && datetime.add_months("2024-01-31", 1) == "2024-02-29", "v12 datetime helpers")
+check(ipaddress.address_count(24) == 256 && ipaddress.address_class("10.0.0.1") == "A", "v12 ipaddress helpers")
+jd2 = chr(123) + " " + chr(34) + "a" + chr(34) + " : [ 1, 2 ] " + chr(125)
+check(json.minify(jd2) == chr(123) + chr(34) + "a" + chr(34) + ":[1,2]" + chr(125), "v12 json helpers")
+check(math.factorial(5) == 120 && math.comb(5, 2) == 10 && math.is_prime(7), "v12 math helpers")
+check(fractions.to_decimal(1, 4) == 0.25 && roman.roman_multiply("X", 3) == "XXX", "v12 fractions roman helpers")
+check(cs_decimal.format_money(1234) == "$12.34", "v12 cs_decimal helpers")
+check(cs_timespan.hours_component(3661) == 1 && cs_timespan.seconds_component(3661) == 1, "v12 cs_timespan helpers")
+check(prettytable.table_width("4,3") == 14 && prettytable.row_count("a,b" + chr(10) + "c,d") == 2, "v12 prettytable helpers")
+check(cpp_bitset.bit_to_text(5, 4) == "0101", "v12 cpp_bitset helpers")
 
 print("FIDELITY OK")

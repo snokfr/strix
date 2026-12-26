@@ -69,3 +69,59 @@ fn strip_trailing(path: str) -> str:
     while n > 1 && char_at(path, n - 1) == "/":
         n -= 1
     return substr(path, 0, n)
+
+fn dirname(path: str) -> str:
+    n = normalize(path)
+    if n == "." || n == "/":
+        return n
+    last = -1
+    for i in 0..len(n):
+        if char_at(n, i) == "/":
+            last = i
+    if last < 0:
+        return "."
+    if last == 0:
+        return "/"
+    return substr(n, 0, last)
+
+fn basename(path: str) -> str:
+    n = normalize(path)
+    if n == "/":
+        return ""
+    last = -1
+    for i in 0..len(n):
+        if char_at(n, i) == "/":
+            last = i
+    if last < 0:
+        return n
+    return substr(n, last + 1, len(n) - last - 1)
+
+fn join_path(base: str, child: str) -> str:
+    if child == "":
+        return normalize(base)
+    if is_absolute(child):
+        return normalize(child)
+    if base == "" || base == ".":
+        return normalize(child)
+    return normalize(base + "/" + child)
+
+fn extension(path: str) -> str:
+    parts = split_ext(path)
+    bar = index_of(parts, "|")
+    if bar < 0:
+        return ""
+    return substr(parts, bar + 1, len(parts) - bar - 1)
+
+fn stem(path: str) -> str:
+    parts = split_ext(path)
+    bar = index_of(parts, "|")
+    base = parts
+    if bar >= 0:
+        base = substr(parts, 0, bar)
+    return basename(base)
+
+fn is_hidden_name(path: str) -> bool:
+    b = basename(path)
+    if b == "" || b == "." || b == "..":
+        return false
+    return starts_with(b, ".")

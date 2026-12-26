@@ -91,3 +91,47 @@ fn seeded_token(seed: i64, length: i32) -> str:
         r = i32(state % base)
         out += char_at(alpha, r)
     return out
+
+fn is_uuid_like(s: str) -> bool:
+    return uuid_like(s) != ""
+
+fn uuid_lower(s: str) -> str:
+    u = uuid_like(compact(s))
+    if u == "":
+        return ""
+    return lower(u)
+
+fn uuid_upper(s: str) -> str:
+    u = uuid_lower(s)
+    if u == "":
+        return ""
+    return upper(u)
+
+fn encode_padded(n: i64, length: i32) -> str:
+    if n < 0 || length <= 0:
+        return ""
+    e = encode(n)
+    if len(e) >= length:
+        return e
+    return repeat(char_at(alphabet(), 0), length - len(e)) + e
+
+fn decode_or(s: str, fallback: i64) -> i64:
+    v = decode(s)
+    if v < 0:
+        return fallback
+    return v
+
+// seeded_uuid gives a repeatable UUID-shaped token for a seed (not random
+// enough for real IDs; use uuid-style library functions for real tokens).
+fn seeded_uuid(seed: i64) -> str:
+    hex = "0123456789abcdef"
+    state = seed % i64(2147483647)
+    if state < 0:
+        state = -state
+    if state == 0:
+        state = i64(1)
+    out = ""
+    for i in 0..32:
+        state = (state * i64(48271)) % i64(2147483647)
+        out += char_at(hex, i32(state % i64(16)))
+    return uuid_like(out)

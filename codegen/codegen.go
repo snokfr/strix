@@ -91,7 +91,7 @@ var reservedNames = map[string]bool{
 }
 
 // Version is written into the generated C header comment.
-const Version = "11.0"
+const Version = "12.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -1038,7 +1038,7 @@ static __attribute__((unused)) const char *strix_http_request(const char *method
     HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
     char *out = NULL;
     const char *result = "";
-    hSession = WinHttpOpen(L"Strix/11.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    hSession = WinHttpOpen(L"Strix/12.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
     WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
     hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);

@@ -37,3 +37,34 @@ fn compound_value(principal: f64, rate: f64, periods: i32) -> f64:
     if periods < 0:
         return principal
     return principal * pow(1.0 + rate, f64(periods))
+
+fn future_value(present: f64, rate: f64, periods: i32) -> f64:
+    if periods < 0:
+        return 0.0
+    return present * pow(1.0 + rate, f64(periods))
+
+fn present_value(future: f64, rate: f64, periods: i32) -> f64:
+    if periods < 0:
+        return 0.0
+    factor = pow(1.0 + rate, f64(periods))
+    if factor == 0.0:
+        return 0.0
+    return future / factor
+
+fn rule_of_72(rate_percent: f64) -> f64:
+    if rate_percent <= 0.0:
+        return 0.0
+    return 72.0 / rate_percent
+
+fn discount_factor(rate: f64, periods: i32) -> f64:
+    if periods < 0:
+        return 0.0
+    factor = pow(1.0 + rate, f64(periods))
+    if factor == 0.0:
+        return 0.0
+    return 1.0 / factor
+
+fn drawdown(peak: f64, trough: f64) -> f64:
+    if peak <= 0.0:
+        return 0.0
+    return (trough - peak) / peak

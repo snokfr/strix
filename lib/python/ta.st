@@ -34,3 +34,24 @@ fn stoch(close: f64, low: f64, high: f64) -> f64:
     if high == low:
         return 50.0
     return (close - low) / (high - low) * 100.0
+
+fn atr(tr_sum: f64, period: i32) -> f64:
+    if period <= 0:
+        return 0.0
+    return tr_sum / f64(period)
+
+fn dema(ema1: f64, ema2: f64) -> f64:
+    return 2.0 * ema1 - ema2
+
+fn tema(ema1: f64, ema2: f64, ema3: f64) -> f64:
+    return 3.0 * ema1 - 3.0 * ema2 + ema3
+
+fn cci(tp: f64, sma_tp: f64, mean_dev: f64) -> f64:
+    if mean_dev == 0.0:
+        return 0.0
+    return (tp - sma_tp) / (0.015 * mean_dev)
+
+fn volatility_percent(high: f64, low: f64, close: f64) -> f64:
+    if close == 0.0:
+        return 0.0
+    return (high - low) / close * 100.0

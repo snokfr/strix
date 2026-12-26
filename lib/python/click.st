@@ -32,3 +32,21 @@ fn param_count(line: str) -> i32:
             count += 1
             inword = true
     return count
+
+fn success(text: str) -> str:
+    return style(text, 32)
+
+fn error(text: str) -> str:
+    return style(text, 31)
+
+fn warning(text: str) -> str:
+    return style(text, 33)
+
+fn info(text: str) -> str:
+    return style(text, 36)
+
+fn usage_line(name: str, args: str) -> str:
+    a = trim(args)
+    if a == "":
+        return "Usage: " + name
+    return "Usage: " + name + " " + a

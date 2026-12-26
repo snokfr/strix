@@ -74,3 +74,24 @@ fn zone_label(zone: str) -> str:
     if !known(zone):
         return ""
     return zone + " (" + format_offset(offset_minutes(zone)) + ")"
+
+fn is_utc(zone: str) -> bool:
+    return zone == "UTC" || zone == "GMT"
+
+fn utc_minutes(hour: i32, minute: i32, zone: str) -> i32:
+    v = (hour * 60 + minute - offset_minutes(zone)) % 1440
+    if v < 0:
+        v += 1440
+    return v
+
+fn local_minutes(hour: i32, minute: i32, zone: str) -> i32:
+    v = (hour * 60 + minute + offset_minutes(zone)) % 1440
+    if v < 0:
+        v += 1440
+    return v
+
+fn same_offset(a: str, b: str) -> bool:
+    return known(a) && known(b) && offset_minutes(a) == offset_minutes(b)
+
+fn is_daylight_zone(zone: str) -> bool:
+    return zone == "EDT" || zone == "CDT" || zone == "MDT" || zone == "PDT" || zone == "CEST"

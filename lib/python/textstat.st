@@ -76,3 +76,66 @@ fn flesch_kincaid_grade(s: str) -> f64:
     if w == 0 || sent == 0:
         return 0.0
     return 0.39 * (f64(w) / f64(sent)) + 11.8 * (f64(syll) / f64(w)) - 15.59
+
+fn letter_count(s: str) -> i32:
+    total = 0
+    for i in 0..len(s):
+        o = ord(char_at(s, i))
+        if (o >= 65 && o <= 90) || (o >= 97 && o <= 122):
+            total += 1
+    return total
+
+fn avg_word_length(s: str) -> f64:
+    w = word_count(s)
+    if w == 0:
+        return 0.0
+    return f64(letter_count(s)) / f64(w)
+
+fn avg_sentence_length(s: str) -> f64:
+    w = word_count(s)
+    sent = sentence_count(s)
+    if w == 0 || sent == 0:
+        return 0.0
+    return f64(w) / f64(sent)
+
+fn long_word_count(s: str) -> i32:
+    total = 0
+    cur = 0
+    for i in 0..len(s):
+        c = char_at(s, i)
+        o = ord(c)
+        alphabet = (o >= 65 && o <= 90) || (o >= 97 && o <= 122) || o == 39
+        if alphabet:
+            cur += 1
+        else:
+            if cur >= 7:
+                total += 1
+            cur = 0
+    if cur >= 7:
+        total += 1
+    return total
+
+fn polysyllable_count(s: str) -> i32:
+    total = 0
+    cur = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        o = ord(c)
+        alphabet = (o >= 65 && o <= 90) || (o >= 97 && o <= 122) || o == 39
+        if alphabet:
+            cur = cur + c
+        elif cur != "":
+            if syllable_count(cur) >= 3:
+                total += 1
+            cur = ""
+    if cur != "" && syllable_count(cur) >= 3:
+        total += 1
+    return total
+
+fn gunning_fog(s: str) -> f64:
+    w = word_count(s)
+    sent = sentence_count(s)
+    if w == 0 || sent == 0:
+        return 0.0
+    complex_words = polysyllable_count(s)
+    return 0.4 * (f64(w) / f64(sent) + 100.0 * f64(complex_words) / f64(w))

@@ -157,3 +157,61 @@ fn banner_with(text: str, gap: i32) -> str:
 
 fn banner(text: str) -> str:
     return banner_with(text, 1)
+
+fn center_line(text: str, width: i32) -> str:
+    if width <= len(text):
+        return text
+    left = (width - len(text)) / 2
+    right = width - len(text) - left
+    return repeat(" ", left) + text + repeat(" ", right)
+
+fn banner_width(text: str, gap: i32) -> i32:
+    art = banner_with(text, gap)
+    lines = split_count(art, "\n")
+    best = 0
+    for i in 0..lines:
+        line = split_get(art, "\n", i)
+        if len(line) > best:
+            best = len(line)
+    return best
+
+fn banner_center(text: str, width: i32) -> str:
+    art = banner_with(text, 1)
+    lines = split_count(art, "\n")
+    out = ""
+    for i in 0..lines:
+        if i > 0:
+            out = out + "\n"
+        out = out + center_line(split_get(art, "\n", i), width)
+    return out
+
+fn frame_char(text: str, ch: str) -> str:
+    edge = ch
+    if len(edge) != 1:
+        edge = "*"
+    bar = repeat(edge, len(text) + 4)
+    return bar + "\n" + edge + " " + text + " " + edge + "\n" + bar
+
+fn initials(text: str) -> str:
+    out = ""
+    in_word = false
+    for i in 0..len(text):
+        c = char_at(text, i)
+        if c == " " || c == "\t" || c == "\n" || c == "\r":
+            in_word = false
+        else:
+            if !in_word:
+                out = out + upper(c)
+                in_word = true
+    return out
+
+fn glyph_art(ch: str) -> str:
+    target = upper(ch)
+    if len(target) == 0:
+        target = " "
+    out = ""
+    for row in 0..5:
+        if row > 0:
+            out = out + "\n"
+        out = out + trim_end(_glyph_row(target, row))
+    return out

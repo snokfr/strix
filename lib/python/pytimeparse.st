@@ -104,3 +104,91 @@ fn is_time_text(s: str) -> bool:
         if c >= "0" && c <= "9":
             return true
     return false
+
+fn parse_hours(s: str) -> f64:
+    return f64(parse_time_seconds(s)) / 3600.0
+
+fn parse_days(s: str) -> f64:
+    return f64(parse_time_seconds(s)) / 86400.0
+
+fn format_mmss(seconds: i32) -> str:
+    if seconds < 0:
+        return "-" + format_mmss(-seconds)
+    return pad2(seconds / 60) + ":" + pad2(seconds % 60)
+
+fn format_compact(seconds: i32) -> str:
+    if seconds < 0:
+        return "-" + format_compact(-seconds)
+    if seconds == 0:
+        return "0s"
+    left = seconds
+    out = ""
+    d = left / 86400
+    if d > 0:
+        out = out + str(d) + "d"
+        left = left % 86400
+    h = left / 3600
+    if h > 0:
+        out = out + str(h) + "h"
+        left = left % 3600
+    m = left / 60
+    if m > 0:
+        out = out + str(m) + "m"
+        left = left % 60
+    if left > 0:
+        out = out + str(left) + "s"
+    return out
+
+fn split_duration(seconds: i32) -> str:
+    if seconds < 0:
+        seconds = 0
+    d = seconds / 86400
+    h = (seconds % 86400) / 3600
+    m = (seconds % 3600) / 60
+    s = seconds % 60
+    return str(d) + "," + str(h) + "," + str(m) + "," + str(s)
+
+fn _clock_digits(s: str) -> bool:
+    if len(s) == 0:
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c < "0" || c > "9":
+            return false
+    return true
+
+fn is_clock_text(s: str) -> bool:
+    t = trim(s)
+    if t == "" || t != s:
+        return false
+    colons = 0
+    for i in 0..len(t):
+        if char_at(t, i) == ":":
+            colons += 1
+    if colons < 1 || colons > 2:
+        return false
+    p1 = index_of(t, ":")
+    head = substr(t, 0, p1)
+    if !_clock_digits(head):
+        return false
+    rest = substr(t, p1 + 1, len(t) - p1 - 1)
+    if colons == 1:
+        if len(rest) != 2 || !_clock_digits(rest):
+            return false
+        return parse_int(rest) <= 59
+    p2 = index_of(rest, ":")
+    mid = substr(rest, 0, p2)
+    tail = substr(rest, p2 + 1, len(rest) - p2 - 1)
+    if len(mid) != 2 || len(tail) != 2:
+        return false
+    if !_clock_digits(mid) || !_clock_digits(tail):
+        return false
+    return parse_int(mid) <= 59 && parse_int(tail) <= 59
+
+fn round_seconds(seconds: i32, unit: str) -> i32:
+    u = unit_seconds(unit)
+    if u <= 0:
+        return seconds
+    if seconds >= 0:
+        return ((seconds + u / 2) / u) * u
+    return -(((-seconds + u / 2) / u) * u)

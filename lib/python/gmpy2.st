@@ -84,3 +84,61 @@ fn modinv(a: i64, m: i64) -> i64:
     if old_s < 0:
         old_s += m
     return old_s
+
+fn is_even(n: i64) -> bool:
+    return n % 2 == 0
+
+fn is_odd(n: i64) -> bool:
+    return n % 2 != 0
+
+fn divisible(a: i64, b: i64) -> bool:
+    if b == 0:
+        return false
+    return a % b == 0
+
+fn next_prime(n: i64) -> i64:
+    if n > 1000000000000:
+        return 0
+    c = n + 1
+    if c < 2:
+        c = 2
+    if c == 2:
+        return 2
+    if c % 2 == 0:
+        c += 1
+    while c <= 1000000000000:
+        if is_prime64(c):
+            return c
+        c += 2
+    return 0
+
+fn factorial64(n: i32) -> i64:
+    if n < 0 || n > 20:
+        return 0
+    r: i64 = 1
+    i = 2
+    while i <= n:
+        r = r * i64(i)
+        i += 1
+    return r
+
+fn binomial64(n: i32, k: i32) -> i64:
+    if n < 0 || k < 0 || k > n || n > 62:
+        return 0
+    kk = k
+    if kk > n - kk:
+        kk = n - kk
+    r: i64 = 1
+    i = 1
+    while i <= kk:
+        num = i64(n - kk + i)
+        den = i64(i)
+        g = gcd64(num, den)
+        num = num / g
+        den = den / g
+        g2 = gcd64(r, den)
+        r = r / g2
+        den = den / g2
+        r = r * num / den
+        i += 1
+    return r

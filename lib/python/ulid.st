@@ -79,3 +79,58 @@ fn increment(s: str) -> str:
     if carry != 0:
         return ""
     return out
+
+fn decode_fixed(s: str) -> i64:
+    if len(s) == 0:
+        return -1
+    value = i64(0)
+    max_v = i64(9223372036854775807)
+    for i in 0..len(s):
+        d = i64(char_value(char_at(s, i)))
+        if d < 0:
+            return -1
+        if value > (max_v - d) / i64(32):
+            return -1
+        value = value * i64(32) + d
+    return value
+
+fn decode_time(s: str) -> i64:
+    if len(s) != 26 || !is_valid(s):
+        return -1
+    return decode_fixed(substr(s, 0, 10))
+
+fn time_part(s: str) -> str:
+    if len(s) != 26 || !is_valid(s):
+        return ""
+    return substr(s, 0, 10)
+
+fn counter_part(s: str) -> str:
+    if len(s) != 26 || !is_valid(s):
+        return ""
+    return substr(s, 10, 16)
+
+fn compare_ulid(a: str, b: str) -> i32:
+    if !is_valid(a) || !is_valid(b):
+        return 0
+    for i in 0..26:
+        va = char_value(char_at(a, i))
+        vb = char_value(char_at(b, i))
+        if va < vb:
+            return -1
+        if va > vb:
+            return 1
+    return 0
+
+fn suffix_from_seed(seed: i64) -> str:
+    alpha = alphabet()
+    state = seed
+    if state < 0:
+        state = -state
+    if state == 0:
+        state = 1
+    state = state % 2147483647 + 1
+    out = ""
+    for i in 0..16:
+        state = (state * 1103515245 + 12345) % 2147483648
+        out = out + char_at(alpha, i32(state % 32))
+    return out

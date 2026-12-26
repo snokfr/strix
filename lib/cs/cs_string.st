@@ -90,3 +90,54 @@ fn count_words(s: str) -> i32:
             in_word = true
         i += 1
     return count
+
+fn extract_digits(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "0" && c <= "9":
+            out = out + c
+    return out
+
+fn extract_letters(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if (c >= "a" && c <= "z") || (c >= "A" && c <= "Z"):
+            out = out + c
+    return out
+
+fn swap_case(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "a" && c <= "z":
+            out = out + upper(c)
+        elif c >= "A" && c <= "Z":
+            out = out + lower(c)
+        else:
+            out = out + c
+    return out
+
+fn normalize_spaces(s: str) -> str:
+    out = ""
+    pending = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == " " || c == "\t" || c == "\n" || c == "\r":
+            if len(out) > 0:
+                pending = true
+        else:
+            if pending:
+                out = out + " "
+                pending = false
+            out = out + c
+    return out
+
+fn count_upper(s: str) -> i32:
+    n = 0
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "A" && c <= "Z":
+            n += 1
+    return n

@@ -91,3 +91,95 @@ fn kebab_case(s: str) -> str:
             out = out + lower(c)
         i += 1
     return out
+
+fn title_case(s: str) -> str:
+    out = ""
+    at_start = true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == " " || c == "\t" || c == "\n" || c == "\r":
+            out = out + c
+            at_start = true
+        elif at_start:
+            out = out + upper(c)
+            at_start = false
+        else:
+            out = out + lower(c)
+    return out
+
+fn snake_case(s: str) -> str:
+    out = ""
+    pending = false
+    for i in 0..len(s):
+        c = lower(char_at(s, i))
+        ok = (c >= "a" && c <= "z") || (c >= "0" && c <= "9")
+        if ok:
+            if pending && out != "":
+                out = out + "_"
+            out = out + c
+            pending = false
+        else:
+            pending = true
+    return out
+
+fn pascal_case(s: str) -> str:
+    out = ""
+    at_start = true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == " " || c == "\t" || c == "\n" || c == "_" || c == "-":
+            at_start = true
+        elif at_start:
+            out = out + upper(c)
+            at_start = false
+        else:
+            out = out + lower(c)
+    return out
+
+fn trim_lines(s: str) -> str:
+    out = ""
+    start = 0
+    for i in 0..=len(s):
+        at_end = i == len(s)
+        if at_end || char_at(s, i) == "\n":
+            line = trim(substr(s, start, i - start))
+            if out != "":
+                out = out + "\n"
+            out = out + line
+            start = i + 1
+    return out
+
+fn normalize_spaces(s: str) -> str:
+    out = ""
+    pending = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        ws = c == " " || c == "\t" || c == "\n" || c == "\r"
+        if ws:
+            pending = true
+        else:
+            if pending && out != "":
+                out = out + " "
+            out = out + c
+            pending = false
+    return out
+
+fn is_upper(s: str) -> bool:
+    has_letter = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "a" && c <= "z":
+            return false
+        if c >= "A" && c <= "Z":
+            has_letter = true
+    return has_letter
+
+fn is_lower(s: str) -> bool:
+    has_letter = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c >= "A" && c <= "Z":
+            return false
+        if c >= "a" && c <= "z":
+            has_letter = true
+    return has_letter

@@ -88,3 +88,72 @@ fn is_duration_text(s: str) -> bool:
 
 fn duration_to_minutes(seconds: i32) -> f64:
     return f64(seconds) / 60.0
+
+fn parse_duration_hours(s: str) -> f64:
+    return f64(parse_duration_seconds(s)) / 3600.0
+
+fn parse_duration_minutes(s: str) -> f64:
+    return f64(parse_duration_seconds(s)) / 60.0
+
+fn normalize_duration(s: str) -> str:
+    return format_duration(parse_duration_seconds(s))
+
+fn add_durations(a: str, b: str) -> i32:
+    return parse_duration_seconds(a) + parse_duration_seconds(b)
+
+fn subtract_durations(a: str, b: str) -> i32:
+    return parse_duration_seconds(a) - parse_duration_seconds(b)
+
+fn compare_durations(a: str, b: str) -> i32:
+    x = parse_duration_seconds(a)
+    y = parse_duration_seconds(b)
+    if x < y:
+        return -1
+    if x > y:
+        return 1
+    return 0
+
+fn duration_days(seconds: i32) -> i32:
+    if seconds < 0:
+        return 0
+    return seconds / 86400
+
+fn duration_hours_part(seconds: i32) -> i32:
+    if seconds < 0:
+        return 0
+    return (seconds % 86400) / 3600
+
+fn format_words(seconds: i32) -> str:
+    if seconds <= 0:
+        return "0 seconds"
+    left = seconds
+    out = ""
+    d = left / 86400
+    if d > 0:
+        out = out + str(d) + " day"
+        if d != 1:
+            out = out + "s"
+        left = left % 86400
+    h = left / 3600
+    if h > 0:
+        if out != "":
+            out = out + " "
+        out = out + str(h) + " hour"
+        if h != 1:
+            out = out + "s"
+        left = left % 3600
+    m = left / 60
+    if m > 0:
+        if out != "":
+            out = out + " "
+        out = out + str(m) + " minute"
+        if m != 1:
+            out = out + "s"
+        left = left % 60
+    if left > 0:
+        if out != "":
+            out = out + " "
+        out = out + str(left) + " second"
+        if left != 1:
+            out = out + "s"
+    return out

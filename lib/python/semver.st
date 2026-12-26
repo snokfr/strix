@@ -104,3 +104,32 @@ fn bump_minor(s: str) -> str:
 
 fn bump_patch(s: str) -> str:
     return str(major(s)) + "." + str(minor(s)) + "." + str(patch(s) + 1)
+
+fn build_metadata(s: str) -> str:
+    plus = index_of(s, "+")
+    if plus < 0 || plus + 1 >= len(s):
+        return ""
+    return substr(s, plus + 1, len(s) - plus - 1)
+
+fn is_stable(s: str) -> bool:
+    return valid(s) && prerelease(s) == ""
+
+fn is_prerelease(s: str) -> bool:
+    return valid(s) && prerelease(s) != ""
+
+fn with_prerelease(s: str, tag: str) -> str:
+    if !valid(s):
+        return ""
+    out = core_part(s)
+    t = trim(tag)
+    if t != "":
+        out = out + "-" + t
+    meta = build_metadata(s)
+    if meta != "":
+        out = out + "+" + meta
+    return out
+
+fn same_series(a: str, b: str) -> bool:
+    if !valid(a) || !valid(b):
+        return false
+    return major(a) == major(b) && minor(a) == minor(b)

@@ -74,3 +74,90 @@ fn get_last_field(line: str) -> str:
 
 fn join_fields(a: str, b: str, c: str) -> str:
     return escape_field(a) + "," + escape_field(b) + "," + escape_field(c)
+
+fn clean_row(line: str) -> str:
+    n = field_count(line)
+    out = ""
+    for i in 0..n:
+        if i > 0:
+            out = out + ","
+        out = out + escape_field(trim(get_field(line, i)))
+    return out
+
+fn row_to_tsv(line: str) -> str:
+    n = field_count(line)
+    out = ""
+    for i in 0..n:
+        if i > 0:
+            out = out + "\t"
+        out = out + get_field(line, i)
+    return out
+
+fn field_index(line: str, value: str) -> i32:
+    n = field_count(line)
+    for i in 0..n:
+        if get_field(line, i) == value:
+            return i
+    return -1
+
+fn prepend_field(line: str, value: str) -> str:
+    if line == "":
+        return escape_field(value)
+    return escape_field(value) + "," + line
+
+fn append_field(line: str, value: str) -> str:
+    if line == "":
+        return escape_field(value)
+    return line + "," + escape_field(value)
+
+fn replace_field(line: str, index: i32, value: str) -> str:
+    n = field_count(line)
+    if index < 0 || index >= n:
+        return line
+    out = ""
+    for i in 0..n:
+        if i > 0:
+            out = out + ","
+        if i == index:
+            out = out + escape_field(value)
+        else:
+            out = out + escape_field(get_field(line, i))
+    return out
+
+fn row_sum_numeric(line: str) -> f64:
+    n = field_count(line)
+    total = 0.0
+    for i in 0..n:
+        f = trim(get_field(line, i))
+        if f != "":
+            total = total + parse_float(f)
+    return total
+
+fn count_rows(text: str) -> i32:
+    if text == "":
+        return 0
+    total = 0
+    start = 0
+    for i in 0..=len(text):
+        if i == len(text) || char_at(text, i) == "\n":
+            line = trim(substr(text, start, i - start))
+            if line != "":
+                total += 1
+            start = i + 1
+    return total
+
+fn first_row(text: str) -> str:
+    p = index_of(text, "\n")
+    if p < 0:
+        return trim(text)
+    return trim(substr(text, 0, p))
+
+fn last_row(text: str) -> str:
+    p = index_of(text, "\n")
+    if p < 0:
+        return trim(text)
+    last = p
+    for i in 0..len(text):
+        if char_at(text, i) == "\n":
+            last = i
+    return trim(substr(text, last + 1, len(text) - last - 1))

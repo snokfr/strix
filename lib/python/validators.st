@@ -112,3 +112,69 @@ fn is_alpha(s: str) -> bool:
         if !is_alpha_char(char_at(s, i)):
             return false
     return true
+
+fn _is_digits_only(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        if !is_digit_char(char_at(s, i)):
+            return false
+    return true
+
+fn is_ipv4(s: str) -> bool:
+    if s == "" || split_count(s, ".") != 4:
+        return false
+    for i in 0..4:
+        p = split_get(s, ".", i)
+        if p == "" || len(p) > 3 || !_is_digits_only(p):
+            return false
+        if len(p) > 1 && char_at(p, 0) == "0":
+            return false
+        v = parse_int(p)
+        if v < 0 || v > 255:
+            return false
+    return true
+
+fn is_uuid(s: str) -> bool:
+    t = lower(trim(s))
+    if len(t) != 36:
+        return false
+    for i in 0..36:
+        c = char_at(t, i)
+        if i == 8 || i == 13 || i == 18 || i == 23:
+            if c != "-":
+                return false
+        elif !is_hex_char(c):
+            return false
+    return true
+
+fn is_slug(s: str) -> bool:
+    if s == "":
+        return false
+    if char_at(s, 0) == "-" || ends_with(s, "-"):
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        ok = (c >= "a" && c <= "z") || is_digit_char(c) || c == "-"
+        if !ok:
+            return false
+    return true
+
+fn is_port_text(s: str) -> bool:
+    t = trim(s)
+    if !is_int_text(t):
+        return false
+    v = parse_int(t)
+    return v >= 0 && v <= 65535
+
+fn is_phone(s: str) -> bool:
+    if s == "":
+        return false
+    digits = 0
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if is_digit_char(c):
+            digits += 1
+        elif c != "+" && c != "-" && c != " " && c != "(" && c != ")" && c != ".":
+            return false
+    return digits >= 7 && digits <= 15

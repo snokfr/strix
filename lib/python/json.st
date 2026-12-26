@@ -360,3 +360,85 @@ fn array_item(doc: str, index: i32) -> str:
         else:
             return ""
     return ""
+
+// is_object is true for valid JSON object text.
+fn is_object(doc: str) -> bool:
+    return is_valid(doc) && kind(doc) == "object"
+
+// is_array is true for valid JSON array text.
+fn is_array(doc: str) -> bool:
+    return array_length(doc) >= 0
+
+// object_size gives the number of top-level fields in a valid object, or -1.
+fn object_size(doc: str) -> i32:
+    i = _skip_ws(doc, 0)
+    if i >= len(doc) || char_at(doc, i) != chr(123):
+        return -1
+    if !is_valid(doc):
+        return -1
+    i = _skip_ws(doc, i + 1)
+    if i < len(doc) && char_at(doc, i) == chr(125):
+        return 0
+    count = 0
+    while i < len(doc):
+        if char_at(doc, i) != "\"":
+            return -1
+        i = _scan_string(doc, i)
+        if i < 0:
+            return -1
+        i = _skip_ws(doc, i)
+        if i >= len(doc) || char_at(doc, i) != ":":
+            return -1
+        i = _skip_ws(doc, i + 1)
+        end = _scan_value(doc, i)
+        if end < 0:
+            return -1
+        count += 1
+        i = _skip_ws(doc, end)
+        if i < len(doc) && char_at(doc, i) == ",":
+            i = _skip_ws(doc, i + 1)
+            continue
+        if i < len(doc) && char_at(doc, i) == chr(125):
+            return count
+        return -1
+    return -1
+
+// has_key tells whether a valid JSON object has the exact key.
+fn has_key(doc: str, key: str) -> bool:
+    if !is_object(doc):
+        return false
+    return _value_start(doc, key) >= 0
+
+// array_string reads the index-th top-level array item as unescaped text.
+// Non-string items give "".
+fn array_string(doc: str, index: i32) -> str:
+    raw = array_item(doc, index)
+    if len(raw) < 2 || char_at(raw, 0) != "\"" || char_at(raw, len(raw) - 1) != "\"":
+        return ""
+    return unescape_string(substr(raw, 1, len(raw) - 2))
+
+// minify removes whitespace outside JSON strings and returns compact text, or "".
+fn minify(doc: str) -> str:
+    if !is_valid(doc):
+        return ""
+    out = ""
+    in_str = false
+    escaped = false
+    for i in 0..len(doc):
+        c = char_at(doc, i)
+        if in_str:
+            out = out + c
+            if escaped:
+                escaped = false
+            elif c == chr(92):
+                escaped = true
+            elif c == "\"":
+                in_str = false
+        elif c == "\"":
+            in_str = true
+            out = out + c
+        elif c == " " || c == "\t" || c == "\n" || c == "\r":
+            continue
+        else:
+            out = out + c
+    return out

@@ -109,3 +109,71 @@ fn rgb_to_hex(r: i32, g: i32, b: i32) -> str:
             v = b
         out += hex_digit(v / 16) + hex_digit(v % 16)
     return out
+
+// hex_to_int turns a color into a 24-bit number, or -1 when invalid.
+fn hex_to_int(s: str) -> i64:
+    h = normalize_hex(s)
+    if h == "":
+        return -1
+    v = i64(0)
+    for i in 1..7:
+        v = v * 16 + i64(hex_digit_value(char_at(h, i)))
+    return v
+
+// int_to_hex turns 0..16777215 into "#rrggbb"; other values give "".
+fn int_to_hex(v: i64) -> str:
+    if v < 0 || v > 16777215:
+        return ""
+    r = i32(v / 65536)
+    g = i32((v / 256) % 256)
+    b = i32(v % 256)
+    return rgb_to_hex(r, g, b)
+
+// luminance gives perceived brightness from 0.0 to 1.0 (Rec. 601 weights).
+fn luminance(s: str) -> f64:
+    r = channel(s, 0)
+    g = channel(s, 1)
+    b = channel(s, 2)
+    if r < 0:
+        return -1.0
+    return (0.299 * f64(r) + 0.587 * f64(g) + 0.114 * f64(b)) / 255.0
+
+// is_dark is true when perceived brightness is below half.
+fn is_dark(s: str) -> bool:
+    r = channel(s, 0)
+    g = channel(s, 1)
+    b = channel(s, 2)
+    if r < 0:
+        return false
+    return 299 * r + 587 * g + 114 * b < 127500
+
+// invert_hex swaps each RGB channel with its complement.
+fn invert_hex(s: str) -> str:
+    h = normalize_hex(s)
+    if h == "":
+        return ""
+    return rgb_to_hex(255 - channel(h, 0), 255 - channel(h, 1), 255 - channel(h, 2))
+
+// mix_hex blends color a toward color b by t_percent (0..100).
+fn mix_hex(a: str, b: str, t_percent: i32) -> str:
+    ha = normalize_hex(a)
+    hb = normalize_hex(b)
+    if ha == "" || hb == "":
+        return ""
+    t = t_percent
+    if t < 0:
+        t = 0
+    if t > 100:
+        t = 100
+    r = (channel(ha, 0) * (100 - t) + channel(hb, 0) * t + 50) / 100
+    g = (channel(ha, 1) * (100 - t) + channel(hb, 1) * t + 50) / 100
+    bl = (channel(ha, 2) * (100 - t) + channel(hb, 2) * t + 50) / 100
+    return rgb_to_hex(r, g, bl)
+
+// contrast_text gives a dark or light text color for a background color.
+fn contrast_text(s: str) -> str:
+    if normalize_hex(s) == "":
+        return ""
+    if is_dark(s):
+        return "#ffffff"
+    return "#000000"

@@ -63,3 +63,69 @@ fn render_pairs(pairs: str) -> str:
                     out = out + key_value(k, v)
             start = i + 1
     return out
+
+fn key_value_int(key: str, value: i32) -> str:
+    return key + "=" + str(value)
+
+fn key_value_bool(key: str, value: bool) -> str:
+    if value:
+        return key + "=true"
+    return key + "=false"
+
+fn unquote_value(value: str) -> str:
+    dq = chr(34)
+    if len(value) < 2 || char_at(value, 0) != dq || char_at(value, len(value) - 1) != dq:
+        return value
+    inner = substr(value, 1, len(value) - 2)
+    bs = chr(92)
+    out = ""
+    i = 0
+    while i < len(inner):
+        c = char_at(inner, i)
+        if c == bs && i + 1 < len(inner):
+            n = char_at(inner, i + 1)
+            if n == dq || n == bs:
+                out = out + n
+                i += 2
+            else:
+                out = out + c
+                i += 1
+        else:
+            out = out + c
+            i += 1
+    return out
+
+fn count_pairs(pairs: str) -> i32:
+    n = 0
+    start = 0
+    for i in 0..len(pairs) + 1:
+        if i == len(pairs) || char_at(pairs, i) == "|":
+            pair = trim(substr(pairs, start, i - start))
+            if len(pair) > 0 && index_of(pair, "=") > 0:
+                n += 1
+            start = i + 1
+    return n
+
+fn pair_keys(pairs: str) -> str:
+    out = ""
+    start = 0
+    for i in 0..len(pairs) + 1:
+        if i == len(pairs) || char_at(pairs, i) == "|":
+            pair = trim(substr(pairs, start, i - start))
+            eq = index_of(pair, "=")
+            if eq > 0:
+                k = trim(substr(pair, 0, eq))
+                if len(out) > 0:
+                    out = out + ","
+                out = out + k
+            start = i + 1
+    return out
+
+fn merge_records(a: str, b: str) -> str:
+    left = trim(a)
+    right = trim(b)
+    if len(left) == 0:
+        return right
+    if len(right) == 0:
+        return left
+    return left + " " + right

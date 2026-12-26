@@ -84,3 +84,81 @@ fn check_ipv4(s: str) -> str:
     if digits == 0 || parts != 4:
         return "invalid ipv4"
     return ""
+
+fn check_positive(value: i32) -> str:
+    if value <= 0:
+        return "must be positive"
+    return ""
+
+fn check_nonnegative(value: i32) -> str:
+    if value < 0:
+        return "must not be negative"
+    return ""
+
+fn check_alpha(s: str) -> str:
+    if len(s) == 0:
+        return "invalid text"
+    for i in 0..len(s):
+        o = ord(char_at(s, i))
+        if !((o >= 65 && o <= 90) || (o >= 97 && o <= 122)):
+            return "invalid text"
+    return ""
+
+fn check_alnum(s: str) -> str:
+    if len(s) == 0:
+        return "invalid text"
+    for i in 0..len(s):
+        o = ord(char_at(s, i))
+        if !((o >= 65 && o <= 90) || (o >= 97 && o <= 122) || (o >= 48 && o <= 57)):
+            return "invalid text"
+    return ""
+
+fn _pydantic_leap(y: i32) -> bool:
+    return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+
+fn _pydantic_month_days(y: i32, m: i32) -> i32:
+    if m == 2:
+        if _pydantic_leap(y):
+            return 29
+        return 28
+    if m == 4 || m == 6 || m == 9 || m == 11:
+        return 30
+    return 31
+
+fn check_date(s: str) -> str:
+    if len(s) != 10 || char_at(s, 4) != "-" || char_at(s, 7) != "-":
+        return "invalid date"
+    for i in 0..10:
+        if i == 4 || i == 7:
+            continue
+        c = char_at(s, i)
+        if c < "0" || c > "9":
+            return "invalid date"
+    y = parse_int(substr(s, 0, 4))
+    m = parse_int(substr(s, 5, 2))
+    d = parse_int(substr(s, 8, 2))
+    if y < 1 || m < 1 || m > 12 || d < 1 || d > _pydantic_month_days(y, m):
+        return "invalid date"
+    return ""
+
+fn _pydantic_hex_char(c: str) -> bool:
+    o = ord(c)
+    if o >= 48 && o <= 57:
+        return true
+    if o >= 65 && o <= 70:
+        return true
+    if o >= 97 && o <= 102:
+        return true
+    return false
+
+fn check_uuid(s: str) -> str:
+    if len(s) != 36:
+        return "invalid uuid"
+    if char_at(s, 8) != "-" || char_at(s, 13) != "-" || char_at(s, 18) != "-" || char_at(s, 23) != "-":
+        return "invalid uuid"
+    for i in 0..36:
+        if i == 8 || i == 13 || i == 18 || i == 23:
+            continue
+        if !_pydantic_hex_char(char_at(s, i)):
+            return "invalid uuid"
+    return ""

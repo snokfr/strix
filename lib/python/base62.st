@@ -71,3 +71,39 @@ fn digit_count(n: i64) -> i32:
         count += 1
         v = v / i64(62)
     return count
+
+fn alphabet_reversed() -> str:
+    alpha = alphabet()
+    out = ""
+    for i in 0..len(alpha):
+        out = char_at(alpha, i) + out
+    return out
+
+fn is_canonical(s: str) -> bool:
+    if !is_valid(s):
+        return false
+    if len(s) > 1 && char_at(s, 0) == "0":
+        return false
+    return true
+
+fn encode_i32(n: i32) -> str:
+    if n < 0:
+        return ""
+    return encode(i64(n))
+
+fn decode_i32(s: str) -> i32:
+    v = decode(s)
+    if v < 0 || v > 2147483647:
+        return -1
+    return i32(v)
+
+fn encode_with_pad(n: i64, width: i32, pad: str) -> str:
+    out = encode(n)
+    if out == "" || width <= len(out):
+        return out
+    fill = "0"
+    if len(pad) == 1 && index_of(alphabet(), pad) >= 0:
+        fill = pad
+    while len(out) < width:
+        out = fill + out
+    return out

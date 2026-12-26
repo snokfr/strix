@@ -96,3 +96,94 @@ fn json_array(cells: str) -> str:
             out = out + dq + cell + dq
             start = i + 1
     return out + "]"
+
+fn html_header_row(cells: str) -> str:
+    out = "<tr>"
+    start = 0
+    for i in 0..len(cells) + 1:
+        if i == len(cells) || char_at(cells, i) == "|":
+            cell = substr(cells, start, i - start)
+            out = out + "<th>" + esc_html(cell) + "</th>"
+            start = i + 1
+    return out + "</tr>"
+
+fn html_table(rows: str) -> str:
+    out = "<table>"
+    s = rows + "\n"
+    start = 0
+    first = true
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if first:
+                    out = out + html_header_row(line)
+                    first = false
+                else:
+                    out = out + html_row(line)
+            start = i + 1
+    return out + "</table>"
+
+fn markdown_table(rows: str) -> str:
+    out = ""
+    s = rows + "\n"
+    start = 0
+    first = true
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if out != "":
+                    out = out + "\n"
+                out = out + markdown_row(line)
+                if first:
+                    sep = "|"
+                    cols = split_count(line, "|")
+                    for c in 0..cols:
+                        sep = sep + " --- |"
+                    out = out + "\n" + sep
+                    first = false
+            start = i + 1
+    return out
+
+fn tsv_table(rows: str) -> str:
+    out = ""
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if out != "":
+                    out = out + "\n"
+                out = out + tsv_row(line)
+            start = i + 1
+    return out
+
+fn json_rows(rows: str) -> str:
+    out = "["
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if out != "[":
+                    out = out + ", "
+                out = out + json_array(line)
+            start = i + 1
+    return out + "]"
+
+fn latex_table(rows: str) -> str:
+    out = ""
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = substr(s, start, i - start)
+            if trim(line) != "":
+                if out != "":
+                    out = out + "\n"
+                out = out + latex_row(line)
+            start = i + 1
+    return out

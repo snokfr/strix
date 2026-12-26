@@ -69,3 +69,53 @@ fn to_ascii_safe(s: str) -> str:
         else:
             out = out + c
     return out
+
+fn detect_label(s: str) -> str:
+    d = detect(s)
+    if d == "empty":
+        return "empty"
+    if d == "ascii":
+        return "ASCII"
+    if d == "utf-8":
+        return "UTF-8"
+    return "ISO-8859-1"
+
+fn detect_confidence(s: str) -> f64:
+    if len(s) == 0:
+        return 0.5
+    if looks_binary(s):
+        return 0.0
+    if is_ascii(s):
+        return 1.0
+    if utf8_valid(s):
+        return 1.0
+    return 0.5
+
+fn utf8_sequence_length(b: i32) -> i32:
+    if b < 0 || b > 255:
+        return -1
+    if b < 128:
+        return 1
+    if b >= 194 && b <= 223:
+        return 2
+    if b >= 224 && b <= 239:
+        return 3
+    if b >= 240 && b <= 244:
+        return 4
+    return -1
+
+fn count_utf8_chars(s: str) -> i32:
+    n = 0
+    for i in 0..len(s):
+        b = ord(char_at(s, i))
+        if b < 128 || b >= 194:
+            n += 1
+    return n
+
+fn remove_non_ascii(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if ord(c) < 128:
+            out = out + c
+    return out

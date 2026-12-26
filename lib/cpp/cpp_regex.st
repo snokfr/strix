@@ -66,3 +66,36 @@ fn wildcard_match(pat: str, text: str) -> bool:
     while p < pn && char_at(pat, p) == "*":
         p += 1
     return p == pn
+
+fn is_lower(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c < "a" || c > "z":
+            return false
+    return true
+
+fn is_upper(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c < "A" || c > "Z":
+            return false
+    return true
+
+fn is_whitespace(s: str) -> bool:
+    if s == "":
+        return false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c != " " && c != "\t" && c != "\n" && c != "\r":
+            return false
+    return true
+
+fn starts_with_ci(a: str, prefix: str) -> bool:
+    return starts_with(lower(a), lower(prefix))
+
+fn ends_with_ci(a: str, suffix: str) -> bool:
+    return ends_with(lower(a), lower(suffix))

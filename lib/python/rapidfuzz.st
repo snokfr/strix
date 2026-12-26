@@ -151,3 +151,42 @@ fn hamming(a: str, b: str) -> i32:
         if char_at(a, i) != char_at(b, i):
             d += 1
     return d
+
+fn normalized_distance(a: str, b: str) -> f64:
+    longest = max(len(a), len(b))
+    if longest == 0:
+        return 0.0
+    return f64(distance(a, b)) / f64(longest)
+
+fn is_similar(a: str, b: str, threshold: f64) -> bool:
+    if threshold <= 0.0:
+        return true
+    return ratio(a, b) >= threshold
+
+fn prefix_ratio(a: str, b: str) -> f64:
+    longest = max(len(a), len(b))
+    if longest == 0:
+        return 1.0
+    limit = min(len(a), len(b))
+    n = 0
+    while n < limit && char_at(a, n) == char_at(b, n):
+        n += 1
+    return f64(n) / f64(longest)
+
+fn distinct_chars(s: str) -> i32:
+    count = 0
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if index_of(substr(s, 0, i), c) < 0:
+            count += 1
+    return count
+
+fn sorted_chars(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        pos = 0
+        while pos < len(out) && char_at(out, pos) <= c:
+            pos += 1
+        out = substr(out, 0, pos) + c + substr(out, pos, len(out) - pos)
+    return out

@@ -98,3 +98,106 @@ fn union(a: str, b: str) -> str:
             rest = ""
         out = add_item(out, piece)
     return out
+
+fn intersection(a: str, b: str) -> str:
+    out = ""
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if has_item(b, piece):
+            out = add_item(out, piece)
+    return out
+
+fn difference(a: str, b: str) -> str:
+    out = ""
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if !has_item(b, piece):
+            out = add_item(out, piece)
+    return out
+
+fn symmetric_difference(a: str, b: str) -> str:
+    out = ""
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if !has_item(b, piece):
+            out = add_item(out, piece)
+    rest = b
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if !has_item(a, piece):
+            out = add_item(out, piece)
+    return out
+
+fn is_subset(a: str, b: str) -> bool:
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if !has_item(b, piece):
+            return false
+    return true
+
+fn is_superset(a: str, b: str) -> bool:
+    return is_subset(b, a)
+
+fn disjoint(a: str, b: str) -> bool:
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if has_item(b, piece):
+            return false
+    return true
+
+fn equals(a: str, b: str) -> bool:
+    if size(a) != size(b):
+        return false
+    rest = a
+    while rest != "":
+        at = index_of(rest, ",")
+        piece = rest
+        if at >= 0:
+            piece = substr(rest, 0, at)
+            rest = substr(rest, at + 1, len(rest) - at - 1)
+        else:
+            rest = ""
+        if !has_item(b, piece):
+            return false
+    return true

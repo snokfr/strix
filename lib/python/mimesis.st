@@ -102,3 +102,29 @@ fn fake_sentence(seed: i32, words: i32) -> str:
             out = out + " "
         out = out + fake_word(seed + i * 17)
     return out + "."
+
+fn fake_email(seed: i32) -> str:
+    s = abs(seed)
+    return lower(fake_word(s + 3)) + "." + lower(fake_word(s + 11)) + "@example.com"
+
+fn fake_words(seed: i32, count: i32) -> str:
+    if count <= 0:
+        return ""
+    out = ""
+    for i in 0..count:
+        if i > 0:
+            out = out + " "
+        out = out + fake_word(seed + i * 7)
+    return out
+
+fn fake_bool(seed: i32) -> bool:
+    return abs(seed) % 2 == 0
+
+fn fake_digit(seed: i32) -> i32:
+    return abs(seed) % 10
+
+fn fake_title_word(seed: i32) -> str:
+    w = fake_word(seed)
+    if w == "":
+        return ""
+    return upper(char_at(w, 0)) + substr(w, 1, len(w) - 1)

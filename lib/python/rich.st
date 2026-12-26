@@ -177,3 +177,65 @@ fn bullet_list(items: str) -> str:
                 out = out + "- " + line
             start = i + 1
     return out
+
+fn truncate_text(text: str, width: i32) -> str:
+    if width <= 0:
+        return ""
+    if len(text) <= width:
+        return text
+    if width <= 3:
+        return substr(text, 0, width)
+    return substr(text, 0, width - 3) + "..."
+
+fn progress_bar(value: i32, max_value: i32, width: i32) -> str:
+    if width < 1:
+        width = 1
+    if max_value <= 0:
+        max_value = 1
+    v = value
+    if v < 0:
+        v = 0
+    if v > max_value:
+        v = max_value
+    filled = v * width / max_value
+    pct = v * 100 / max_value
+    return "[" + repeat("#", filled) + repeat("-", width - filled) + "] " + str(pct) + "%"
+
+fn bar_chart_label(value: i32, max_value: i32, width: i32, label: str) -> str:
+    return bar_chart(value, max_value, width) + " " + label
+
+fn render_kv_pairs(rows: str, width: i32) -> str:
+    if width < 0:
+        width = 0
+    out = ""
+    s = rows + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = trim(substr(s, start, i - start))
+            if line != "":
+                at = index_of(line, "=")
+                key = line
+                val = ""
+                if at >= 0:
+                    key = trim(substr(line, 0, at))
+                    val = trim(substr(line, at + 1, len(line) - at - 1))
+                if out != "":
+                    out = out + "\n"
+                out = out + _fit(key, width) + " : " + val
+            start = i + 1
+    return out
+
+fn bullet_list_with(items: str, marker: str) -> str:
+    out = ""
+    s = items + "\n"
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            line = trim(substr(s, start, i - start))
+            if line != "":
+                if out != "":
+                    out = out + "\n"
+                out = out + marker + " " + line
+            start = i + 1
+    return out

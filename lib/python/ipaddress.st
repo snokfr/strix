@@ -87,3 +87,83 @@ fn same_subnet(a: str, b: str, prefix: i32) -> bool:
     shift = i64(32 - prefix)
     mask = 4294967295 - ((i64(1) << shift) - 1)
     return (va & mask) == (vb & mask)
+
+fn _netmask(prefix: i32) -> i64:
+    if prefix <= 0:
+        return 0
+    if prefix >= 32:
+        return 4294967295
+    return 4294967295 - ((i64(1) << i64(32 - prefix)) - 1)
+
+fn prefix_mask_text(prefix: i32) -> str:
+    if prefix < 0 || prefix > 32:
+        return ""
+    return int_to_ipv4(_netmask(prefix))
+
+fn network_address(s: str, prefix: i32) -> str:
+    if prefix < 0 || prefix > 32:
+        return ""
+    v = ipv4_value(s)
+    if v < 0:
+        return ""
+    return int_to_ipv4(v & _netmask(prefix))
+
+fn broadcast_address(s: str, prefix: i32) -> str:
+    if prefix < 0 || prefix > 32:
+        return ""
+    v = ipv4_value(s)
+    if v < 0:
+        return ""
+    mask = _netmask(prefix)
+    return int_to_ipv4((v & mask) | (4294967295 - mask))
+
+fn address_count(prefix: i32) -> i64:
+    if prefix < 0 || prefix > 32:
+        return 0
+    return i64(1) << i64(32 - prefix)
+
+fn usable_hosts(prefix: i32) -> i64:
+    total = address_count(prefix)
+    if total <= 2:
+        return 0
+    return total - 2
+
+fn is_multicast(s: str) -> bool:
+    v = ipv4_value(s)
+    if v < 0:
+        return false
+    a = i32(v / 16777216)
+    return a >= 224 && a <= 239
+
+fn is_public(s: str) -> bool:
+    v = ipv4_value(s)
+    if v < 0:
+        return false
+    a = i32(v / 16777216)
+    b = i32((v / 65536) % 256)
+    if a == 0 || a == 10 || a == 127 || a >= 224:
+        return false
+    if a == 169 && b == 254:
+        return false
+    if a == 172 && b >= 16 && b <= 31:
+        return false
+    if a == 192 && b == 168:
+        return false
+    if a == 100 && b >= 64 && b <= 127:
+        return false
+    return true
+
+fn address_class(s: str) -> str:
+    v = ipv4_value(s)
+    if v < 0:
+        return ""
+    a = i32(v / 16777216)
+    if a < 128:
+        return "A"
+    if a < 192:
+        return "B"
+    if a < 224:
+        return "C"
+    if a < 240:
+        return "D"
+    return "E"

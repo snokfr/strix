@@ -124,3 +124,130 @@ fn values(data: str) -> str:
             out += ","
         out += substr(entry, eq + 1, len(entry) - eq - 1)
     return out
+
+fn put(data: str, key: str, value: str) -> str:
+    out = ""
+    found = false
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        k = substr(entry, 0, eq)
+        if k == key:
+            entry = key + "=" + value
+            found = true
+        if out != "":
+            out += ","
+        out += entry
+    if !found:
+        if out != "":
+            out += ","
+        out += key + "=" + value
+    return out
+
+fn remove_key(data: str, key: str) -> str:
+    out = ""
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        if substr(entry, 0, eq) == key:
+            continue
+        if out != "":
+            out += ","
+        out += entry
+    return out
+
+fn remove_value(data: str, value: str) -> str:
+    out = ""
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        if substr(entry, eq + 1, len(entry) - eq - 1) == value:
+            continue
+        if out != "":
+            out += ","
+        out += entry
+    return out
+
+fn lookup_key(data: str, value: str) -> str:
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        if substr(entry, eq + 1, len(entry) - eq - 1) == value:
+            return substr(entry, 0, eq)
+    return ""
+
+fn rename_key(data: str, old_key: str, new_key: str) -> str:
+    out = ""
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        k = substr(entry, 0, eq)
+        v = substr(entry, eq + 1, len(entry) - eq - 1)
+        if k == old_key:
+            k = new_key
+        if out != "":
+            out += ","
+        out += k + "=" + v
+    return out
+
+fn contains_pair(data: str, key: str, value: str) -> bool:
+    rest = trim(data)
+    while rest != "":
+        comma = index_of(rest, ",")
+        entry = rest
+        if comma >= 0:
+            entry = substr(rest, 0, comma)
+            rest = substr(rest, comma + 1, len(rest) - comma - 1)
+        else:
+            rest = ""
+        eq = index_of(entry, "=")
+        if eq < 0:
+            continue
+        if substr(entry, 0, eq) == key && substr(entry, eq + 1, len(entry) - eq - 1) == value:
+            return true
+    return false

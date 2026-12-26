@@ -1,4 +1,4 @@
-# The Strix Guide (v11.0)
+# The Strix Guide (v12.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,19 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v11.0, and the
+Every example in this guide was compiled and run with `strixc` v12.0, and the
 output shown is the real output. The window program in section 20 is the one
-exception: it was compiled, but its window was not opened or clicked. The exception is the window interaction:
-gui programs were compile-tested and their safe fallback behavior was run, but
-no window was clicked or typed into during the v8.0 through v11.0 checks.
+exception: it was compiled and its safe fallback behavior was run, but its
+window was not opened, clicked, or typed into during the v8.0 through v12.0
+checks.
+
+**New in v12.0:** all 261 bundled libraries were expanded with **1,740 new
+public functions** (1,823 before, 3,563 now; every library has at least 9
+public functions). New calls cover math and number theory, text and regex
+helpers, CSV and JSON tools, date and calendar arithmetic, fractions,
+validators, seeded utilities, C++-style algorithms and C#-style collections.
+There are no new generated built-ins or syntax; the catalog stays at 261
+libraries. See section 23 and [LIBRARIES.md](LIBRARIES.md).
 
 **New in v11.0:** 11 new compiler built-ins: `atan`, `asin`, `acos`, `sinh`,
 `cosh`, `tanh`, `atan2`, `degrees`, `radians`, `trim_start`, and `trim_end`.
@@ -2508,7 +2516,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v11.0 does not do yet
+## 22. Things Strix v12.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2536,18 +2544,18 @@ byte, so decode only text you trust.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 through v11.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v11.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v12.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v12.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v11.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v12.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
 | A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
-| Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control |
+| Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control. v12.0 library calls also stay scalar: list-style input uses comma text, and there are no file, network, or binary features inside the new helpers. Some loops still run once per item in a range, so keep inputs reasonable. `math.comb`, `math.perm`, `cs_collections.next_capacity`, `cs_collections.capacity_for_load`, and `cs_linq.count_multiples_range` return `-1` when the result does not fit in the return type |
 | Sorting only part of an array, or sorting by a custom key | `sort` sorts the whole array from small to large; copy the part you want into a new array first |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v11.0)
+## 23. Libraries and modules (since v3.0, catalog v12.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2618,6 +2626,21 @@ typed extractors, and array helpers, `pathlib` suffix helpers, `glob` folder
 matching, `shutil` real text-file copy and move, `pyfiglet` block banners, and
 `rich`, `tqdm`, `prettytable`, `terminaltables`, `tabulate` renderers.
 
+The v12.0 pass expands **all 261 libraries** with **1,740 new public
+functions** (1,823 before, 3,563 now; every library has at least 9 public
+functions). New calls cover math and number theory (`math.factorial`,
+`math.comb`, `math.is_prime`), regex and text helpers (`re.digits_only`,
+`re.normalize_spaces`), CSV and JSON tools (`csv.field_index`,
+`csv.row_sum_numeric`, `json.minify`), date and calendar arithmetic
+(`datetime.month_name`, `datetime.add_months`, `calendar.quarter`), fractions
+and validators, seeded utilities, C++-style algorithms
+(`cpp_algorithm.clamp_decimal`, `cpp_string.is_palindrome`), and C#-style
+collections (`cs_linq.sum_multiples`, `cs_collections.load_factor_percent`).
+All new helpers stay scalar and pure Strix: there are no new generated
+built-ins, no new libraries, and no arrays in public signatures; list-style
+input uses comma-separated text where needed, and large algorithms are
+bounded. [LIBRARIES.md](LIBRARIES.md) lists every public function.
+
 ```strix
 use hashlib
 use hmac
@@ -2668,6 +2691,31 @@ v11.0 library call rules:
 - `pyfiglet.banner` and `banner_with` draw a 4x5 ASCII block font for A-Z,
   0-9, space, and common punctuation; `rich`, `tqdm`, and the table libraries
   return plain text (no colors or terminal control).
+
+v12.0 expanded-library example:
+
+```strix
+use math
+use re
+use csv
+use datetime
+use cs_linq
+print(math.factorial(5), math.comb(5, 2), math.is_prime(7))
+print(re.digits_only("a1b22c"), re.normalize_spaces("  a   b  "))
+print(csv.field_index("id,name,city", "city"), csv.row_sum_numeric("1,2.5,3"))
+print(datetime.month_name(12), datetime.month_days(2024, 2), datetime.add_months("2024-01-31", 1))
+print(cs_linq.sum_multiples(10, 3), cs_linq.product_to(5))
+```
+
+Output:
+
+```text
+120 10 true
+122 a b
+2 6.5
+December 29 2024-02-29
+18 120
+```
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
@@ -2815,7 +2863,7 @@ strixc libs
 Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v11.0.0)
+Strix libraries (v12.0.0)
 
 Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
@@ -3052,7 +3100,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v11.0)
+strixc - the Strix compiler (v12.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -3087,7 +3135,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 11.0.0` |
+| `--version` | print `strixc 12.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -3100,7 +3148,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v11.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v12.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3192,8 +3240,12 @@ runs a program that uses every function of the v10.0 `logging` library, checks
 levels, templates, negative times, control-character escaping, JSON, file
 handlers, and rotation, and checks 64 output lines. `library_architecture_test.go`
 tests the v11.0 built-ins plus real digest, HMAC, glob, and shutil file
-operations; `TestLibraryDocsMatchExports` in `tests/modules_test.go` checks that
-each catalog entry's Functions list matches its public exports.
+operations; `library_features_test.go` (`TestCLIv12LibraryFeatures`) builds and
+runs a 27-library sample of the v12.0 expansion across all 10 batches;
+`TestLibraryDocsMatchExports` in `tests/modules_test.go` checks that each
+catalog entry's Functions list matches its public exports, and
+`TestLibraryArchitectureScale` enforces the 3,500-public-function total and
+9-per-library minimum.
 
 What is where:
 
@@ -3205,7 +3257,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, and the v11.0 built-ins and upgraded libraries |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, and the v12.0 library expansion across all 10 batches |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

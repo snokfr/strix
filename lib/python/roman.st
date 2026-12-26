@@ -90,6 +90,65 @@ fn is_roman(s: str) -> bool:
     return from_roman(s) > 0
 
 // add_roman adds two Roman numerals and gives the Roman sum text.
+fn roman_subtract(a: str, b: str) -> str:
+    va = from_roman(a)
+    vb = from_roman(b)
+    if va < 0 || vb < 0 || va <= vb:
+        return ""
+    return to_roman(va - vb)
+
+fn roman_multiply(a: str, times: i32) -> str:
+    if times <= 0:
+        return ""
+    v = from_roman(a)
+    if v < 0:
+        return ""
+    prod = i64(v) * i64(times)
+    if prod < 1 || prod > 3999:
+        return ""
+    return to_roman(i32(prod))
+
+fn roman_compare(a: str, b: str) -> i32:
+    va = from_roman(a)
+    vb = from_roman(b)
+    if va < 0 || vb < 0:
+        return 0
+    if va < vb:
+        return -1
+    if va > vb:
+        return 1
+    return 0
+
+fn roman_next(s: str) -> str:
+    v = from_roman(s)
+    if v < 0 || v >= 3999:
+        return ""
+    return to_roman(v + 1)
+
+fn roman_prev(s: str) -> str:
+    v = from_roman(s)
+    if v <= 1:
+        return ""
+    return to_roman(v - 1)
+
+fn roman_min(a: str, b: str) -> str:
+    va = from_roman(a)
+    vb = from_roman(b)
+    if va < 0 || vb < 0:
+        return ""
+    if va <= vb:
+        return to_roman(va)
+    return to_roman(vb)
+
+fn roman_max(a: str, b: str) -> str:
+    va = from_roman(a)
+    vb = from_roman(b)
+    if va < 0 || vb < 0:
+        return ""
+    if va >= vb:
+        return to_roman(va)
+    return to_roman(vb)
+
 fn add_roman(a: str, b: str) -> str:
     va = from_roman(a)
     vb = from_roman(b)

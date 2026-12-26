@@ -116,3 +116,43 @@ fn change_folder(path: str, folder: str) -> str:
     if base == "":
         return folder
     return join(folder, base)
+
+fn has_extension(path: str) -> bool:
+    return extension(path) != ""
+
+fn is_root(path: str) -> bool:
+    if path == "" || !is_absolute(path):
+        return false
+    if basename(path) == "":
+        return true
+    if len(path) == 2 && char_at(path, 1) == ":":
+        return true
+    return len(path) == 3 && char_at(path, 1) == ":" && is_sep(char_at(path, 2))
+
+fn add_suffix_if_missing(path: str, suffix: str) -> str:
+    if has_extension(path) || suffix == "":
+        return path
+    return with_suffix(path, suffix)
+
+fn sanitize_name(name: str) -> str:
+    out = ""
+    for i in 0..len(name):
+        c = char_at(name, i)
+        if is_sep(c):
+            out = out + "_"
+        else:
+            out = out + c
+    if out == "":
+        return "_"
+    return out
+
+fn is_under(folder: str, path: str) -> bool:
+    f = as_posix(folder)
+    p = as_posix(path)
+    if f == "":
+        return p != ""
+    if !ends_with(f, "/"):
+        f = f + "/"
+    if p == f:
+        return false
+    return starts_with(p, f)

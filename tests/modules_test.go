@@ -384,3 +384,52 @@ func TestLibraryDocsMatchExports(t *testing.T) {
 		t.Errorf("found %d library files but %d docs/LIBRARIES.md entries", count, len(docs))
 	}
 }
+
+// TestLibraryArchitectureScale guards the v12.0 expansion: every bundled
+// library must expose at least 9 public functions (4-6 before v12 plus at
+// least 5 new ones), and the catalog must expose at least 3,500 public
+// functions in total (1,823 before v12, so this is over 1,000 new features).
+func TestLibraryArchitectureScale(t *testing.T) {
+	total := 0
+	minExports := 0
+	minLib := ""
+	for _, group := range []string{"python", "cpp", "cs"} {
+		for _, f := range libFiles(t, group) {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			count := 0
+			for _, line := range strings.Split(string(data), "\n") {
+				line = strings.TrimRight(line, "\r")
+				if !strings.HasPrefix(line, "fn ") {
+					continue
+				}
+				rest := line[len("fn "):]
+				p := strings.Index(rest, "(")
+				if p < 0 {
+					continue
+				}
+				fn := strings.TrimSpace(rest[:p])
+				if fn != "" && !strings.HasPrefix(fn, "_") {
+					count++
+				}
+			}
+			if count < 9 {
+				t.Errorf("%s has %d public functions, want at least 9", f, count)
+			}
+			if minLib == "" || count < minExports {
+				minExports = count
+				minLib = f
+			}
+			total += count
+		}
+	}
+	if total < 3500 {
+		t.Errorf("catalog has %d public functions, want at least 3500 (over 1000 new over the v11 baseline of 1823)", total)
+	}
+	if total < 1823+1000 {
+		t.Errorf("catalog has %d public functions, want more than 1000 new over the 1823 baseline", total)
+	}
+	t.Logf("catalog: %d public functions, smallest library %s with %d", total, minLib, minExports)
+}

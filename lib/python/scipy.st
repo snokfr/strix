@@ -18,6 +18,49 @@ fn zscore(x: f64, mean: f64, std: f64) -> f64:
         return 0.0
     return (x - mean) / std
 
+fn relu(x: f64) -> f64:
+    if x > 0.0:
+        return x
+    return 0.0
+
+fn leaky_relu(x: f64, alpha: f64) -> f64:
+    if x > 0.0:
+        return x
+    return alpha * x
+
+fn mean3(a: f64, b: f64, c: f64) -> f64:
+    return (a + b + c) / 3.0
+
+fn variance3(a: f64, b: f64, c: f64) -> f64:
+    m = mean3(a, b, c)
+    da = a - m
+    db = b - m
+    dc = c - m
+    return (da * da + db * db + dc * dc) / 3.0
+
+fn stddev3(a: f64, b: f64, c: f64) -> f64:
+    return sqrt(variance3(a, b, c))
+
+fn norm3(x: f64, y: f64, z: f64) -> f64:
+    return sqrt(x * x + y * y + z * z)
+
+fn binary_entropy(p: f64) -> f64:
+    if p <= 0.0 || p >= 1.0:
+        return 0.0
+    q = 1.0 - p
+    return -(p * log2(p) + q * log2(q))
+
+fn clamp(x: f64, lo: f64, hi: f64) -> f64:
+    if lo > hi:
+        t = lo
+        lo = hi
+        hi = t
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x
+
 fn gaussian(x: f64, mean: f64, std: f64) -> f64:
     if std <= 0.0:
         return 0.0

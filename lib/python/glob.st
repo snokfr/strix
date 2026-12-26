@@ -71,3 +71,46 @@ fn first_folder(folder: str, pattern: str) -> str:
     if nl < 0:
         return got
     return substr(got, 0, nl)
+
+fn filter_lines(names: str, pattern: str) -> str:
+    return _filter_lines(names, pattern)
+
+fn match_any(path: str, patterns: str) -> bool:
+    start = 0
+    for i in 0..len(patterns) + 1:
+        if i == len(patterns) || char_at(patterns, i) == "|":
+            pat = trim(substr(patterns, start, i - start))
+            if len(pat) > 0 && fnmatch.match(path, pat):
+                return true
+            start = i + 1
+    return false
+
+fn folder_has(folder: str, pattern: str) -> bool:
+    return first_folder(folder, pattern) != ""
+
+fn count_suffix(folder: str, suffix: str) -> i32:
+    names = read_dir(folder)
+    if names == "" || suffix == "":
+        return 0
+    count = 0
+    start = 0
+    for i in 0..len(names) + 1:
+        if i == len(names) || char_at(names, i) == "\n":
+            name = substr(names, start, i - start)
+            start = i + 1
+            if len(name) > 0 && ends_with(name, suffix):
+                count += 1
+    return count
+
+fn first_suffix(folder: str, suffix: str) -> str:
+    names = read_dir(folder)
+    if names == "" || suffix == "":
+        return ""
+    start = 0
+    for i in 0..len(names) + 1:
+        if i == len(names) || char_at(names, i) == "\n":
+            name = substr(names, start, i - start)
+            start = i + 1
+            if len(name) > 0 && ends_with(name, suffix):
+                return name
+    return ""

@@ -121,6 +121,68 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64:
     doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
     return era * 146097 + doe - 719468
 
+fn _pad(n: i32, width: i32) -> str:
+    s = str(n)
+    while len(s) < width:
+        s = "0" + s
+    return s
+
+fn is_leap_year(year: i32) -> bool:
+    if year % 400 == 0:
+        return true
+    if year % 100 == 0:
+        return false
+    return year % 4 == 0
+
+fn days_in_year(year: i32) -> i32:
+    if is_leap_year(year):
+        return 366
+    return 365
+
+fn format_date(year: i32, month: i32, day: i32) -> str:
+    dim = days_in_month(year, month)
+    if dim == 0 || day < 1 || day > dim:
+        return ""
+    return _pad(year, 4) + "-" + _pad(month, 2) + "-" + _pad(day, 2)
+
+fn parse_time(s: str) -> i32:
+    if len(s) != 8:
+        return -1
+    if char_at(s, 2) != ":" || char_at(s, 5) != ":":
+        return -1
+    for i in 0..8:
+        if i != 2 && i != 5 && !is_digit_c(char_at(s, i)):
+            return -1
+    h = parse_int(substr(s, 0, 2))
+    m = parse_int(substr(s, 3, 2))
+    sec = parse_int(substr(s, 6, 2))
+    if h > 23 || m > 59 || sec > 59:
+        return -1
+    return h * 3600 + m * 60 + sec
+
+fn format_time(seconds: i32) -> str:
+    if seconds < 0 || seconds > 86399:
+        return ""
+    h = seconds / 3600
+    rem = seconds % 3600
+    m = rem / 60
+    sec = rem % 60
+    return _pad(h, 2) + ":" + _pad(m, 2) + ":" + _pad(sec, 2)
+
+fn is_valid_time(s: str) -> bool:
+    return parse_time(s) >= 0
+
+fn iso_weekday(year: i32, month: i32, day: i32) -> i32:
+    w = weekday(year, month, day)
+    if w < 0:
+        return -1
+    return ((w + 6) % 7) + 1
+
+fn format_datetime(date: str, time: str) -> str:
+    if !is_valid_date(date) || parse_time(time) < 0:
+        return ""
+    return date + "T" + time
+
 fn weekday(year: i32, month: i32, day: i32) -> i32:
     // 0 = Sunday, 1 = Monday, ..., 6 = Saturday. Returns -1 for a bad date.
     if month < 1 || month > 12:

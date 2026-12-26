@@ -207,3 +207,65 @@ fn quantile(text: str, p: f64) -> f64:
         return _kth_smallest(text, n - 1)
     frac = pos - f64(lo)
     return _kth_smallest(text, lo) * (1.0 - frac) + _kth_smallest(text, hi) * frac
+
+fn sum_values(text: str) -> f64:
+    n = value_count(text)
+    total = 0.0
+    for i in 0..n:
+        total = total + _value_at(text, i)
+    return total
+
+fn min_value(text: str) -> f64:
+    n = value_count(text)
+    if n == 0:
+        return 0.0
+    lo = _value_at(text, 0)
+    for i in 1..n:
+        v = _value_at(text, i)
+        if v < lo:
+            lo = v
+    return lo
+
+fn max_value(text: str) -> f64:
+    n = value_count(text)
+    if n == 0:
+        return 0.0
+    hi = _value_at(text, 0)
+    for i in 1..n:
+        v = _value_at(text, i)
+        if v > hi:
+            hi = v
+    return hi
+
+fn count_above(text: str, threshold: f64) -> i32:
+    n = value_count(text)
+    total = 0
+    for i in 0..n:
+        if _value_at(text, i) > threshold:
+            total += 1
+    return total
+
+fn count_below(text: str, threshold: f64) -> i32:
+    n = value_count(text)
+    total = 0
+    for i in 0..n:
+        if _value_at(text, i) < threshold:
+            total += 1
+    return total
+
+fn midrange(text: str) -> f64:
+    if value_count(text) == 0:
+        return 0.0
+    return (min_value(text) + max_value(text)) / 2.0
+
+fn coefficient_of_variation(text: str) -> f64:
+    m = mean(text)
+    if m == 0.0:
+        return 0.0
+    return stdev(text) / abs(m)
+
+fn z_score(value: f64, text: str) -> f64:
+    sd = stdev(text)
+    if sd == 0.0:
+        return 0.0
+    return (value - mean(text)) / sd

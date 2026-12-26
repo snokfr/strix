@@ -60,3 +60,94 @@ fn match_ext(filename: str, ext: str) -> bool:
             return lower(substr(filename, i + 1, len(filename) - i - 1)) == lower(e)
         i -= 1
     return false
+
+fn match_any(name: str, patterns: str) -> bool:
+    n = split_count(patterns, ",")
+    for i in 0..n:
+        p = trim(split_get(patterns, ",", i))
+        if p != "" && match(name, p):
+            return true
+    return false
+
+fn count_match(names: str, pattern: str) -> i32:
+    total = 0
+    s = names + ","
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == ",":
+            part = trim(substr(s, start, i - start))
+            if part != "" && match(part, pattern):
+                total += 1
+            start = i + 1
+    return total
+
+fn filter_no_match(names: str, pattern: str) -> str:
+    s = names + ","
+    out = ""
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == ",":
+            part = trim(substr(s, start, i - start))
+            if part != "" && !match(part, pattern):
+                if out != "":
+                    out = out + ","
+                out = out + part
+            start = i + 1
+    return out
+
+fn filter_match_ci(names: str, pattern: str) -> str:
+    s = names + ","
+    out = ""
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == ",":
+            part = trim(substr(s, start, i - start))
+            if part != "" && match_casefold(part, pattern):
+                if out != "":
+                    out = out + ","
+                out = out + part
+            start = i + 1
+    return out
+
+fn pattern_prefix(pattern: str) -> str:
+    star = index_of(pattern, "*")
+    q = index_of(pattern, "?")
+    cut = -1
+    if star >= 0:
+        cut = star
+    if q >= 0 && (cut < 0 || q < cut):
+        cut = q
+    if cut < 0:
+        return pattern
+    return substr(pattern, 0, cut)
+
+fn pattern_extension(pattern: str) -> str:
+    i = len(pattern) - 1
+    while i >= 0:
+        c = char_at(pattern, i)
+        if c == ".":
+            suffix = substr(pattern, i + 1, len(pattern) - i - 1)
+            if suffix == "" || contains(suffix, "*") || contains(suffix, "?") || contains(suffix, "/"):
+                return ""
+            return suffix
+        if c == "*" || c == "?" || c == "/":
+            return ""
+        i -= 1
+    return ""
+
+fn filter_ext(names: str, ext: str) -> str:
+    s = names + ","
+    out = ""
+    start = 0
+    for i in 0..len(s):
+        if char_at(s, i) == ",":
+            part = trim(substr(s, start, i - start))
+            if part != "" && match_ext(part, ext):
+                if out != "":
+                    out = out + ","
+                out = out + part
+            start = i + 1
+    return out
+
+fn has_match(names: str, pattern: str) -> bool:
+    return count_match(names, pattern) > 0

@@ -48,3 +48,69 @@ fn is_guid_shape(s: str) -> bool:
 
 fn empty_guid() -> str:
     return "00000000-0000-0000-0000-000000000000"
+
+fn is_empty_guid(s: str) -> bool:
+    t = lower(trim(s))
+    if t == empty_guid():
+        return true
+    if len(t) == 32:
+        for i in 0..32:
+            if char_at(t, i) != "0":
+                return false
+        return true
+    return false
+
+fn normalize_guid(s: str) -> str:
+    t = lower(trim(s))
+    if is_guid_shape(t):
+        return t
+    if len(t) == 32:
+        for i in 0..32:
+            if !is_hex_char(char_at(t, i)):
+                return ""
+        return substr(t, 0, 8) + "-" + substr(t, 8, 4) + "-" + substr(t, 12, 4) + "-" + substr(t, 16, 4) + "-" + substr(t, 20, 12)
+    return ""
+
+fn _compact_guid(s: str) -> str:
+    out = ""
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c != "-":
+            out = out + c
+    return out
+
+fn guid_bytes(s: str) -> str:
+    g = normalize_guid(s)
+    if g == "":
+        return ""
+    h = _compact_guid(g)
+    out = ""
+    for i in 0..16:
+        a = index_of("0123456789abcdef", char_at(h, i * 2))
+        b = index_of("0123456789abcdef", char_at(h, i * 2 + 1))
+        if out != "":
+            out = out + ","
+        out = out + str(a * 16 + b)
+    return out
+
+fn guid_version(s: str) -> i32:
+    g = normalize_guid(s)
+    if g == "":
+        return 0
+    v = index_of("0123456789abcdef", char_at(g, 14))
+    if v >= 1 && v <= 5:
+        return v
+    return 0
+
+fn guid_variant(s: str) -> str:
+    g = normalize_guid(s)
+    if g == "":
+        return ""
+    v = index_of("0123456789abcdef", char_at(g, 19))
+    if v >= 8 && v <= 11:
+        return "RFC4122"
+    if v >= 12 && v <= 13:
+        return "Microsoft"
+    if v >= 14:
+        return "future"
+    return "NCS"

@@ -38,3 +38,30 @@ fn bollinger_band(middle: f64, std_dev: f64, mult: f64, is_upper: bool) -> f64:
     if is_upper:
         return middle + std_dev * mult
     return middle - std_dev * mult
+
+fn cci(tp: f64, sma_tp: f64, mean_dev: f64) -> f64:
+    if mean_dev == 0.0:
+        return 0.0
+    return (tp - sma_tp) / (0.015 * mean_dev)
+
+fn williams_r(high: f64, low: f64, close: f64, period_high: f64, period_low: f64) -> f64:
+    den = period_high - period_low
+    if den == 0.0:
+        return -50.0
+    return -100.0 * (period_high - close) / den
+
+fn money_flow_multiplier(high: f64, low: f64, close: f64) -> f64:
+    den = high - low
+    if den == 0.0:
+        return 0.0
+    return ((close - low) - (high - close)) / den
+
+fn money_flow_volume(high: f64, low: f64, close: f64, volume: f64) -> f64:
+    return money_flow_multiplier(high, low, close) * volume
+
+fn obv_step(prev_obv: f64, close: f64, prev_close: f64, volume: f64) -> f64:
+    if close > prev_close:
+        return prev_obv + volume
+    if close < prev_close:
+        return prev_obv - volume
+    return prev_obv

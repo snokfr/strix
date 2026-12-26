@@ -70,3 +70,78 @@ fn underscore(s: str) -> str:
         else:
             out = out + c
     return lower(out)
+
+fn camelize(s: str) -> str:
+    out = ""
+    cap = false
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "_" || c == "-" || c == " ":
+            cap = true
+            continue
+        if len(out) == 0:
+            out += lower(c)
+        elif cap:
+            out += upper(c)
+            cap = false
+        else:
+            out += lower(c)
+    return out
+
+fn pascalize(s: str) -> str:
+    out = ""
+    cap = true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "_" || c == "-" || c == " ":
+            cap = true
+            continue
+        if cap:
+            out += upper(c)
+            cap = false
+        else:
+            out += lower(c)
+    return out
+
+fn dasherize(s: str) -> str:
+    return replace(underscore(s), "_", "-")
+
+fn titleize(s: str) -> str:
+    out = ""
+    cap = true
+    for i in 0..len(s):
+        c = char_at(s, i)
+        if c == "_" || c == "-" || c == " ":
+            if len(out) > 0 && !ends_with(out, " "):
+                out += " "
+            cap = true
+        elif cap:
+            out += upper(c)
+            cap = false
+        else:
+            out += lower(c)
+    return trim(out)
+
+fn pluralize_phrase(phrase: str) -> str:
+    p = trim(phrase)
+    if p == "":
+        return ""
+    last = len(p) - 1 - index_of(reverse(p), " ")
+    if last >= len(p):
+        return pluralize(p)
+    return substr(p, 0, last + 1) + pluralize(substr(p, last + 1, len(p) - last - 1))
+
+fn singularize_phrase(phrase: str) -> str:
+    p = trim(phrase)
+    if p == "":
+        return ""
+    last = len(p) - 1 - index_of(reverse(p), " ")
+    if last >= len(p):
+        return singularize(p)
+    return substr(p, 0, last + 1) + singularize(substr(p, last + 1, len(p) - last - 1))
+
+fn indefinite_phrase(word: str) -> str:
+    w = trim(word)
+    if w == "":
+        return ""
+    return article(w) + " " + w

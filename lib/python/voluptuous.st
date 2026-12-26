@@ -49,3 +49,46 @@ fn validate_range_text(s: str, lo: i32, hi: i32) -> bool:
         return false
     v = parse_int(trim(s))
     return v >= lo && v <= hi
+
+fn valid_bool_text(s: str) -> bool:
+    t = lower(trim(s))
+    if t == "true" || t == "false" || t == "1" || t == "0":
+        return true
+    return t == "yes" || t == "no" || t == "on" || t == "off"
+
+fn valid_float_text(s: str) -> bool:
+    t = trim(s)
+    if t == "":
+        return false
+    i = 0
+    if char_at(t, 0) == "+" || char_at(t, 0) == "-":
+        i = 1
+    if i >= len(t):
+        return false
+    dots = 0
+    digits = 0
+    for j in i..len(t):
+        c = char_at(t, j)
+        if c == ".":
+            dots += 1
+            if dots > 1:
+                return false
+        elif c >= "0" && c <= "9":
+            digits += 1
+        else:
+            return false
+    return digits > 0
+
+fn coerce_float(s: str) -> f64:
+    if !valid_float_text(s):
+        return 0.0
+    return parse_float(trim(s))
+
+fn is_non_empty(s: str) -> bool:
+    return trim(s) != ""
+
+fn validate_length(s: str, lo: i32, hi: i32) -> bool:
+    if lo > hi:
+        return false
+    n = len(s)
+    return n >= lo && n <= hi

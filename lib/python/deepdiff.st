@@ -64,3 +64,29 @@ fn diff_summary(a: str, b: str) -> str:
             return "first difference at " + str(at) + ": a ends, b continues"
         return "first difference at " + str(at) + ": b ends, a continues"
     return "first difference at " + str(at) + ": '" + char_at(a, at) + "' -> '" + char_at(b, at) + "'"
+
+fn is_equal(a: str, b: str) -> bool:
+    return first_diff(a, b) < 0
+
+fn prefix_len(a: str, b: str) -> i32:
+    return len(common_prefix(a, b))
+
+fn suffix_len(a: str, b: str) -> i32:
+    return len(common_suffix(a, b))
+
+fn line_count(s: str) -> i32:
+    if len(s) == 0:
+        return 0
+    n = 1
+    for i in 0..len(s):
+        if char_at(s, i) == "\n":
+            n += 1
+    if char_at(s, len(s) - 1) == "\n":
+        n -= 1
+    return n
+
+fn similarity(a: str, b: str) -> f64:
+    m = max(len(a), len(b))
+    if m == 0:
+        return 1.0
+    return 1.0 - f64(changed_chars(a, b)) / f64(m)

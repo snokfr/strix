@@ -46,3 +46,43 @@ fn sift_down_steps(i: i32, n: i32) -> i32:
         x = c
         steps += 1
     return steps
+
+fn children_count(i: i32, n: i32) -> i32:
+    if n <= 0 || i < 0 || i >= n:
+        return 0
+    li = i64(i) * 2 + 1
+    ri = li + 1
+    count = 0
+    if li < i64(n):
+        count += 1
+    if ri < i64(n):
+        count += 1
+    return count
+
+fn is_leaf(i: i32, n: i32) -> bool:
+    if n <= 0 || i < 0 || i >= n:
+        return false
+    return i64(i) * 2 + 1 >= i64(n)
+
+fn last_parent(n: i32) -> i32:
+    if n <= 1:
+        return -1
+    return parent(n - 1)
+
+fn heap_height(n: i32) -> i32:
+    return heap_depth(n)
+
+fn subtree_size(i: i32, n: i32) -> i32:
+    if n <= 0 || i < 0 || i >= n:
+        return 0
+    count = 0
+    lo = i64(i)
+    hi = i64(i)
+    limit = i64(n)
+    while lo < limit:
+        if hi >= limit:
+            hi = limit - 1
+        count += i32(hi - lo + 1)
+        lo = lo * 2 + 1
+        hi = hi * 2 + 2
+    return count

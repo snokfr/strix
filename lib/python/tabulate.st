@@ -145,3 +145,82 @@ fn format_table(rows: str, widths: str, aligns: str, style: str) -> str:
     if style == "grid":
         out = out + "\n" + _tab_rule(widths, "+", "+", "+", "-")
     return out
+
+fn format_row_centered(a: str, b: str, w1: i32, w2: i32) -> str:
+    return center_text(a, w1) + " | " + center_text(b, w2)
+
+fn rule_line(width: i32, ch: str) -> str:
+    if width <= 0 || len(ch) == 0:
+        return ""
+    return repeat(char_at(ch, 0), width)
+
+fn frame_text(text: str, width: i32) -> str:
+    if width < 2:
+        return ""
+    inner = width - 2
+    border = "+" + repeat("-", inner) + "+"
+    out = border
+    out = out + "\n" + "|" + align_text(text, inner, "l") + "|"
+    out = out + "\n" + border
+    return out
+
+fn column_widths(rows: str, cols: i32) -> str:
+    if cols <= 0 || trim(rows) == "":
+        return ""
+    out = ""
+    for c in 0..cols:
+        widest = 0
+        s = rows + "\n"
+        start = 0
+        for i in 0..len(s):
+            if char_at(s, i) == "\n":
+                line = substr(s, start, i - start)
+                start = i + 1
+                if trim(line) != "":
+                    n = len(trim(split_get(line, ",", c)))
+                    if n > widest:
+                        widest = n
+        if c > 0:
+            out = out + ","
+        out = out + str(widest)
+    return out
+
+fn format_right_table(rows: str, widths: str) -> str:
+    n = _tab_count(widths)
+    if n == 0:
+        return ""
+    aligns = ""
+    for c in 0..n:
+        if c > 0:
+            aligns = aligns + ","
+        aligns = aligns + "r"
+    return format_table(rows, widths, aligns, "plain")
+
+fn row_count(rows: str) -> i32:
+    if rows == "":
+        return 0
+    count = 0
+    start = 0
+    for i in 0..=len(rows):
+        at_end = i == len(rows)
+        if at_end || char_at(rows, i) == "\n":
+            if trim(substr(rows, start, i - start)) != "":
+                count += 1
+            start = i + 1
+    return count
+
+fn add_row(rows: str, row: str) -> str:
+    if row == "":
+        return rows
+    if rows == "":
+        return row
+    if ends_with(rows, "\n"):
+        return rows + row
+    return rows + "\n" + row
+
+fn truncate_cell(s: str, width: i32) -> str:
+    if width <= 0:
+        return ""
+    if len(s) <= width:
+        return s
+    return substr(s, 0, width)
