@@ -68,7 +68,7 @@ func compileAndRun(t *testing.T, res *driver.Result) string {
 // TestLibraryCatalog checks that the three library groups are present with the
 // promised counts, valid names, and description headers.
 func TestLibraryCatalog(t *testing.T) {
-	want := map[string]int{"python": 200, "cpp": 30, "cs": 30}
+	want := map[string]int{"python": 201, "cpp": 30, "cs": 30}
 	seen := map[string]string{}
 	for _, group := range []string{"python", "cpp", "cs"} {
 		files := libFiles(t, group)

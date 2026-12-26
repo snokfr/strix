@@ -1,18 +1,27 @@
-# Strix Libraries (v9.0.0)
+# Strix Libraries (v10.0.0)
 
-Strix v9.0 comes with **260 ready-made libraries**:
+Strix v10.0 comes with **261 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
-| Python-inspired | 200 | `lib/python/` | plain names such as `math`, `json`, `base64` |
+| Python-inspired | 201 | `lib/python/` | plain names such as `math`, `json`, `base64` |
 | C++-inspired | 30 | `lib/cpp/` | names that start with `cpp_`, such as `cpp_algorithm` |
 | C#-inspired | 30 | `lib/cs/` | names that start with `cs_`, such as `cs_linq` |
 
 The libraries are **compact ports**: each one gives a small, useful subset of
-the original library in pure Strix. They are not full copies. A few of the
-hashing and cipher modules (`hashlib`, `hmac`, `secrets`, `cs_crypto`) are
-teaching subsets and are **not** safe for real security work. `zxcvbn` is a
-simple password-strength heuristic, not a security check.
+the original library in pure Strix. They are not full copies. The exception is
+`logging` (new in v10.0), a full stateless logging toolkit in the Python style:
+levels and thresholds, UTC time text, record templates, `%`-style formatting,
+JSON records, stream text, file handlers, and rotating files. It has no global
+logger registry, so pass the level, template, path, and time to each call.
+Its limits: timestamps are UTC; `format_message` fills only the first
+placeholder; `format_values` splits values on `|` (a value cannot contain `|`,
+missing values become empty text, and extra values are ignored); width and
+precision flags are not supported; JSON escapes control bytes as `\u00XX` and
+`%r` as `\xHH`; rotation is size-based only. GUIDE.md section 23 has all the
+call rules. A few of the hashing and cipher modules (`hashlib`, `hmac`, `secrets`,
+`cs_crypto`) are teaching subsets and are **not** safe for real security work.
+`zxcvbn` is a simple password-strength heuristic, not a security check.
 
 Some modules added in v7.0 have real limits worth knowing:
 
@@ -90,11 +99,13 @@ this catalog, generated symbols, and a runtime fixture) is recorded in
 
 The v8.0 file, command-line, environment, HTTP, and window calls and the v9.0
 time, random, text, array, folder, path, and URL calls are built into the
-compiler. They do not add or change library modules, so the counts above stay
-the same. See [GUIDE.md](GUIDE.md), sections 20 and 21, for those calls.
+compiler. They do not add or change library modules. The v10.0 `logging`
+module is a normal library: write `use logging` and pass the settings to each
+call. It uses the v8.0 file calls and the v9.0 time and text calls. See
+[GUIDE.md](GUIDE.md), sections 20 and 21, for the built-ins.
 
 
-## Python-inspired (200)
+## Python-inspired (201)
 
 - **`aniso8601`** - parse ISO 8601 dates and durations Origin: Python's aniso8601 library. Functions: `iso_year`, `iso_month`, `iso_day`, `valid_iso_date`, `parse_duration`, `format_duration`, `date_to_iso`.
 - **`anytree`** - path-based tree node helpers Origin: Python's anytree library. Functions: `normalize`, `depth`, `node_name`, `parent_path`, `join_path`, `is_ancestor`, `common_ancestor`.
@@ -181,6 +192,7 @@ the same. See [GUIDE.md](GUIDE.md), sections 20 and 21, for those calls.
 - **`json`** - quote, validate, and read simple JSON text. Origin: Python's json module. Functions: `escape_string`, `quote`, `is_valid`, `kind`, `extract_string`, `extract_int`.
 - **`jsonschema`** - helper checks for JSON text and schema-like rules Origin: Python's jsonschema library. Functions: `json_escape`, `looks_like_object`, `looks_like_array`, `braces_balanced`, `has_field`, `is_number_text`, `is_json_scalar`.
 - **`locale`** - number grouping and decimal separators for common locales Origin: Python's locale library. Functions: `decimal_separator`, `thousands_separator`, `group_with`, `format_localized`, `localized_decimal`, `format_currency_localized`.
+- **`logging`** - full stateless Python-style logging toolkit: levels, UTC time text, record templates, %-formatting, JSON lines, filters, stream, file, and size-based rotating handlers (no global logger registry) Origin: Python's logging module. Functions: `notset_level`, `debug_level`, `info_level`, `warning_level`, `error_level`, `critical_level`, `level_number`, `level_number_or`, `level_name`, `is_valid_level`, `level_values`, `is_enabled`, `is_enabled_name`, `format_time`, `format_asctime`, `now_text`, `now_seconds_text`, `basic_format`, `default_format`, `format_basic`, `format_message`, `format_values`, `format_record`, `format_record_named`, `format_json`, `log_line`, `debug`, `info`, `warning`, `warn`, `error`, `critical`, `fatal`, `emit_if`, `emit_named_if`, `filter_record`, `stream_simple`, `stream_named`, `stream_record`, `stream_json`, `append_line`, `log_file`, `log_file_named`, `log_now`, `log_at`, `rotate_file`, `log_rotating`, `log_rotating_simple`.
 - **`loguru`** - log level helpers and one-line log records Origin: Python's loguru library. Functions: `level_number`, `level_name`, `is_error`, `should_log`, `log_line`, `log_record`, `stack_line`.
 - **`loremipsum`** - classic placeholder text helpers Origin: Python's loremipsum library. Functions: `classic_word`, `lorem_words`, `paragraph`, `word_count`, `char_count`, `sentence_count`.
 - **`markdown`** - tiny Markdown text to HTML helpers Origin: Python's markdown package. Functions: `heading_level`, `heading`, `replace_all`, `to_html`, `strip_heading_marks`, `strip_markdown`, `html_escape`, `bold`, `has_heading`.

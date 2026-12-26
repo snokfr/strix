@@ -4,17 +4,20 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v9.0.0** (`strixc --version` prints `strixc 9.0.0`).
+Current version: **v10.0.0** (`strixc --version` prints `strixc 10.0.0`).
 
-v9.0 adds more built-ins for real programs: time and sleep, pseudo-random
-numbers, text replace/count/split/pad helpers, `join_text`, `sum`, in-place `sort`,
-folder listing, file size, current folder, path joining, folder removal, and
-URL encoding/decoding. v8.0 added command-line arguments, environment
-variables, file read/write, HTTP/HTTPS requests (Windows), and a small window
-kit (Windows). It keeps the 260 bundled libraries and all earlier language
-features. v7.0 added 100 more
-libraries, the `exit(code)` built-in, the `strixc check` command, and the build
-flags (`--opt`, `--native`, `--debug`).
+v10.0 adds the `logging` library: a full stateless logging toolkit with levels,
+filters, UTC time text, record templates, `%`-style formatting, JSON lines,
+stream and file handlers, and size-based rotating files. Pass the settings to
+each call; there is no global logger registry. It comes with 261 bundled
+libraries (201 inspired by Python). v9.0 added
+more built-ins for real programs: time and sleep, pseudo-random numbers, text
+replace/count/split/pad helpers, `join_text`, `sum`, in-place `sort`, folder
+listing, file size, current folder, path joining, folder removal, and URL
+encoding/decoding. v8.0 added command-line arguments, environment variables,
+file read/write, HTTP/HTTPS requests (Windows), and a small window kit
+(Windows). v7.0 added 100 more libraries, the `exit(code)` built-in, the
+`strixc check` command, and the build flags (`--opt`, `--native`, `--debug`).
 Programs build with gcc `-O3` by default. Benchmarks against C and Python are
 in [docs/BENCHMARKS.md](docs/BENCHMARKS.md): Strix runs at C speed on scalar
 loops and about 14x to 61x faster than CPython on them in the v7 run (12x to 76x in the older run); the array benchmark is
@@ -25,15 +28,15 @@ so the bundled libraries are found.
 ## Features
 
 - **Libraries since v3.0:** write `use math` at the top of a file and call
-  `math.gcd(48, 18)`. `strixc` comes with **260 ready-made libraries**: 200
-  inspired by Python (100 new in v7.0), 30 by the C++ standard library, and
-  30 by C# / .NET. Use `strixc libs` to list them. See
+  `math.gcd(48, 18)`. `strixc` comes with **261 ready-made libraries**: 201
+  inspired by Python (100 new in v7.0, plus `logging` in v10.0), 30 by the C++
+  standard library, and 30 by C# / .NET. Use `strixc libs` to list them. See
   [docs/LIBRARIES.md](docs/LIBRARIES.md). You can also load your own library
   file with `use "helpers.st"` and call `helpers.my_fn(...)`. Library code is
   checked with the same friendly errors; an error in a library points at the
-  library file and line. The libraries are compact ports, not full copies;
-  `zxcvbn` and the hashing/cipher modules are teaching subsets, not security
-  tools.
+  library file and line. Most libraries are compact ports, not full copies;
+  `logging` (v10.0) is a full stateless logging toolkit. `zxcvbn` and the
+  hashing/cipher modules are teaching subsets, not security tools.
 - **Python-style functions since v1.1:** `fn fib(n):` with an indented body
   and no type notes. Strix works out the parameter types from the calls and the
   return type from the `return` values. You can still write the types when you
@@ -100,6 +103,15 @@ so the bundled libraries are found.
   `current_dir`, `path_join`, and `remove_dir`. `url_escape` and `url_unescape`
   handle URL text. These names are reserved like other built-ins: user
   functions cannot reuse them, but variables with those names still work.
+- **Logging library (v10.0):** `use logging` gives a full stateless logging
+  toolkit: levels and thresholds, UTC timestamps, Python-style record
+  templates, `%`-formatting, JSON lines, filters, stream text, file handlers,
+  and size-based rotating log files. Pass the settings to each call; there is
+  no global logger registry. `format_message` fills only the first `%`
+  placeholder; `format_values` takes `|`-joined values (a value cannot contain
+  `|`); width and precision flags are not supported. See
+  [docs/LIBRARIES.md](docs/LIBRARIES.md) and section 23 of the guide for all
+  call rules.
 - **Early exit:** `exit(code)` stops the program at once with a whole-number
   exit code (`exit(0)` means success). `strixc run` returns that code.
 - **`print`:** `print("x = {x}")`, `print(value)`, and `print(a, b, ...)` with
@@ -173,7 +185,7 @@ so the bundled libraries are found.
    MCMXCIV
    ```
 
-   Run `strixc libs` to see all 260 libraries. To check a file without
+   Run `strixc libs` to see all 261 libraries. To check a file without
    building it, run `strixc check hello.st`.
 
 5. Run the tests:
@@ -181,6 +193,22 @@ so the bundled libraries are found.
    ```bat
    go test ./... -timeout 300s
    ```
+
+## Try the v10.0 addition
+
+```strix
+use logging
+print(logging.debug("app", "starting"))
+print(logging.format_values("port=%d ok=%s", "8080|yes"))
+print(logging.format_basic(30, "app", "disk low"))
+print(logging.format_record(logging.basic_format(), 20, "app", "ready", 0, "main", 1))
+```
+
+Run `strixc run logging_demo.st`. It prints `DEBUG:app:starting`,
+`port=8080 ok=yes`, `WARNING:app:disk low`, and `INFO:app:ready`. The library
+also has `format_json`, `stream_simple`, `log_file`, `log_at` (fixed time),
+`log_rotating_simple`, and more; section 23 of the guide and
+[docs/LIBRARIES.md](docs/LIBRARIES.md) list every call.
 
 ## Try the v9.0 additions
 
@@ -213,11 +241,12 @@ Run `strixc run files_demo.st`. It prints `true`, `hello`, and `true`.
 On Windows, `http_get("https://example.com")` fetches a page, and the `gui_*`
 calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
-v8.0 calls and section 21 covers the v9.0 calls.
+v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
+`logging` library.
 
 ## Learn more
 
-- **[docs/LIBRARIES.md](docs/LIBRARIES.md)** - all 260 libraries: how to use
+- **[docs/LIBRARIES.md](docs/LIBRARIES.md)** - all 261 libraries: how to use
   them, what each one is a port of, and the functions each one gives you.
 - **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** - Strix against equivalent C
   and Python programs, measured before/after numbers, and the string-building
@@ -226,14 +255,14 @@ v8.0 calls and section 21 covers the v9.0 calls.
   report (`go run ./tools/fidelity -rounds 100`).
 - **[docs/POLISH.md](docs/POLISH.md)** - the 100-round polish report
   (`go run ./tools/polish -rounds 100`): Go formatting, version markers,
-  docs, all 260 catalog entries, and all 20 examples.
+  docs, all 261 catalog entries, and all 20 examples.
 - **[docs/GUIDE.md](docs/GUIDE.md)** - the full guide: every part of the syntax
   with small examples. It starts with "Reading `fn fib(n: i32) -> i32 {`",
   which explains the function line and the letters and numbers in type names,
   section 10 shows the shorter Python-style `fn fib(n):`, section 20 covers
   files, the internet, and windows, section 21 covers time, random numbers,
   text, arrays, folders, and URLs, and section 23 explains libraries and
-  modules.
+  modules (including the v10.0 `logging` library).
 - **[docs/COMPILING.md](docs/COMPILING.md)** - the compile guide: how `strixc`
   hands the C to gcc and makes the `.exe`, all flags, `strixc run`,
   `strixc check`, `strixc libs`, where libraries are found, `--keep-c`,
@@ -242,7 +271,7 @@ v8.0 calls and section 21 covers the v9.0 calls.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v9.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v10.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

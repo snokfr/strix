@@ -43,6 +43,7 @@ use pytimeparse
 use aniso8601
 use fuzzywuzzy
 use rapidfuzz
+use logging
 use pytrie
 use bidict
 use frozendict
@@ -265,5 +266,32 @@ check(t1 > 1700000000, "time_now")
 check(tm > t1 * 1000 - 5000, "time_ms")
 sleep_ms(2)
 check(true, "sleep_ms")
+
+// v10.0 logging library: levels, formats, filters, stream, file, and rotation.
+check(logging.level_number(" WARN ") == 30 && logging.level_number("nope") == -1, "logging level_number")
+check(logging.level_name(50) == "CRITICAL" && logging.level_name(15) == "Level 15", "logging level_name")
+check(logging.is_enabled(30, 30) && !logging.is_enabled(20, 30) && logging.is_enabled_name("warn", "info"), "logging thresholds")
+check(logging.format_time(0) == "1970-01-01 00:00:00" && logging.format_time(-1) == "1969-12-31 23:59:59", "logging format_time")
+check(logging.format_asctime(1700000000123) == "2023-11-14 22:13:20,123", "logging asctime")
+check(logging.format_basic(20, "app", "hi") == "INFO:app:hi", "logging basic")
+check(logging.debug("a", "m") == "DEBUG:a:m" && logging.fatal("a", "m") == "CRITICAL:a:m", "logging convenience")
+check(logging.format_values("%s:%d:%%", "port|8080") == "port:8080:%", "logging percent")
+check(logging.format_record(logging.default_format(), 30, "app", "low", 0, "main", 5) == "1970-01-01 00:00:00,000 WARNING:app:low", "logging record")
+check(logging.format_record("%(created)s", 20, "app", "m", -1, "f", 1) == "-0.001" && logging.format_record("%(created)s", 20, "app", "m", -1500, "f", 1) == "-1.500" && logging.format_record("%(created)s", 20, "app", "m", -1000, "f", 1) == "-1.000", "logging negative created")
+check(logging.format_record("%(message)r", 20, "app", "a" + chr(1) + "b", 0, "f", 1) == "'a" + chr(92) + "x01b'", "logging repr control")
+expected_json = "\{\"asctime\":\"1970-01-01 00:00:00,000\",\"levelname\":\"ERROR\",\"levelno\":40,\"name\":\"app\",\"message\":\"boom\",\"funcName\":\"run\",\"lineno\":2\}"
+check(logging.format_json(40, "app", "boom", 0, "run", 2) == expected_json, "logging json")
+ctrl_json = "\{\"asctime\":\"1970-01-01 00:00:00,000\",\"levelname\":\"ERROR\",\"levelno\":40,\"name\":\"app\",\"message\":\"a" + chr(92) + "u0001b\",\"funcName\":\"run\",\"lineno\":2\}"
+check(logging.format_json(40, "app", "a" + chr(1) + "b", 0, "run", 2) == ctrl_json, "logging json control")
+check(logging.stream_simple(20, 20, "app", "ok") == "INFO:app:ok\n" && logging.stream_simple(30, 20, "app", "x") == "", "logging stream")
+logdir = path_join(dir, "logs")
+make_dir(logdir)
+logpath = path_join(logdir, "app.log")
+check(logging.log_file_named(logpath, "warning", "error", "app", "err") && logging.log_file_named(logpath, "warning", "info", "app", "skip"), "logging file named")
+check(logging.log_at(logpath, 0, 30, "app", "at", 1000), "logging log_at")
+check(read_file(logpath) == "ERROR:app:err\n1970-01-01 00:00:01,000 WARNING:app:at\n", "logging file output")
+check(logging.log_rotating(logpath, 25, 1, 0, 20, logging.basic_format(), "app", "rot1", 0, "f", 1), "logging rotate 1")
+check(logging.log_rotating(logpath, 25, 1, 0, 20, logging.basic_format(), "app", "rot2", 0, "f", 2), "logging rotate 2")
+check(read_file(logpath) == "INFO:app:rot2\n" && read_file(logpath + ".1") == "INFO:app:rot1\n", "logging rotated files")
 
 print("FIDELITY OK")

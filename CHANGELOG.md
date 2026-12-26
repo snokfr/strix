@@ -4,6 +4,69 @@ All notable changes to Strix are listed here. The newest version is at the top.
 Strix uses `MAJOR.MINOR.PATCH`: a new major version can add a keyword, a minor
 version adds features, and a patch version fixes bugs.
 
+## v10.0.0 (2026-12-26)
+
+v10.0 is a library release. It adds **`logging`**, a major Python
+standard-library module that was missing from the catalog, as a full stateless
+logging toolkit. The catalog now has **261 libraries**: 201 Python-inspired, 30
+C++-inspired, and 30 C#-inspired. There is no new syntax or keyword. Version
+`10.0.0`; C header `Strix v10.0`; usage says v10.0; WinHTTP user agent says
+`Strix/10.0`.
+
+**`logging` (new library, `use logging`)**
+
+- Levels: `NOTSET` 0, `DEBUG` 10, `INFO` 20, `WARNING` 30, `ERROR` 40, and
+  `CRITICAL` 50, with the alias names `WARN` and `FATAL`. Calls: `notset_level`,
+  `debug_level`, `info_level`, `warning_level`, `error_level`, `critical_level`,
+  `level_number`, `level_number_or`, `level_name`, `is_valid_level`,
+  `level_values`.
+- Thresholds and filters: `is_enabled`, `is_enabled_name`, `emit_if`,
+  `emit_named_if`, `filter_record`.
+- UTC time text: `format_time` (`YYYY-MM-DD HH:MM:SS`), `format_asctime`
+  (`YYYY-MM-DD HH:MM:SS,mmm`), `now_text`, and `now_seconds_text`.
+- Record formatting: Python-style templates with `asctime`, `created`,
+  `msecs`, `levelname`, `levelno`, `name`, `message`, `funcName`, and `lineno`
+  (`basic_format`, `default_format`, `format_record`, `format_record_named`);
+  `%s`, `%r`, `%d`, `%i`, `%f`, and `%%` through `format_message` and
+  `format_values`; compact escaped JSON lines through `format_json`. `created`
+  handles negative times correctly (for example `-0.001` for -1 ms); `%r`
+  escapes control bytes as `\xHH`, and JSON escapes control bytes below 32 as
+  `\u00XX`.
+- Call conventions and limits: `format_message` fills only the first `%`
+  placeholder; `format_values` uses `|`-separated values (a value cannot
+  contain `|`, missing values become empty, extra values are ignored); width
+  and precision flags are not supported; `format_record_named` uses `NOTSET`
+  for an unknown level name; `rotate_file` returns `false` for `backups < 1`,
+  while `log_rotating` turns rotation off for `max_bytes <= 0` or
+  `backups <= 0`. GUIDE section 23 and LIBRARIES.md list all call rules.
+- Logger calls: `format_basic`, `log_line`, `debug`, `info`, `warning`, `warn`,
+  `error`, `critical`, and `fatal`.
+- Handlers: stream text (`stream_simple`, `stream_named`, `stream_record`,
+  `stream_json`); file output (`append_line`, `log_file`, `log_file_named`,
+  `log_now`, `log_at`); and size-based rotating files (`rotate_file`,
+  `log_rotating`, `log_rotating_simple`, keeping `.1` to `.N` backups).
+- The library is stateless: pass the threshold, template, path, and time to
+  each call. There is no global logger registry. File handlers use the v8.0
+  file built-ins, and timestamps use UTC. Like v9.0, it was compiled and run
+  on Windows only.
+- Tests: new `logging_test.go` builds and runs a program that uses every
+  public logging function. It checks levels, templates, `%`-formatting, negative
+  times, control-character escaping, JSON, filters, stream text, file output,
+  and rotation (64 output lines, including `format_values` edge cases).
+- Checks: gofmt, go vet, the full Go test suite (including
+  `TestCLILoggingLibrary`), warning-free builds of all 20 examples, and the
+  user-doc hidden-type grep all pass.
+- Fixture: 20 new logging assertions; the runtime fixture grows from 164 to
+  184 assertions.
+- Catalog and docs: `docs/LIBRARIES.md` adds the `logging` entry and now lists
+  261 libraries (201 Python-inspired); README, GUIDE (v10.0 intro, section 22
+  limits, section 23 libraries), COMPILING, and CHANGELOG updated to v10.0;
+  all 27 existing `.c` goldens are regenerated for the v10.0 header.
+- The 100-round fidelity pass reports 100 rounds, 261 libraries, 414,900
+  checks, 0 failures (5m22.466s), with 184 fixture assertions per round. The
+  100-round polish pass reports 39,900 checks, 0 failures (20.303s). Reports:
+  [docs/FIDELITY.md](docs/FIDELITY.md) and [docs/POLISH.md](docs/POLISH.md).
+
 ## v9.0.0 (2026-12-25)
 
 v9.0 is a toolkit release for real programs. It adds time and random calls,

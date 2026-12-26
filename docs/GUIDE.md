@@ -1,4 +1,4 @@
-# The Strix Guide (v9.0)
+# The Strix Guide (v10.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,17 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v9.0, and the
+Every example in this guide was compiled and run with `strixc` v10.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled, but its window was not opened or clicked. The exception is the window interaction:
 gui programs were compile-tested and their safe fallback behavior was run, but
-no window was clicked or typed into during the v8.0 and v9.0 checks.
+no window was clicked or typed into during the v8.0, v9.0, and v10.0 checks.
+
+**New in v10.0:** the full `logging` library: levels, filters, UTC time text,
+record templates, `%`-formatting, JSON lines, stream text, file handlers, and
+rotating files. It has no global logger registry; pass the settings to each
+call. There are no new built-ins. See section 23 and
+[LIBRARIES.md](LIBRARIES.md).
 
 **New in v9.0:** time and sleep (`time_now`, `time_ms`, `sleep_ms`), random
 numbers (`random`, `random_seed`, `random_int`), more text and array tools
@@ -2455,7 +2461,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v9.0 does not do yet
+## 22. Things Strix v10.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2481,18 +2487,19 @@ byte, so decode only text you trust.
 | Renaming an import (`use math as m`) | Use the library name as written: the name comes from `use` or from the file name |
 | Top-level code in a library file | Move the code into a `fn`. A library holds only `fn` declarations, `use` lines, and structs (E0505) |
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
-| Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 260 libraries come with the compiler |
+| Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 and v9.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 or v9.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v10.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v10.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 was compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 and v10.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
 | Sorting only part of an array, or sorting by a custom key | `sort` sorts the whole array from small to large; copy the part you want into a new array first |
 | A guaranteed left-to-right order for values inside one `print(a, b)` or one string `"{a} {b}"` | Values are computed from right to left (as C does for function arguments). If the order matters, call the functions in their own lines first, then print the results. For example, call `http_get` in its own statement, then read `http_status()` |
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v9.0)
+## 23. Libraries and modules (since v3.0, catalog v10.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -2527,11 +2534,11 @@ c3RyaXg=
   like `gcd(12, 8)` does not find library functions; it only finds built-ins
   and functions in your own file.
 
-`strixc` comes with **260 bundled libraries**:
+`strixc` comes with **261 bundled libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
-| Python-inspired | 200 | `lib/python/` | plain names such as `math`, `json`, `base64` |
+| Python-inspired | 201 | `lib/python/` | plain names such as `math`, `json`, `base64` |
 | C++-inspired | 30 | `lib/cpp/` | names that start with `cpp_`, such as `cpp_algorithm` |
 | C#-inspired | 30 | `lib/cs/` | names that start with `cs_`, such as `cs_linq` |
 
@@ -2548,10 +2555,66 @@ numbers only, `jinja2`/`chevron` only substitute simple variables, and
 lists the limits in one place, and [FIDELITY.md](FIDELITY.md) records the
 100-round fidelity pass that checks every library. The v8.0 file, HTTP, and
 window calls and the v9.0 time, random, text, array, folder, and URL calls are
-built in and do not change the number of libraries.
+built in and do not change the number of libraries. The new v10.0 `logging`
+library is the exception to the compact-port rule: it gives the full stateless
+core of Python's logging module (levels, record templates, `%`-formatting,
+JSON lines, filters, stream text, file handlers, and size-based rotating
+files). It uses UTC time and has no global logger registry, so pass the
+settings to each call.
 
 Python's `struct` module is named **`pystruct`** here, because `struct` is a
 Strix keyword. Use `use pystruct` and `pystruct.calcsize("3i")`.
+
+The `logging` library:
+
+```strix
+use logging
+print(logging.debug("app", "starting"))
+print(logging.warning("app", "disk low"))
+print(logging.format_message("port=%d", "8080"))
+print(logging.format_record(logging.basic_format(), 20, "app", "ready", 0, "main", 1))
+```
+
+Output:
+
+```text
+DEBUG:app:starting
+WARNING:app:disk low
+port=8080
+INFO:app:ready
+```
+
+Call rules and limits:
+
+- `format_message(template, value)` fills only the first `%s`, `%r`, `%d`,
+  `%i`, or `%f`; later placeholders stay written. `%%` gives a literal `%`.
+- `format_values(template, values)` takes the values joined by `|`, in order.
+  A value cannot contain `|`; missing values become empty text and extra
+  values are ignored.
+- Width and precision flags such as `%5d` or `%.2f` are not supported. `%d`
+  and `%i` use whole-number text, `%f` uses decimal text, and unknown codes
+  stay written.
+- `%r` puts single quotes around text and escapes backslashes, quotes,
+  newlines, tabs, carriage returns, and control bytes as `\xHH` (for example
+  `\x01` or `\x7f`).
+- Record templates accept conversions `s`, `d`, and `r` for `%(asctime)s`,
+  `%(created)s`, `%(msecs)d`, `%(levelname)s`, `%(levelno)d`, `%(name)s`,
+  `%(message)s`, `%(funcName)s`, and `%(lineno)d`; unknown fields stay
+  written. `format_record_named` uses `NOTSET` for an unknown level name,
+  while `emit_named_if` and `log_file_named` give `""` and `false` for
+  unknown names.
+- `created` prints seconds with three decimals and handles negative times
+  (for example `-0.001` for -1 ms). All time text is UTC.
+- `format_json` gives one compact line with `asctime`, `levelname`, `levelno`,
+  `name`, `message`, `funcName`, and `lineno`. Quotes and backslashes are
+  escaped, newline, carriage return, and tab use `\n`, `\r`, `\t`, and other
+  bytes below 32 use `\u00XX`. Bytes above ASCII are copied as-is, so use
+  UTF-8 text for valid JSON.
+- File handlers return `true` when they write or filter out a record, and
+  `false` for an unknown level name or a write error. `rotate_file` refuses
+  `backups < 1` (returns `false`); `log_rotating` and `log_rotating_simple`
+  turn rotation off when `max_bytes <= 0` or `backups <= 0` and append
+  instead.
 
 ### Your own library file
 
@@ -2642,15 +2705,15 @@ In Git Bash or PowerShell the spelling is `STRIX_STD=/c/my-strix-libs` or
 strixc libs
 ```
 
-Shortened output (the real list has all 260 names):
+Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v9.0.0)
+Strix libraries (v10.0.0)
 
-Python-inspired (200):
+Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
 attrs  base64  beautifulsoup  binascii  bisect
-... (all 200 names) ...
+... (all 201 names) ...
 
 C++-inspired (30):
 cpp_algorithm  cpp_bitset  cpp_charconv  cpp_chrono  cpp_cmath
@@ -2660,7 +2723,7 @@ C#-inspired (30):
 cs_array  cs_bitconverter  cs_buffer  cs_char  cs_collections
 ... (all 30 names) ...
 
-total: 260 libraries in lib/
+total: 261 libraries in lib/
 ```
 
 `strixc libs python`, `strixc libs cpp`, and `strixc libs cs` show one group.
@@ -2882,7 +2945,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v9.0)
+strixc - the Strix compiler (v10.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -2909,7 +2972,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `<file.st>` | the program to compile. The name must end with `.st` |
 | `strixc run <file.st>` | compile in a temp folder and run the program at once. Input comes from the keyboard (stdin), output goes to the screen, and the exit code is the program's |
 | `strixc check <file.st>` | check the file (lexer, parser, libraries, types) without calling gcc. Prints `ok <file>` and exits 0 when clean; shows the normal errors and exits 1 when not |
-| `strixc libs [group]` | list the bundled libraries: all 260, or one group (`python`, `cpp`, `cs`). Needs no `.st` file |
+| `strixc libs [group]` | list the bundled libraries: all 261, or one group (`python`, `cpp`, `cs`). Needs no `.st` file |
 | `-o <name>` | name of the output program (also accepted as `--output`) |
 | `--keep-c` | also save the generated C next to the output, as `<name>.c` (for example `hello.c`) |
 | `--emit-c` | print the C code on the screen and stop. `gcc` is not called |
@@ -2917,7 +2980,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 8.0.0` |
+| `--version` | print `strixc 10.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -2930,7 +2993,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v9.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v10.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3010,14 +3073,17 @@ include `py_fn` (Python-style `fn` functions), `infer` (type inference),
 libraries), and `text_tools` (the new text built-ins); the error files include
 `errors_py`, `errors_tab`, and `errors_def` (the hint that `def` is not Strix).
 `tests/infer_test.go` also checks a long chain of 320 `fn` functions.
-`tests/modules_test.go` checks the library catalog (200 Python-inspired,
+`tests/modules_test.go` checks the library catalog (201 Python-inspired,
 30 C++-inspired, and 30 C#-inspired libraries), loads and compiles every
 library, and checks local libraries and the library error messages.
 `capabilities_test.go` tests the v8.0 file, argument, and environment calls, real
 HTTP GET and POST through a local Go test server, safe GUI fallbacks, warning-free
 compilation of every `gui_*` call, new built-in type errors, and type inference.
 `toolkit_test.go` tests the v9.0 time, random, text, array, folder, URL, and path
-calls, their type errors, and their type inference.
+calls, their type errors, and their type inference. `logging_test.go` builds and
+runs a program that uses every function of the v10.0 `logging` library, checks
+levels, templates, negative times, control-character escaping, JSON, file
+handlers, and rotation, and checks 64 output lines.
 
 What is where:
 
@@ -3026,10 +3092,10 @@ What is where:
 | `tests/cases/` | one `.st` file per test. `name.out` is the expected output of the compiled program. `name.err` is the expected error text. `name.c` (optional) is the expected generated C |
 | `tests/e2e_test.go` | runs every case: compile with gcc, run, compare output |
 | `tests/infer_test.go` | generates a 320-deep chain of `fn` functions and checks that type inference reaches the top |
-| `tests/modules_test.go` | checks the library catalog, loads and compiles all 260 libraries, checks local library files and library errors |
+| `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, and the v8.0 and v9.0 built-ins |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0 and v9.0 built-ins, and the v10.0 logging library |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 
@@ -3093,7 +3159,7 @@ has no color codes at all.
 | `diag/` | the error list and the nice printer with lines and `^` marks |
 | `codegen/` | turns the tree into readable C |
 | `driver/` | runs the whole pipeline in order, keeps all errors |
-| `lib/` | the 260 bundled libraries: `lib/python/` (200), `lib/cpp/` (30), `lib/cs/` (30) |
+| `lib/` | the 261 bundled libraries: `lib/python/` (201), `lib/cpp/` (30), `lib/cs/` (30) |
 | `examples/` | ready-to-run Strix programs to try |
 | `tests/` | the test cases and golden files |
 | `docs/` | this guide, the compile guide (`COMPILING.md`), the library catalog (`LIBRARIES.md`), and the old v0.1 plan |
