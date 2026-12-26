@@ -484,7 +484,7 @@ From low precedence to high precedence (higher groups are done first):
 | 4     | `^`              | bitwise XOR (on `i32` and `i64` only)              |
 | 5     | `&`              | bitwise AND (on `i32` and `i64` only)              |
 | 6     | `== !=`          | equal / not equal                                  |
-| 7     | `< <= > >=`, `in`| less, less or equal, greater, greater or equal; `in` (section 15) |
+| 7     | `< <= > >=`, `in`, `not in` | less, less or equal, greater, greater or equal; `in` and `not in` (section 15) |
 | 8     | `<< >>`          | shift bits left / right (on `i32` and `i64` only)  |
 | 9     | `+ -`            | add, subtract                                      |
 | 10    | `* / %`          | multiply, divide, remainder                        |
@@ -1979,12 +1979,34 @@ green is in the list
 - `in` gives a `bool` value. Use it in `if`, in `print`, or in any expression.
 - It works on arrays of `i32`, `i64`, `bool`, and `str`.
 - It works with an array literal: `5 in [5, 6]`.
-- `in` has the same precedence as `<`. To negate it, write `!("cat" in text)`.
+- `in` has the same precedence as `<`.
+- `x not in items` is the same as `!(x in items)` and has the same precedence
+  as `in`. It works for arrays and text too:
+
+```strix
+nums = [10, 20, 30]
+print(5 not in nums, 20 not in nums)
+print("cat" not in "the dog", "ell" not in "hello")
+if "green" not in ["red", "blue"] {
+    print("green is not in the list")
+}
+```
+
+Output:
+
+```text
+true false
+true false
+green is not in the list
+```
+
 - Arrays of structs do not work with `in` yet (E0315). Check a field in a
   loop instead.
 - The right side must be an array or a `str` (E0315), and the item type must
   match the array item type (E0314).
-- There is no `not in`. Write `!(x in items)`.
+- `not` is still a normal name when it is not followed by `in`. A variable
+  named `not` works as before: `not in items` checks whether the value of
+  `not` is in `items`.
 
 ---
 
@@ -2661,8 +2683,7 @@ byte, so decode only text you trust.
 | Array bounds checks | Keep indexes between `0` and `len - 1` |
 | `print("n = " + number)` | Use `print("n = {number}")` or `str(number)` |
 | Quote marks inside `{...}` in a string | Store the text in a variable first |
-| `not in`, `case 1..5`, `++`, `--` | Write `!(x in items)`, an `if` chain, and `x += 1` |
-| `/* block comments */` | Use `//` on each line |
+| `case 1..5`, `++`, `--` | Write an `if` chain, and `x += 1` |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, `read_file`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |

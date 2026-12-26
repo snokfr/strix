@@ -53,15 +53,31 @@ func (p *Parser) parseBinary(minPrec int) ast.Expr {
 	for {
 		op := p.cur()
 		prec := infixPrec(op.Kind)
+		notIn := false
+		if prec == 0 && op.Kind == lexer.IDENT && op.Text == "not" &&
+			p.i+1 < len(p.toks) && p.toks[p.i+1].Kind == lexer.IN {
+			// `a not in b` is the same as `!(a in b)`.
+			prec = 7
+			notIn = true
+		}
 		if prec == 0 || prec < minPrec {
 			break
 		}
-		p.next()
+		if notIn {
+			p.next() // not
+			p.next() // in
+		} else {
+			p.next()
+		}
 		right := p.parseBinary(prec + 1)
 		if p.bad {
 			return left
 		}
-		left = &ast.BinaryExpr{Pos: op.Pos, Op: op.Text, Left: left, Right: right}
+		if notIn {
+			left = &ast.UnaryExpr{Pos: op.Pos, Op: "!", X: &ast.BinaryExpr{Pos: op.Pos, Op: "in", Left: left, Right: right}}
+		} else {
+			left = &ast.BinaryExpr{Pos: op.Pos, Op: op.Text, Left: left, Right: right}
+		}
 	}
 	return left
 }
