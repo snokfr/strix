@@ -1533,6 +1533,11 @@ with a decimal point: `sqrt(16.0)`, not `sqrt(16)`.
 | `fmin(a, b)`  | the smaller value                 | `fmin(2.0, 5.0)` is `2`      |
 | `fmax(a, b)`  | the bigger value                  | `fmax(2.0, 5.0)` is `5`      |
 | `copysign(a, b)` | `abs(a)` with the sign of `b`  | `copysign(2.0, -1.0)` is `-2` |
+| `asinh(x)`    | inverse hyperbolic sine           | `asinh(0.0)` is `0`          |
+| `acosh(x)`    | inverse hyperbolic cosine         | `acosh(1.0)` is `0`          |
+| `atanh(x)`    | inverse hyperbolic tangent        | `atanh(0.0)` is `0`          |
+| `hypot(a, b)` | the length of the sides `a` and `b`: `sqrt(a*a + b*b)` without overflow | `hypot(3.0, 4.0)` is `5` |
+| `log_base(x, b)` | log of `x` in base `b`         | `log_base(8.0, 2.0)` is `3`  |
 
 ```strix
 print(pow(2.0, 10.0))
@@ -1588,6 +1593,20 @@ Output:
 true
 ```
 
+The v14.0 inverse hyperbolic and logarithm calls need decimal numbers too:
+
+```strix
+print(asinh(0.0), acosh(1.0), atanh(0.0))
+print(hypot(3.0, 4.0), log_base(8.0, 2.0))
+```
+
+Output:
+
+```text
+0 0 0
+5 3
+```
+
 ### Text: `str`, `len`, and string functions
 
 | Call                   | Gives back | Example |
@@ -1606,6 +1625,8 @@ true
 | `ends_with(s, part)`   | `bool`: does `s` end with `part`?  | `ends_with("hello", "lo")` is `true` |
 | `index_of(s, part)`    | the position where `part` first starts in `s`, or `-1` | `index_of("hello", "l")` is `2` |
 | `last_index_of(s, part)` | the position where `part` last starts in `s`, or `-1`; an empty `part` gives `len(s)` | `last_index_of("aXbXc", "X")` is `3` |
+| `replace_first(s, old, new)` | a new `str` with only the first `old` changed to `new`; `old` empty gives a copy | `replace_first("a-b-c", "-", "+")` is `"a+b-c"` |
+| `capitalize(s)`       | a new `str` with the first letter in capitals and the rest in small letters | `capitalize("hELLO")` is `"Hello"` |
 
 ```strix
 text = "  Hello World  "
@@ -1670,6 +1691,18 @@ print(last_index_of("aXbXc", "X"), last_index_of("abc", "zzz"), last_index_of("a
 3 -1 3
 ```
 
+- The v14.0 calls `replace_first` and `capitalize` work on text:
+
+```strix
+print(replace_first("a-b-c", "-", "+"), replace_first("abc", "z", "x"))
+print(capitalize("hELLO wORLD"), capitalize(""), capitalize("a"))
+```
+
+```text
+a+b-c abc
+Hello world  A
+```
+
 ### Text positions, characters, and numbers
 
 Since v3.0 there are helpers to look inside text and to turn text into
@@ -1683,6 +1716,7 @@ numbers. They are used a lot by the bundled libraries.
 | `chr(n)`               | one-character text for a code from 1 to 255; `""` for 0 or other numbers | `chr(66)` is `"B"` |
 | `parse_int(s)`         | the whole number at the start of `s`, as `i32`; `0` when there is none | `parse_int("-17abc")` is `-17` |
 | `parse_float(s)`       | the decimal number at the start of `s`; `0.0` when there is none | `parse_float("2.5")` is `2.5` |
+| `parse_i64(s)`         | the 64-bit whole number at the start of `s` (`i64`); `0` when there is none | `parse_i64("5000000000")` is `5000000000` |
 
 ```strix
 s = "Hello, Strix!"
@@ -1691,6 +1725,7 @@ print(substr(s, 7, 5), substr(s, 0, 5), substr(s, 5, 100))
 print(ord("A"), chr(66))
 print(parse_int("42"), parse_int("-17abc"), parse_int("nope"))
 print(parse_float("2.5"), parse_float("nope"))
+print(parse_i64("5000000000"), parse_i64("-42abc"), parse_i64("nope"))
 ```
 
 Output:
@@ -1701,6 +1736,7 @@ Strix Hello , Strix!
 65 B
 42 -17 0
 2.5 0
+5000000000 -42 0
 ```
 
 Good to know:

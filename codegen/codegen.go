@@ -88,6 +88,8 @@ var reservedNames = map[string]bool{
 	"url_escape": true, "url_unescape": true,
 	"dir_exists": true, "copy_path": true, "move_path": true, "path_name": true,
 	"path_folder": true, "path_extension": true, "rename": true,
+	"asinh": true, "acosh": true, "atanh": true, "hypot": true, "log_base": true,
+	"parse_i64": true, "replace_first": true, "capitalize": true,
 	"qsort": true, "time": true, "usleep": true, "getcwd": true, "_getcwd": true,
 	"rmdir": true, "_rmdir": true, "_stat64": true, "FindFirstFileA": true,
 	"FindNextFileA": true, "FindClose": true, "opendir": true, "readdir": true,
@@ -284,7 +286,7 @@ var helperOrder = []string{
 	"concat", "fmt",
 	"upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "strings2", "url",
 	"starts_with", "ends_with", "index_of", "last_index_of",
-	"char_at", "substr", "ord", "chr", "parse_int", "parse_float",
+	"char_at", "substr", "ord", "chr", "parse_int", "parse_i64", "parse_float",
 	"in_i32", "in_i64", "in_f64", "in_bool", "in_str", "arrays",
 	"read_line", "read_int", "read_f64",
 	"min_i32", "min_i64", "min_f64", "max_i32", "max_i64", "max_f64",
@@ -505,6 +507,10 @@ static const char *strix_read_line(void) {
     if (v > 2147483647LL) return 2147483647;
     if (v < -2147483648LL) return -2147483648;
     return (int32_t)v;
+}`,
+
+	"parse_i64": `static int64_t strix_parse_i64(const char *s) {
+    return (int64_t)strtoll(s, NULL, 10);
 }`,
 
 	"parse_float": `static inline double strix_parse_float(const char *s) {
@@ -946,6 +952,26 @@ static __attribute__((unused)) const char *strix_pad_start(const char *s, int32_
 }
 static __attribute__((unused)) const char *strix_pad_end(const char *s, int32_t width, const char *fill) {
     return strix_pad_side(s, width, fill, false);
+}
+static __attribute__((unused)) const char *strix_replace_first(const char *s, const char *old, const char *repl) {
+    const char *hit = strstr(s, old);
+    size_t lo = strlen(old);
+    if (hit == NULL || lo == 0) return strix_copy_text(s);
+    size_t lr = strlen(repl), before = (size_t)(hit - s), after = strlen(hit + lo);
+    char *out = (char *)malloc(before + lr + after + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, s, before);
+    memcpy(out + before, repl, lr);
+    memcpy(out + before + lr, hit + lo, after + 1);
+    return (const char *)out;
+}
+static __attribute__((unused)) const char *strix_capitalize(const char *s) {
+    size_t n = strlen(s);
+    char *out = (char *)malloc(n + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    for (size_t i = 0; i < n; i++) out[i] = (char)(i == 0 ? toupper((unsigned char)s[i]) : tolower((unsigned char)s[i]));
+    out[n] = '\0';
+    return (const char *)out;
 }`,
 
 	"url": `// URL percent-encoding (v9.0). Spaces encode as %20; decode turns + into space.
@@ -1926,7 +1952,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) > 0 {
 				return g.typeOf(x.Args[0])
 			}
-		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2", "trunc", "cbrt", "log1p", "expm1", "fmod", "fmin", "fmax", "copysign", "random_float":
+		case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "pow", "atan", "asin", "acos", "sinh", "cosh", "tanh", "degrees", "radians", "atan2", "trunc", "cbrt", "log1p", "expm1", "fmod", "fmin", "fmax", "copysign", "random_float", "asinh", "acosh", "atanh", "hypot", "log_base":
 			return ast.F64Type
 		case "min", "max":
 			// An integer literal next to an i64 value makes the result i64,
@@ -1944,7 +1970,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			if len(x.Args) == 1 {
 				return g.typeOf(x.Args[0])
 			}
-		case "upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "str", "read_line", "char_at", "substr", "chr":
+		case "upper", "lower", "trim", "trim_start", "trim_end", "reverse", "repeat", "str", "read_line", "char_at", "substr", "chr", "replace_first", "capitalize":
 			return ast.StrType
 		case "contains", "starts_with", "ends_with":
 			return ast.BoolType
@@ -1969,7 +1995,7 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return ast.I32Type
 		case "random", "random_int", "count", "split_count":
 			return ast.I32Type
-		case "time_now", "time_ms", "file_size":
+		case "time_now", "time_ms", "file_size", "parse_i64":
 			return ast.I64Type
 		case "write_file", "append_file", "file_exists", "remove_file", "make_dir", "dir_exists", "copy_path", "move_path", "gui_open", "gui_set_text":
 			return ast.BoolType
@@ -2271,7 +2297,7 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		default:
 			return "abs(" + arg + ")"
 		}
-	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "trunc", "cbrt", "log1p", "expm1":
+	case "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "log", "log2", "log10", "exp", "atan", "asin", "acos", "sinh", "cosh", "tanh", "trunc", "cbrt", "log1p", "expm1", "asinh", "acosh", "atanh":
 		if len(x.Args) == 1 {
 			return x.Name + "(" + g.expr(x.Args[0], 0) + ")"
 		}
@@ -2283,9 +2309,13 @@ func (g *Generator) call(x *ast.CallExpr) string {
 		if len(x.Args) == 1 {
 			return "((" + g.expr(x.Args[0], 0) + ") * 3.141592653589793 / 180.0)"
 		}
-	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign":
+	case "pow", "atan2", "fmod", "fmin", "fmax", "copysign", "hypot":
 		if len(x.Args) == 2 {
 			return x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ")"
+		}
+	case "log_base":
+		if len(x.Args) == 2 {
+			return "(log(" + g.expr(x.Args[0], 0) + ") / log(" + g.expr(x.Args[1], 0) + "))"
 		}
 	case "min", "max":
 		if len(x.Args) == 2 {
@@ -2319,6 +2349,11 @@ func (g *Generator) call(x *ast.CallExpr) string {
 			g.need(x.Name)
 			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ")"
 		}
+	case "capitalize":
+		if len(x.Args) == 1 {
+			g.need("strings2")
+			return "strix_capitalize(" + g.expr(x.Args[0], 0) + ")"
+		}
 	case "repeat":
 		if len(x.Args) == 2 {
 			g.need("repeat")
@@ -2350,7 +2385,7 @@ func (g *Generator) call(x *ast.CallExpr) string {
 			// `contains(a, b) == false` work as one value.
 			return "(strstr(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ") != NULL)"
 		}
-	case "char_at", "substr", "ord", "chr", "parse_int", "parse_float":
+	case "char_at", "substr", "ord", "chr", "parse_int", "parse_i64", "parse_float":
 		g.need(x.Name)
 		var sargs []string
 		for _, a := range x.Args {
@@ -2441,10 +2476,10 @@ func (g *Generator) call(x *ast.CallExpr) string {
 			g.need("gui")
 			return "strix_gui_entry(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ", " + g.expr(x.Args[3], 0) + ")"
 		}
-	case "replace":
+	case "replace", "replace_first":
 		if len(x.Args) == 3 {
 			g.need("strings2")
-			return "strix_replace(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
+			return "strix_" + x.Name + "(" + g.expr(x.Args[0], 0) + ", " + g.expr(x.Args[1], 0) + ", " + g.expr(x.Args[2], 0) + ")"
 		}
 	case "count", "split_count":
 		if len(x.Args) == 2 {

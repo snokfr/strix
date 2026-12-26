@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -141,6 +142,67 @@ print(bad_range(3), bad_range(1))
 	c, out1, err1 := runCLI(t, "check", bad)
 	if c == 0 || !strings.Contains(out1+err1, "E0346") {
 		t.Errorf("range on str: code=%d out=%q err=%q, want E0346", c, out1, err1)
+	}
+}
+
+// TestCLIv14Builtins builds and runs a program that uses the eight v14.0
+// built-ins and checks their argument type errors.
+func TestCLIv14Builtins(t *testing.T) {
+	if _, err := exec.LookPath("gcc"); err != nil {
+		t.Skip("gcc not found")
+	}
+	dir := t.TempDir()
+	src := `print(asinh(0.0), acosh(1.0), atanh(0.0))
+print(hypot(3.0, 4.0), log_base(8.0, 2.0))
+print(parse_i64("9223372036854775807"), parse_i64("  -42abc"), parse_i64("nope"))
+print(parse_i64("99999999999999999999999") > 0, parse_i64("-99999999999999999999999") < 0)
+print(replace_first("a-b-c", "-", "+"), replace_first("abc", "z", "x"), replace_first("abc", "", "x"))
+print(capitalize("hELLO wORLD"), capitalize(""), capitalize("a"))
+x = asinh(1.0)
+print(x > 0.88 && x < 0.89)
+fn twice(n: i64) -> i64:
+    return n * 2
+print(twice(parse_i64("21")))
+`
+	srcPath := writeFile(t, dir, "v14_builtins.st", src)
+	exe := filepath.Join(dir, "v14_builtins.exe")
+	if runtime.GOOS != "windows" {
+		exe = filepath.Join(dir, "v14_builtins")
+	}
+	code, _, errOut := runCLI(t, srcPath, "-o", exe)
+	if code != 0 || errOut != "" {
+		t.Fatalf("build: code=%d stderr=%q", code, errOut)
+	}
+	out, err := exec.Command(exe).CombinedOutput()
+	if err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	got := strings.ReplaceAll(string(out), "\r\n", "\n")
+	want := strings.Join([]string{
+		"0 0 0",
+		"5 3",
+		"9223372036854775807 -42 0",
+		"true true",
+		"a+b-c abc abc",
+		"Hello world  A",
+		"true",
+		"42",
+	}, "\n") + "\n"
+	if got != want {
+		t.Errorf("output mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
+	}
+	for i, bad := range []string{
+		"print(asinh(1))\n",
+		"print(hypot(3.0, 4))\n",
+		"print(log_base(8.0, 2))\n",
+		"print(parse_i64(5))\n",
+		"print(capitalize(5))\n",
+		"print(replace_first(\"a\", \"b\"))\n",
+	} {
+		path := writeFile(t, dir, fmt.Sprintf("v14_bad_builtin_%d.st", i), bad)
+		if c, out1, err1 := runCLI(t, "check", path); c == 0 || !strings.Contains(out1+err1, "E035") {
+			t.Errorf("bad builtin %d: code=%d out=%q err=%q, want E035x", i, c, out1, err1)
+		}
 	}
 }
 
