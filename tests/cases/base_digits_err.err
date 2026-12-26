@@ -1,0 +1,13 @@
+error[E0103]: invalid digit in binary literal `0b102`
+ --> cases/base_digits_err.st:1:7
+  |
+1 | print(0b102)
+  |       ^^^^^ help: use only digits 0 and 1 after `0b`
+  |
+error[E0103]: invalid digit in octal literal `0o78`
+ --> cases/base_digits_err.st:2:7
+  |
+2 | print(0o78)
+  |       ^^^^ help: use only digits 0 to 7 after `0o`
+  |
+error: found 2 errors in cases/base_digits_err.st

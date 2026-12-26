@@ -52,7 +52,8 @@ tests, and docs keep working.
   block comments, and untyped inference.
 - `lexer/lexer_test.go` adds block comment, separator, base, indentation, and
   unterminated comment tests; new golden case `tests/cases/num_bases.st` +
-  `.out` (39 golden cases, 27 `.c` goldens).
+  `.out` and two error goldens `block_comment_err` (E0108) and
+  `base_digits_err` (E0103) (41 golden cases, 27 `.c` goldens).
 - Follow-up fix: a block comment before code on the same line no longer changes
   the statement indentation. Lexer tokens now carry a logical line-indent value
   (block comments count as whitespace) and the parser uses it for top-level and

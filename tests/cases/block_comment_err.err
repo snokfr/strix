@@ -1,0 +1,7 @@
+error[E0108]: unterminated block comment: missing `*/`
+ --> cases/block_comment_err.st:2:1
+  |
+2 | /* this block comment never ends
+  | ^^ help: close the comment with `*/`
+  |
+error: found 1 error in cases/block_comment_err.st
