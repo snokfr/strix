@@ -4,7 +4,12 @@ Strix is a small, fast programming language with clean, Python-style syntax.
 A Strix file ends with `.st`. The Strix compiler (`strixc`) turns it into C,
 and calls `gcc` to make a normal program (`.exe` on Windows).
 
-Current version: **v14.0.0** (`strixc --version` prints `strixc 14.0.0`).
+Current version: **v15.0.0** (`strixc --version` prints `strixc 15.0.0`).
+
+v15.0 is a language release: text indexing `text[i]`, text slices
+`text[start:end]` (either side may be empty, as in `text[:3]` or `text[2:]`),
+and Python-style conditional values `a if cond else b`. It keeps all 261
+libraries and all old syntax.
 
 v14.0 is a language release: the `not in` operator, `++` and `--` statements,
 range cases in `switch` (`case 1..5`, `case 1..=5`), and **8 new built-in
@@ -73,6 +78,12 @@ so the bundled libraries are found.
   move, a block-font banner, and general table/progress text renderers. v12.0
   expanded all 261 libraries with 1,740 new public functions; every library
   now has at least 9 public functions.
+- **Language additions since v15.0:** text indexing `text[i]` (one-character
+  text; `""` when the position is outside the text), slices `text[start:end]`
+  (`end` not included; either side may be empty), and conditional values
+  `a if cond else b` (equivalent to a C ternary; the condition must be
+  `bool`, both sides must have the same type, and only the chosen side is
+  evaluated). Text indexing and slices are read-only.
 - **Language additions since v14.0:** `not in` (`x not in items` is
   `!(x in items)`), prefix and postfix `++` and `--` statements for whole
   numbers, range cases in `switch` (`case 1..5` stops before 5, `case 1..=5`
@@ -248,6 +259,23 @@ so the bundled libraries are found.
    go test ./... -timeout 300s
    ```
 
+## Try the v15.0 additions
+
+```strix
+s = "Strix"
+print(s[0], s[4], "[" + s[9] + "]", s[1:4], s[:3], s[2:])
+n = 5
+print(n if n > 3 else 0, 0 if n > 3 else 1)
+fn sign(x: i32) -> str:
+    return "pos" if x > 0 else ("neg" if x < 0 else "zero")
+print(sign(2), sign(-1), sign(0))
+print(1 if false else 2 if false else 3)
+```
+
+Run `strixc run v15_demo.st`. It prints `S x [] tri Str rix`, `5 0`,
+`pos neg zero`, and `3`. Sections 4, 6, and 13 of the guide cover the new
+syntax.
+
 ## Try the v14.0 additions
 
 ```strix
@@ -381,9 +409,10 @@ calls make a window. Full examples are in `examples/files.st`,
 `examples/web.st`, and `examples/gui.st`. The guide's section 20 covers the
 v8.0 calls, section 21 covers the v9.0 calls, and section 23 covers the v10.0
 `logging` library, the v11.0 built-ins and library upgrades, and the v12.0
-expansion of all 261 libraries. Section 13 covers the v13.0 and v14.0 built-ins,
-section 14 covers switch range cases, section 15 covers `not in`, section 17
-covers block comments, and section 5 covers `++` and `--`.
+expansion of all 261 libraries. Section 13 covers the v13.0 and v14.0 built-ins
+and the v15.0 text indexing and slice forms, section 4 covers conditional
+values, section 14 covers switch range cases, section 15 covers `not in`,
+section 17 covers block comments, and section 5 covers `++` and `--`.
 
 ## Learn more
 
@@ -413,7 +442,7 @@ covers block comments, and section 5 covers `++` and `--`.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in each version.
 - **[AGENT.md](AGENT.md)** - project memory: current status, decisions, error
   log, and roadmap.
-- `examples/` - ready-to-run programs (20 in v14.0): hello, loops, fib, math,
+- `examples/` - ready-to-run programs (20 in v15.0): hello, loops, fib, math,
   strings, arrays, structs, logic, break and continue, switch, step, bitwise,
   word tools, `python_style` (Python-style functions), `modules` (using
   libraries), a number guessing game (`guess.st`), the v8.0 examples

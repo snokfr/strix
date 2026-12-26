@@ -53,6 +53,15 @@ type BinaryExpr struct {
 	Right Expr
 }
 
+// CondExpr is `then if cond else other` (a Python-style conditional value).
+// Pos is the position of `if`.
+type CondExpr struct {
+	Pos  Pos
+	Then Expr
+	Cond Expr
+	Else Expr
+}
+
 // CallExpr is a function call or built-in call: name(a, b).
 // For a library call `mod.name(a, b)`, Module holds `mod` and ModulePos is
 // the position of the module name. The module loader resolves these calls and
@@ -77,6 +86,15 @@ type IndexExpr struct {
 	Pos   Pos // position of `[`
 	X     Expr
 	Index Expr
+}
+
+// SliceExpr is a text slice: `text[start:end]`. Start or End may be nil when
+// that side is left empty, as in `text[:3]` or `text[2:]`.
+type SliceExpr struct {
+	Pos   Pos // position of `[`
+	X     Expr
+	Start Expr
+	End   Expr
 }
 
 // FieldExpr is `x.field` or `x.len`.
@@ -122,9 +140,11 @@ func (e *StringLitExpr) ExprPos() Pos { return e.Pos }
 func (e *IdentExpr) ExprPos() Pos     { return e.Pos }
 func (e *UnaryExpr) ExprPos() Pos     { return e.Pos }
 func (e *BinaryExpr) ExprPos() Pos    { return e.Pos }
+func (e *CondExpr) ExprPos() Pos      { return e.Pos }
 func (e *CallExpr) ExprPos() Pos      { return e.Pos }
 func (e *CastExpr) ExprPos() Pos      { return e.Pos }
 func (e *IndexExpr) ExprPos() Pos     { return e.Pos }
+func (e *SliceExpr) ExprPos() Pos     { return e.Pos }
 func (e *FieldExpr) ExprPos() Pos     { return e.Pos }
 func (e *ArrayLitExpr) ExprPos() Pos  { return e.Pos }
 func (e *StructLitExpr) ExprPos() Pos { return e.Pos }
@@ -137,9 +157,11 @@ func (*StringLitExpr) exprNode() {}
 func (*IdentExpr) exprNode()     {}
 func (*UnaryExpr) exprNode()     {}
 func (*BinaryExpr) exprNode()    {}
+func (*CondExpr) exprNode()      {}
 func (*CallExpr) exprNode()      {}
 func (*CastExpr) exprNode()      {}
 func (*IndexExpr) exprNode()     {}
+func (*SliceExpr) exprNode()     {}
 func (*FieldExpr) exprNode()     {}
 func (*ArrayLitExpr) exprNode()  {}
 func (*StructLitExpr) exprNode() {}

@@ -41,7 +41,34 @@ func infixPrec(k lexer.Kind) int {
 // parseExpr parses a full expression. On failure it reports an error, sets
 // p.bad, and returns a bad expression node.
 func (p *Parser) parseExpr() ast.Expr {
-	return p.parseBinary(1)
+	return p.parseCond()
+}
+
+// parseCond parses `then if cond else other`. It sits below every binary
+// operator and is right-associative: `a if c else b if d else e` is
+// `a if c else (b if d else e)`.
+func (p *Parser) parseCond() ast.Expr {
+	x := p.parseBinary(1)
+	if p.bad || !p.at(lexer.IF) {
+		return x
+	}
+	ifTok := p.next()
+	cond := p.parseBinary(1)
+	if p.bad {
+		return x
+	}
+	if !p.at(lexer.ELSE) {
+		p.errorAt(p.cur(), "E0259", "expected `else` in a conditional value",
+			"write `value_if_true if condition else value_if_false`")
+		p.bad = true
+		return x
+	}
+	p.next()
+	other := p.parseCond()
+	if p.bad {
+		return x
+	}
+	return &ast.CondExpr{Pos: ifTok.Pos, Then: x, Cond: cond, Else: other}
 }
 
 // parseBinary is Pratt parsing: it reads operators with precedence >= minPrec.
@@ -126,16 +153,36 @@ func (p *Parser) parsePostfix() ast.Expr {
 			e = &ast.FieldExpr{Pos: dotTok.Pos, X: e, Field: f.Text, FieldPos: f.Pos}
 		case lexer.LBRACKET:
 			lb := p.next()
-			idx := p.parseExpr()
-			if p.bad {
-				return e
+			var first ast.Expr
+			if !p.at(lexer.COLON) {
+				first = p.parseExpr()
+				if p.bad {
+					return e
+				}
+			}
+			if p.at(lexer.COLON) {
+				p.next()
+				var end ast.Expr
+				if !p.at(lexer.RBRACKET) {
+					end = p.parseExpr()
+					if p.bad {
+						return e
+					}
+				}
+				if _, ok := p.expect(lexer.RBRACKET, "E0213", "expected `]` after the slice",
+					"write `text[1:3]`, `text[:3]`, or `text[2:]`"); !ok {
+					p.bad = true
+					return e
+				}
+				e = &ast.SliceExpr{Pos: lb.Pos, X: e, Start: first, End: end}
+				continue
 			}
 			if _, ok := p.expect(lexer.RBRACKET, "E0213", "expected `]` after the index",
 				"write `items[0]`"); !ok {
 				p.bad = true
 				return e
 			}
-			e = &ast.IndexExpr{Pos: lb.Pos, X: e, Index: idx}
+			e = &ast.IndexExpr{Pos: lb.Pos, X: e, Index: first}
 		default:
 			return e
 		}

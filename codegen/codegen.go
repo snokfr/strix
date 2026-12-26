@@ -97,7 +97,7 @@ var reservedNames = map[string]bool{
 }
 
 // Version is written into the generated C header comment.
-const Version = "14.0"
+const Version = "15.0"
 
 // C operator precedence. Higher binds tighter. The order matches the Strix
 // parser, so parentheses are only added where the order needs them.
@@ -873,6 +873,22 @@ static __attribute__((unused)) const char *strix_copy_text(const char *s) {
     memcpy(out, s, n);
     return (const char *)out;
 }
+static __attribute__((unused)) const char *strix_slice(const char *s, int32_t start, int32_t end, bool has_start, bool has_end) {
+    int32_t n = (int32_t)strlen(s);
+    if (!has_start) start = 0;
+    if (!has_end) end = n;
+    if (start < 0) start = 0;
+    if (end < 0) end = 0;
+    if (start > n) start = n;
+    if (end > n) end = n;
+    if (end <= start) return "";
+    size_t len = (size_t)(end - start);
+    char *out = (char *)malloc(len + 1);
+    if (out == NULL) { fputs("error: out of memory\n", stderr); exit(1); }
+    memcpy(out, s + start, len);
+    out[len] = '\0';
+    return (const char *)out;
+}
 static __attribute__((unused)) const char *strix_replace(const char *s, const char *old, const char *repl) {
     size_t ls = strlen(s), lo = strlen(old), lr = strlen(repl);
     if (lo == 0) return strix_copy_text(s);
@@ -1160,7 +1176,7 @@ static __attribute__((unused)) const char *strix_http_request(const char *method
     HINTERNET hSession = NULL, hConnect = NULL, hRequest = NULL;
     char *out = NULL;
     const char *result = "";
-    hSession = WinHttpOpen(L"Strix/14.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    hSession = WinHttpOpen(L"Strix/15.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hSession == NULL) { strix_http_fail("WinHttpOpen"); goto done; }
     WinHttpSetTimeouts(hSession, 5000, 5000, 10000, 20000);
     hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
@@ -1904,12 +1920,33 @@ func (g *Generator) typeOf(e ast.Expr) ast.Type {
 			return lt
 		}
 		return g.typeOf(x.Left)
+	case *ast.CondExpr:
+		tt := g.typeOf(x.Then)
+		et := g.typeOf(x.Else)
+		if tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64 {
+			return et
+		}
+		if tt.Kind == ast.TypeI64 && et.Kind == ast.TypeI32 {
+			return tt
+		}
+		if tt.Kind != ast.TypeInvalid {
+			return tt
+		}
+		return et
 	case *ast.CastExpr:
 		return x.Type
 	case *ast.IndexExpr:
 		t := g.typeOf(x.X)
+		if t.Kind == ast.TypeStr {
+			return ast.StrType
+		}
 		if t.Kind == ast.TypeArray && t.Elem != nil {
 			return *t.Elem
+		}
+		return ast.InvalidType
+	case *ast.SliceExpr:
+		if g.typeOf(x.X).Kind == ast.TypeStr {
+			return ast.StrType
 		}
 		return ast.InvalidType
 	case *ast.FieldExpr:
@@ -2130,10 +2167,29 @@ func (g *Generator) expr(e ast.Expr, parentPrec int) string {
 		return wrap(x.Op+g.expr(x.X, precUnary+1), precUnary)
 	case *ast.BinaryExpr:
 		return g.binary(x, parentPrec)
+	case *ast.CondExpr:
+		return "(" + g.expr(x.Cond, 0) + " ? " + g.expr(x.Then, 0) + " : " + g.expr(x.Else, 0) + ")"
 	case *ast.CastExpr:
 		return fmt.Sprintf("(%s)(%s)", cType(x.Type), g.expr(x.X, 0))
 	case *ast.IndexExpr:
+		if g.typeOf(x.X).Kind == ast.TypeStr {
+			g.need("char_at")
+			return "strix_char_at(" + g.expr(x.X, 0) + ", " + g.expr(x.Index, 0) + ")"
+		}
 		return g.postfixBase(x.X) + "[" + g.expr(x.Index, 0) + "]"
+	case *ast.SliceExpr:
+		g.need("strings2")
+		start, end := "0", "0"
+		hasStart, hasEnd := "false", "false"
+		if x.Start != nil {
+			start = g.expr(x.Start, 0)
+			hasStart = "true"
+		}
+		if x.End != nil {
+			end = g.expr(x.End, 0)
+			hasEnd = "true"
+		}
+		return "strix_slice(" + g.expr(x.X, 0) + ", " + start + ", " + end + ", " + hasStart + ", " + hasEnd + ")"
 	case *ast.FieldExpr:
 		return g.field(x)
 	case *ast.ArrayLitExpr:

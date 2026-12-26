@@ -113,6 +113,10 @@ func markExpr(e ast.Expr, used map[string]bool) {
 	case *ast.BinaryExpr:
 		markExpr(x.Left, used)
 		markExpr(x.Right, used)
+	case *ast.CondExpr:
+		markExpr(x.Then, used)
+		markExpr(x.Cond, used)
+		markExpr(x.Else, used)
 	case *ast.CallExpr:
 		for _, a := range x.Args {
 			markExpr(a, used)
@@ -122,6 +126,10 @@ func markExpr(e ast.Expr, used map[string]bool) {
 	case *ast.IndexExpr:
 		markExpr(x.X, used)
 		markExpr(x.Index, used)
+	case *ast.SliceExpr:
+		markExpr(x.X, used)
+		markExpr(x.Start, used)
+		markExpr(x.End, used)
 	case *ast.FieldExpr:
 		markExpr(x.X, used)
 	case *ast.ArrayLitExpr:

@@ -862,6 +862,13 @@ func (c *Checker) checkLValue(e ast.Expr) (ast.Type, bool) {
 		if !ok {
 			return ast.InvalidType, false
 		}
+		if bt.Kind == ast.TypeStr {
+			c.checkValue(x.Index)
+			c.errAt(x.Pos, 1, "E0306",
+				"cannot assign to a character of `str`: text cannot change",
+				"make a new text value with `+`, `replace`, or `replace_once`")
+			return ast.InvalidType, false
+		}
 		return c.indexType(bt, x)
 	default:
 		c.errAt(ast.PosOf(e), 1, "E0304",
@@ -918,17 +925,23 @@ func (c *Checker) indexType(bt ast.Type, x *ast.IndexExpr) (ast.Type, bool) {
 	idxOK := iok
 	if iok && it.Kind != ast.TypeI32 {
 		c.errAt(x.Index.ExprPos(), 1, "E0326",
-			fmt.Sprintf("an array index must be `i32`, found `%s`", it),
+			fmt.Sprintf("an index must be `i32`, found `%s`", it),
 			"use an `i32` value, like `0` or a counter variable")
 		idxOK = false
+	}
+	if bt.Kind == ast.TypeStr {
+		return ast.StrType, idxOK
 	}
 	if bt.Kind != ast.TypeArray {
 		if bt.Kind != ast.TypeInvalid {
 			c.errAt(x.Pos, 1, "E0325",
 				fmt.Sprintf("cannot index a value of type `%s`", bt),
-				"only arrays can be indexed, like `items[0]`")
+				"only arrays and `str` can be indexed, like `items[0]` or `text[0]`")
 		}
 		return ast.InvalidType, false
+	}
+	if bt.Elem == nil {
+		return ast.InvalidType, idxOK
 	}
 	return *bt.Elem, idxOK
 }
@@ -1236,6 +1249,31 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 		}
 		return c.checkBinaryTypes(x.Pos, x.Op, lt, rt)
 
+	case *ast.CondExpr:
+		ct, cok := c.checkValue(x.Cond)
+		if cok && ct.Kind != ast.TypeBool {
+			c.errAt(x.Cond.ExprPos(), 1, "E0320",
+				fmt.Sprintf("the condition in `a if cond else b` must be `bool`, found `%s`", ct),
+				"write a comparison, for example `x > 0`")
+		}
+		tt, tok := c.checkValue(x.Then)
+		et, eok := c.checkValue(x.Else)
+		if !tok || !eok {
+			return ast.InvalidType, false
+		}
+		switch {
+		case tt.Equal(et):
+			return tt, true
+		case isIntLitLike(x.Then) && tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64:
+			return et, true
+		case isIntLitLike(x.Else) && et.Kind == ast.TypeI32 && tt.Kind == ast.TypeI64:
+			return tt, true
+		}
+		c.errAt(x.Pos, 1, "E0347",
+			fmt.Sprintf("the two values of `a if cond else b` have different types: `%s` and `%s`", tt, et),
+			"use the same type on both sides, or cast one side")
+		return ast.InvalidType, false
+
 	case *ast.CastExpr:
 		t, ok := c.checkValue(x.X)
 		if !ok {
@@ -1256,6 +1294,40 @@ func (c *Checker) checkExpr(e ast.Expr) (ast.Type, bool) {
 			return ast.InvalidType, false
 		}
 		return c.indexType(bt, x)
+
+	case *ast.SliceExpr:
+		bt, ok := c.checkValue(x.X)
+		posOK := true
+		checkPos := func(e ast.Expr, what string) {
+			if e == nil {
+				return
+			}
+			pt, pok := c.checkValue(e)
+			if pok && pt.Kind != ast.TypeI32 {
+				c.errAt(e.ExprPos(), 1, "E0326",
+					fmt.Sprintf("a slice %s must be `i32`, found `%s`", what, pt),
+					"use an `i32` value, like `0` or `text.len`")
+				posOK = false
+			} else if !pok {
+				posOK = false
+			}
+		}
+		if ok && bt.Kind != ast.TypeStr {
+			if bt.Kind != ast.TypeInvalid {
+				c.errAt(x.Pos, 1, "E0325",
+					fmt.Sprintf("cannot slice a value of type `%s`", bt),
+					"only `str` values can be sliced, like `text[1:3]`")
+			}
+			checkPos(x.Start, "start")
+			checkPos(x.End, "end")
+			return ast.InvalidType, false
+		}
+		checkPos(x.Start, "start")
+		checkPos(x.End, "end")
+		if !ok {
+			return ast.InvalidType, false
+		}
+		return ast.StrType, posOK
 
 	case *ast.FieldExpr:
 		bt, ok := c.checkValue(x.X)

@@ -1,4 +1,4 @@
-# The Strix Guide (v14.0)
+# The Strix Guide (v15.0)
 
 Strix is a small programming language. It is easy to read, and it is fast.
 A Strix program lives in a file that ends with `.st`.
@@ -11,11 +11,16 @@ This guide has two parts:
 - **Part B** explains how to build the compiler and how to compile and run your
   programs.
 
-Every example in this guide was compiled and run with `strixc` v14.0, and the
+Every example in this guide was compiled and run with `strixc` v15.0, and the
 output shown is the real output. The window program in section 20 is the one
 exception: it was compiled and its safe fallback behavior was run, but its
-window was not opened, clicked, or typed into during the v8.0 through v14.0
+window was not opened, clicked, or typed into during the v8.0 through v15.0
 checks.
+
+**New in v15.0:** text indexing (`text[i]`), text slices (`text[start:end]`,
+with either side left empty as in `text[:3]` or `text[2:]`), and Python-style
+conditional values (`a if cond else b`). There are no new compiler built-ins
+or libraries; the catalog stays at 261.
 
 **New in v14.0:** the `not in` operator, prefix and postfix `++` and `--`
 statements, range cases in `switch` (`case 1..5` and `case 1..=5`), and **8 new
@@ -484,6 +489,7 @@ From low precedence to high precedence (higher groups are done first):
 
 | Group | Operators        | Notes                                              |
 |-------|------------------|----------------------------------------------------|
+| 0     | `a if cond else b` | conditional value: `a` when `cond` is true, else `b` (section 4.1) |
 | 1     | `\|\|`           | `or`: true if the left or the right side is true   |
 | 2     | `&&`             | `and`: true if both sides are true                 |
 | 3     | `\|`             | bitwise OR (on `i32` and `i64` only)               |
@@ -531,6 +537,39 @@ Good to know:
   arrays or structs.
 - `!=` and `==` bind tighter than `&`, `^`, and `|`. So `flags & 1 != 0`
   means `flags & (1 != 0)`, which is an error. Write `(flags & 1) != 0`.
+
+### Conditional value: `a if cond else b`
+
+Since v15.0, `a if cond else b` gives `a` when `cond` is `true`, and `b`
+otherwise. It is a value, so you can use it in `=`, `return`, call arguments,
+array items, and `{...}` inside a string. It has the lowest precedence, below
+`||`. The condition must be a `bool`. Both sides must have the same type, and
+the result has that type (one whole-number literal can adapt to `i64` when the
+other side is `i64`). Only the chosen side is evaluated.
+
+```strix
+x = 5
+print(x if x > 3 else 0, 0 if x > 3 else 1)
+fn sign(n: i32) -> str:
+    return "pos" if n > 0 else ("neg" if n < 0 else "zero")
+print(sign(2), sign(-1), sign(0))
+print(1 if false else 2 if false else 3)
+```
+
+Output:
+
+```text
+5 0
+pos neg zero
+3
+```
+
+Good to know:
+
+- `a if c else b if d else e` is right-associative: it means
+  `a if c else (b if d else e)`. Use parentheses to choose a different shape.
+- A condition that is not `bool` gives E0320. Branches with different types
+  give E0347. A missing `else` gives E0259.
 
 ---
 
@@ -683,6 +722,9 @@ quote:" braces:{ } backslash:\
 - `==` and `!=` compare the text of two strings. `<`, `<=`, `>`, and `>=`
   compare their text order too, like in a dictionary.
 - `.len` (or `len(s)`) gives the number of characters, as an `i32`.
+- Since v15.0, `text[i]` gives one character as text, and `text[start:end]`
+  gives a slice. Both work on any `str` value. See "Text positions, characters,
+  and numbers" in section 13, and section 4.1 for conditional values.
 - `\{` and `\}` print real braces without interpolation.
 
 ### `{expr}` inside any string
@@ -1717,6 +1759,8 @@ numbers. They are used a lot by the bundled libraries.
 | Call                   | Gives back | Example |
 |------------------------|------------|---------|
 | `char_at(s, i)`        | the character at position `i`, as one-character text; `""` when `i` is outside the text | `char_at("Strix", 0)` is `"S"` |
+| `text[i]` (v15.0)      | same as `char_at(text, i)`: one-character text; `""` outside the text | `"Strix"[0]` is `"S"` |
+| `text[start:end]` (v15.0) | the text from `start` up to `end` (`end` not included); either side may be empty | `"Strix"[1:4]` is `"tri"` |
 | `substr(s, start, count)` | up to `count` characters starting at `start`; `""` when there is nothing there | `substr("Hello, Strix!", 7, 5)` is `"Strix"` |
 | `ord(s)`               | the code of the first character (`i32`); `0` for `""` | `ord("A")` is `65` |
 | `chr(n)`               | one-character text for a code from 1 to 255; `""` for 0 or other numbers | `chr(66)` is `"B"` |
@@ -1727,6 +1771,8 @@ numbers. They are used a lot by the bundled libraries.
 ```strix
 s = "Hello, Strix!"
 print(char_at(s, 0), char_at(s, 7), char_at(s, 99) == "")
+print("Strix"[0], "Strix"[4], "Strix"[9] == "", "Strix"[-1] == "")
+print("Strix"[1:4], "Strix"[:3], "Strix"[2:], "[" + "Strix"[3:1] + "]")
 print(substr(s, 7, 5), substr(s, 0, 5), substr(s, 5, 100))
 print(ord("A"), chr(66))
 print(parse_int("42"), parse_int("-17abc"), parse_int("nope"))
@@ -1738,6 +1784,8 @@ Output:
 
 ```text
 H S true
+S x true true
+tri Str rix []
 Strix Hello , Strix!
 65 B
 42 -17 0
@@ -1747,9 +1795,15 @@ Strix Hello , Strix!
 
 Good to know:
 
-- Positions count from 0. `char_at` and `substr` never crash: a bad position
-  gives `""`, and `substr` stops at the end of the text. A negative `start`
-  counts as 0; a negative `count` gives `""`.
+- Positions count from 0. `char_at`, `text[i]`, `substr`, and
+  `text[start:end]` never crash: a bad position gives `""` or stops at the end
+  of the text. A negative `start` counts as 0; a negative `count` gives `""`.
+- `text[i]` and `text[start:end]` are read-only. `text[0] = "x"` gives E0306,
+  and assigning to a slice gives E0304. Make new text with `+`, `replace`, or
+  `replace_once`.
+- A slice position must be `i32` (E0326). An `end` past the text stops at its
+  end, and `end <= start` gives `""`. Slices have no step: `text[1:5:2]` is an
+  error (E0213).
 - `ord` and `chr` work with character codes 0 to 255 (one byte each).
   `chr` gives `""` for 0 and for numbers outside 0 to 255; `ord("")` is 0.
 - `parse_int` reads the whole number at the start of the text. Spaces and a
@@ -2302,6 +2356,10 @@ Error codes added in v13.0: E0108 is an unterminated block comment (missing
 digit or have a digit not allowed in that base (for example `0b102`), and E0104
 reports a letter stuck to the end of a number. Error code added in v14.0:
 E0346 is a `case a..b` range on a switch value that is not a whole number.
+Error codes added in v15.0: E0347 reports the two sides of `a if cond else b`
+with different types; E0259 reports a conditional value with no `else`; E0306
+reports assigning to a character of `str`. E0325 also covers slicing a value
+that is not `str`, and E0326 also covers non-`i32` slice positions.
 
 Here is a real example of the `def` hint (E0250):
 
@@ -2773,7 +2831,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 22. Things Strix v14.0 does not do yet
+## 22. Things Strix v15.0 does not do yet
 
 | Not ready yet | What to do instead |
 |---------------|--------------------|
@@ -2790,6 +2848,9 @@ byte, so decode only text you trust.
 | Array bounds checks | Keep indexes between `0` and `len - 1` |
 | `print("n = " + number)` | Use `print("n = {number}")` or `str(number)` |
 | Quote marks inside `{...}` in a string | Store the text in a variable first |
+| Changing one character in text (`text[0] = "x"`) or a slice | Text values cannot change (E0306/E0304). Build new text with `+`, `replace`, or `replace_once` |
+| Text slices with a step, or negative positions counted from the end | Write `text[start:end]`; a negative start or end counts as 0, and `text[-1]` gives `""`. Take pieces with `substr` or `char_at` if you need more |
+| Conditional values whose branches have different types | Give both branches the same type (E0347). An integer literal adapts to `i64` when the other branch is `i64` |
 | Freeing memory from strings (`+`, `+=`, `{...}`, `upper`, `read_file`, ...) | Fine for small programs |
 | Unsigned types like `u32` and `u64`, and 32-bit types like `f32` | Use `i32` or `i64`. Decimal numbers need no type note |
 | Library functions that take or return arrays | Pass single values to library functions; arrays work only as local variables in the program that uses the library |
@@ -2799,10 +2860,10 @@ byte, so decode only text you trust.
 | A library function named like a built-in (`sqrt`, `len`, ...) | Pick another name for the library function (E0508). Built-ins are always available without a library |
 | Downloading libraries from the internet, or a package manager | Put `.st` library files in a `lib` folder or point `STRIX_STD` to your library folder. The bundled 261 libraries come with the compiler |
 | Fast `s += text` in a long loop | Strix strings are immutable and never freed, so each `+=` copies the whole string. For 50,000 appends, Strix took about 1.48 s while Python took about 0.08 s. Build big text in a library helper or print pieces separately |
-| HTTP calls or a window on Linux or macOS | In v8.0 through v14.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
-| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v14.0 |
+| HTTP calls or a window on Linux or macOS | In v8.0 through v15.0 these calls are stubs on other systems: requests give `""` and status `0`; `gui_open` gives `false` and `gui_wait()` gives `-1`. Build and run those programs on Windows |
+| A window app with no console window | A console window stays open next to the window; there is no `-mwindows` flag yet. Window interaction was not visually tested in v8.0 through v15.0 |
 | Secure random numbers, dates and calendars, or walking subfolders | `random` is fast but not secure; use `time_now`/`time_ms` numbers directly, and call `read_dir` on each folder yourself |
-| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v14.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
+| v9.0 time, random, folder, path, and URL calls on Linux or macOS | The C code for other systems exists, but v9.0 through v15.0 were compiled and run on Windows only. Run and test those calls on another system before you depend on them there |
 | A global logger registry, timed rotation, or network/email log handlers | The `logging` library is stateless: pass the level, threshold, template, path, and time to each call. It gives stream text, file handlers, and size-based rotating files with UTC time. Like v9.0, it was run on Windows only |
 | Streaming SHA/HMAC, binary files, recursive globbing, or true FIGlet fonts | The v11.0 digest calls hash a whole text string in one call; `shutil` copies text files; `glob` checks one folder; `pyfiglet` uses its built-in 4x5 ASCII block font. `statistics` and `random` choices read comma-separated text (spaces trimmed, empty fields ignored where noted), tables use comma cells without quoting, and `rich`/`tqdm` produce plain text without colors or terminal control. v12.0 library calls also stay scalar: list-style input uses comma text, and there are no file, network, or binary features inside the new helpers. Some loops still run once per item in a range, so keep inputs reasonable. `math.comb`, `math.perm`, `cs_collections.next_capacity`, `cs_collections.capacity_for_load`, and `cs_linq.count_multiples_range` return `-1` when the result does not fit in the return type |
 | Nested block comments, a block comment inside a line comment, or secure random decimals | Block comments do not nest: `/* a /* b */` ends at the first `*/`. An unterminated block comment gives E0108. `random_float` uses the seeded 32-bit generator of `random`, so it is fast but not secure; if `hi <= lo` it gives `lo`. `copy_path` and `move_path` work on files, not folders, and return `false` on failure |
@@ -2811,7 +2872,7 @@ byte, so decode only text you trust.
 
 ---
 
-## 23. Libraries and modules (since v3.0, catalog v14.0)
+## 23. Libraries and modules (since v3.0, catalog v15.0)
 
 A **library** is a `.st` file with ready-made functions. A **module** is a
 library that your program loads with `use`. Write `use` at the top of your
@@ -3119,7 +3180,7 @@ strixc libs
 Shortened output (the real list has all 261 names):
 
 ```text
-Strix libraries (v14.0.0)
+Strix libraries (v15.0.0)
 
 Python-inspired (201):
 aniso8601  anytree  argparse  array  arrow
@@ -3356,7 +3417,7 @@ program. `-o`, `--keep-c`, `--emit-c`, and `--tokens` cannot be used with
 ## 6. `strixc` command line flags
 
 ```text
-strixc - the Strix compiler (v14.0)
+strixc - the Strix compiler (v15.0)
 
 usage:
   strixc <file.st> [options]     compile a Strix file to an .exe
@@ -3391,7 +3452,7 @@ strixc turns the .st file into C, then calls gcc to make the .exe for you.
 | `--opt <0-3>` | gcc optimization level (default `3`). Invalid or missing level exits 2 |
 | `--native` | add `-march=native` to gcc for this CPU. The program may not run on older or different CPUs |
 | `--debug` | debug build with `-g`; sets `-O0` unless `--opt` is also given. Allowed with normal compile and with `run` |
-| `--version` | print `strixc 14.0.0` |
+| `--version` | print `strixc 15.0.0` |
 | `-h`, `--help` | print the help text |
 
 Exit codes: `0` = success, `1` = compile errors or C compile failed, `2` = bad
@@ -3404,7 +3465,7 @@ usage (unknown flag, missing file, file does not end with `.st`).
 ```
 
 ```c
-// Generated by Strix v14.0 from examples/hello.st. Do not edit by hand.
+// Generated by Strix v15.0 from examples/hello.st. Do not edit by hand.
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
@@ -3508,7 +3569,9 @@ inference; `lexer/lexer_test.go` covers block comments, digit separators, and
 binary/octal literals; `tests/cases/num_bases.st` checks them end to end.
 `language_v14_test.go` tests the v14.0 features: `not in`, `++`/`--`, switch
 ranges (with E0346 checks), and the 8 new built-ins with type-error cases.
-`block_comment_err` and `base_digits_err` lock the new error goldens.
+`language_v15_test.go` tests the v15.0 features: text indexing, slices, and
+conditional values, with E0320/E0347/E0259/E0306/E0326/E0325/E0213/E0304 error
+checks. `block_comment_err` and `base_digits_err` lock the new error goldens.
 
 What is where:
 
@@ -3520,7 +3583,7 @@ What is where:
 | `tests/modules_test.go` | checks the library catalog, loads and compiles all 261 libraries, checks local library files and library errors |
 | `tools/fidelity/` | 100-round library and built-in fidelity pass (`go run ./tools/fidelity -rounds 100`); report in [FIDELITY.md](FIDELITY.md) |
 | `benchmarks/` | equivalent Strix, C, and Python benchmarks (`python benchmarks/run_benchmarks.py`); results in [BENCHMARKS.md](BENCHMARKS.md) |
-| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go`, `language_features_test.go`, `language_v14_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, the v12.0 library expansion across all 10 batches, and the v13.0/v14.0 syntax and built-ins |
+| `main_test.go`, `main_prompt_test.go`, `capabilities_test.go`, `toolkit_test.go`, `logging_test.go`, `library_architecture_test.go`, `library_features_test.go`, `language_features_test.go`, `language_v14_test.go`, `language_v15_test.go` | test the command line, flags, colors on a pipe, the build-anyway question, `strixc libs`, the v8.0/v9.0 built-ins, the v10.0 logging library, the v11.0 built-ins and upgraded libraries, the v12.0 library expansion across all 10 batches, and the v13.0/v14.0/v15.0 syntax and built-ins |
 | `console_windows_test.go` | starts a real (hidden) Windows console and checks the error colors cell by cell and both prompt answers (`n` does not build; `y` builds a debug program that runs) |
 | `lexer/lexer_test.go`, `diag/diag_test.go` | unit tests for the lexer and the error printer |
 

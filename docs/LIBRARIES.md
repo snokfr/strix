@@ -1,6 +1,6 @@
-# Strix Libraries (v14.0.0)
+# Strix Libraries (v15.0.0)
 
-Strix v14.0 comes with **261 ready-made libraries**:
+Strix v15.0 comes with **261 ready-made libraries**:
 
 | Group | Count | Folder | Names |
 |-------|-------|--------|-------|
@@ -21,8 +21,10 @@ signatures. The v13.0 release added 16 compiler built-ins and language syntax
 (block comments, digit separators, binary and octal literals); the v14.0
 release adds 8 compiler built-ins (`asinh`, `acosh`, `atanh`, `dist`, `logn`,
 `parse_long`, `replace_once`, `cap_first`) and language syntax (`not in`,
-`++`/`--`, switch range cases). The library catalog and its 3,563 public
-functions do not change in either release. Built-in names are reserved: a
+`++`/`--`, switch range cases). The v15.0 release adds language syntax only
+(text indexing `text[i]`, text slices `text[start:end]`, and conditional values
+`a if cond else b`). The library catalog and its 3,563 public
+functions do not change in these releases. Built-in names are reserved: a
 library function cannot use a name such as `sqrt`, `len`, or `path_name`;
 new v14.0 built-ins were named to avoid existing library exports such as
 `hypot`, `log_base`, `parse_i64`, `replace_first`, and `capitalize`. The v11.0 pass had already

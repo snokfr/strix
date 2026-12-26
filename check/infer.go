@@ -543,14 +543,43 @@ func (in *inferer) typeOf(e ast.Expr, env map[string]ast.Type) ast.Type {
 			rt = ast.I64Type
 		}
 		return inferBinaryResult(x.Op, lt, rt)
+	case *ast.CondExpr:
+		in.typeOf(x.Cond, env)
+		tt := in.typeOf(x.Then, env)
+		et := in.typeOf(x.Else, env)
+		if tt.Kind == ast.TypeI32 && et.Kind == ast.TypeI64 {
+			return et
+		}
+		if tt.Kind == ast.TypeI64 && et.Kind == ast.TypeI32 {
+			return tt
+		}
+		if tt.Kind != ast.TypeInvalid {
+			return tt
+		}
+		return et
 	case *ast.CastExpr:
 		in.typeOf(x.X, env)
 		return x.Type
 	case *ast.IndexExpr:
 		bt := in.typeOf(x.X, env)
 		in.typeOf(x.Index, env)
+		if bt.Kind == ast.TypeStr {
+			return ast.StrType
+		}
 		if bt.Kind == ast.TypeArray && bt.Elem != nil {
 			return *bt.Elem
+		}
+		return ast.InvalidType
+	case *ast.SliceExpr:
+		bt := in.typeOf(x.X, env)
+		if x.Start != nil {
+			in.typeOf(x.Start, env)
+		}
+		if x.End != nil {
+			in.typeOf(x.End, env)
+		}
+		if bt.Kind == ast.TypeStr {
+			return ast.StrType
 		}
 		return ast.InvalidType
 	case *ast.FieldExpr:

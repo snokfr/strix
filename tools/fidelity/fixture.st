@@ -453,5 +453,21 @@ check(rng2 == 2, "v14 switch range inclusive")
 check(asinh(0.0) == 0.0 && acosh(1.0) == 0.0 && atanh(0.0) == 0.0 && dist(3.0, 4.0) == 5.0, "v14 math helpers")
 check(logn(8.0, 2.0) == 3.0 && parse_long("5000000000") == 5000000000, "v14 logn parse_long")
 check(replace_once("a-b-c", "-", "+") == "a+b-c" && cap_first("hELLO") == "Hello", "v14 text helpers")
+/* v15 language checks: text indexing, slices, and conditional values */
+check("strix"[0] == "s" && "strix"[4] == "x" && "strix"[9] == "" && "strix"[-1] == "", "v15 text index")
+v15word = "strix"
+check(v15word[1:4] == "tri" && v15word[:3] == "str" && v15word[2:] == "rix" && v15word[:] == "strix", "v15 text slice basics")
+check(v15word[3:1] == "" && v15word[1:1] == "" && v15word[2:99] == "rix" && v15word[-2:2] == "st", "v15 text slice edges")
+v15i = 1
+v15j = 4
+check(v15word[v15i:v15j] == "tri" && v15word[v15i if v15j > 2 else 0:v15j] == "tri", "v15 text slice expressions")
+check("ab"[1] + v15word[0] == "bs", "v15 text index and slice join")
+v15q = 5
+check((v15q if v15q > 3 else 0) == 5 && (0 if v15q > 3 else 1) == 0, "v15 cond basic")
+check((1 if false else 2 if false else 3) == 3, "v15 cond chain")
+v15b: i64 = 5000000000
+v15cv = 2 if true else v15b
+check(v15cv + 1 == 3, "v15 cond i64 literal")
+check(("pos" if v15q > 0 else "neg") == "pos" && ("neg" if v15q < 0 else "zero") == "zero", "v15 cond text")
 
 print("FIDELITY OK")
